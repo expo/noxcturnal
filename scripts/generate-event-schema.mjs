@@ -596,9 +596,23 @@ const tsRoutePredicates = renderInterface(
       .map(([field, type]) => `    readonly ${field}: ${type};`)
       .join('\n')}\n  }`,
 );
+const concreteChildRows = Object.fromEntries(
+  Object.entries(schema.childRoles).map(([type, roles]) => [
+    type,
+    Object.fromEntries(
+      Object.entries(roles).map(([role, spec]) => [
+        role,
+        {
+          childTypes: [...new Set(spec.routes.flatMap(expansionOf))],
+          list: spec.list,
+        },
+      ]),
+    ),
+  ]),
+);
 const tsChildRoles = renderInterface(
-  'NativeChildRoles',
-  childRows,
+  'NativeConcreteChildRoles',
+  concreteChildRows,
   row =>
     `{\n${Object.entries(row)
       .map(

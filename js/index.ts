@@ -21,6 +21,8 @@ export type {
   ContractNodeBase,
   ContractPath,
   ContractPathBase,
+  NodePathView,
+  ScopedNodePath,
   SourceFragment,
   CompiledPhasePlan,
   DefinedNativePlugin,
