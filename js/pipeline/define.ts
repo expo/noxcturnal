@@ -352,6 +352,7 @@ function validateNativePlan(phaseName: string, plan: PreflightPlan): void {
     'reactCompiler',
     'reactRefresh',
     'typescript',
+    'injectedDependencies',
     'jsx',
     'jsxPure',
     'jsxThrowIfNamespace',
@@ -365,6 +366,12 @@ function validateNativePlan(phaseName: string, plan: PreflightPlan): void {
   for (const [name, value] of Object.entries(plan))
     if (!known.has(name) && value !== false && value !== undefined)
       throw new Error(`${phaseName}: unknown native option ${name}`);
+  if (
+    plan.injectedDependencies != null &&
+    plan.injectedDependencies !== 'import' &&
+    plan.injectedDependencies !== 'require'
+  )
+    throw new Error(`${phaseName}: invalid injectedDependencies; expected import or require`);
   if (plan.jsx === 'automatic-if-present') {
     const transformNames = plan.transforms == null ? [] : Object.keys(plan.transforms);
     const hasTransforms = transformNames.some(name => name !== 'blockScoping');

@@ -629,7 +629,9 @@ impl<'a> JsxImpl<'a> {
         // This is the same behavior as Babel.
         // If in classic mode, then there are no import statements, so it doesn't matter either way.
         // TODO(improve-on-babel): Simplify this once we don't need to follow Babel exactly.
-        if self.bindings.is_classic() || ctx.state.source_type.is_module() {
+        if self.bindings.is_classic()
+            || ctx.state.module_imports.uses_imports(ctx.state.source_type)
+        {
             // Insert before imports - add to `top_level_statements` immediately
             let stmt = Statement::new_variable_declaration(
                 SPAN,

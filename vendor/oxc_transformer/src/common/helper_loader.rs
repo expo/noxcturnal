@@ -311,7 +311,7 @@ pub fn helper_load<'a>(helper: Helper, ctx: &mut TraverseCtx<'a>) -> Expression<
             }
 
             // Generate new binding
-            let is_module = ctx.state.source_type.is_module();
+            let is_module = ctx.state.module_imports.uses_imports(ctx.state.source_type);
             let flag =
                 if is_module { SymbolFlags::Import } else { SymbolFlags::FunctionScopedVariable };
             let binding = ctx.generate_uid_in_root_scope(helper.name(), flag);

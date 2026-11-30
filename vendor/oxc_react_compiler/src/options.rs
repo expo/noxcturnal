@@ -116,6 +116,10 @@ pub struct PluginOptions {
     /// `react/compiler-runtime` module the memo-cache `c` helper is imported from.
     pub target: CompilerTarget,
 
+    /// Generated dependencies: Some(true) uses import, Some(false) uses require;
+    /// None follows source module kind. Require mode leaves authored imports unchanged.
+    pub injected_dependencies: Option<bool>,
+
     /// Feature-flag gating. When set, each compiled function is emitted *alongside*
     /// its original and guarded at runtime by the imported flag, so the optimized
     /// version only runs when the flag is on. Applies to original (not JSX-outlined)
@@ -167,6 +171,7 @@ impl Default for PluginOptions {
             compilation_mode: CompilationMode::default(),
             panic_threshold: PanicThreshold::default(),
             target: CompilerTarget::default(),
+            injected_dependencies: None,
             gating: None,
             dynamic_gating: None,
             no_emit: false,
