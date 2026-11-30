@@ -457,6 +457,52 @@ impl NativeIndexedSession {
             })
     }
     #[napi]
+    pub fn class_extraction_owner_plan(
+        &self,
+        node_id: u32,
+    ) -> Result<crate::semantic::extraction_class_owner::ClassOwnerPlan> {
+        self.ensure_open()?;
+        let mut plan = self
+            .retained_index
+            .extraction
+            .class_owners
+            .plan(node_id)
+            .ok_or_else(|| {
+                Error::new(
+                    Status::InvalidArg,
+                    "unknown class extraction owner or undeclared extraction capability",
+                )
+            })?;
+        plan.contextual_key = self
+            .retained_index
+            .extraction
+            .contextual_keys
+            .get(&node_id)
+            .cloned();
+        plan.home = self
+            .retained_index
+            .extraction
+            .class_homes
+            .get(&node_id)
+            .cloned();
+        let ids: Vec<_> = plan
+            .methods
+            .iter()
+            .map(|method| method.function_id)
+            .collect();
+        plan.plans = self
+            .retained_index
+            .extraction_method_plans(&ids, &self.scope_parents)
+            .ok_or_else(|| {
+                Error::new(
+                    Status::GenericFailure,
+                    "missing retained class method extraction plans",
+                )
+            })?;
+        Ok(plan)
+    }
+
+    #[napi]
     pub fn class_extraction_home_plan(
         &self,
         node_id: u32,

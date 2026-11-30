@@ -100,3 +100,5 @@ export type {
 } from './contracts/visitor';
 
 export type { FunctionEnvironmentOptions, EnvironmentExtractedFunction } from './contracts/visitor';
+
+export type { MethodExtractionInstallation } from './contracts/visitor';

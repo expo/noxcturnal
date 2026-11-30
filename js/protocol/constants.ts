@@ -7,7 +7,7 @@ export const NODE_COUNT_PAYLOAD = 0x1fffffff;
 export const MISSING_VALUE = 0xffffffff;
 export const PARTS_TAG = 0x80000000;
 export const PACKED_HEADER_BYTES = 16;
-export const ROUTE_MANIFEST_MAGIC = 0x4e524d37;
+export const ROUTE_MANIFEST_MAGIC = 0x4e524d38;
 export const ROUTED_TAPE_MAGIC = 0x4e525446;
 export const ROUTED_HEADER_BYTES = 32;
 
