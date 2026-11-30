@@ -1016,6 +1016,5 @@ defineVisitorTop('FunctionExpression', { extraction: true }, path => {
   const extracted = plan.emit({ mode: 'environment', environment: { parameter: 'env' } });
   extracted.instantiate('factory', { homeObject: 'home', name: 'name' });
   path.installMethods({ methods: [] });
-  // @ts-expect-error Object normalization belongs to a later prefix.
   path.installMethods({ methods: [], normalize: true });
 });

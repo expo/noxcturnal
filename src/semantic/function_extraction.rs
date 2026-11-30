@@ -367,6 +367,7 @@ pub struct ExtractionCollector {
     pub scope_name_entries: FxHashMap<u32, ExtractionScopeNameEntry>,
     pub lexical: super::extraction_environment::LexicalEnvironmentCollector,
     pub hosts: super::extraction_owner_facts::OwnerHostCollector,
+    pub objects: super::extraction_object_owner::ObjectOwnerCollector,
     pub class_owners: super::extraction_class_owner::ClassOwnerCollector,
     method_owners: FxHashMap<u32, ExtractionMethodOwner>,
     inferred_names: FxHashMap<u32, InferredName>,
@@ -403,6 +404,8 @@ impl ExtractionCollector {
         }
         self.lexical.enter(kind, parent, scoping, utf16);
         self.hosts.enter(kind, utf16);
+        self.objects
+            .enter(kind, parent, self.hosts.current_host(), utf16);
         self.class_owners
             .enter(kind, parent, self.hosts.current_host(), utf16);
         if let AstKind::PrivateIdentifier(identifier) = kind {
@@ -815,6 +818,32 @@ impl ExtractionCollector {
                         .get(&(method.node_id.get().index() as u32))
                         .cloned()
                 }
+                Some(AstKind::ObjectProperty(property)) if method_kind.is_some() => {
+                    Some(ExtractionMethodOwner {
+                        class_contextual_key: None,
+                        kind: "object".into(),
+                        name: inferred_name.clone(),
+                        method_kind: method_kind.clone().unwrap(),
+                        r#static: false,
+                        private: false,
+                        dynamic: dynamic_name,
+                        decorated: false,
+                        active_slot: true,
+                        class_insertion: None,
+                        class_id: None,
+                        class_name: None,
+                        class_name_binding: None,
+                        class_name_insertion: None,
+                        inferred_class_name: None,
+                        inferred_class_name_binding: None,
+                        inferred_class_name_dynamic: false,
+                        target_id: property.node_id.get().index() as u32,
+                        target_type: "ObjectProperty".into(),
+                        start: offset(property.span.start),
+                        end: offset(property.span.end),
+                        unsupported: None,
+                    })
+                }
                 _ => None,
             };
             let environment_unsupported=unsupported.clone().or_else(|| {
@@ -973,6 +1002,7 @@ impl ExtractionCollector {
         self.lexical.leave(kind);
         self.hosts.leave(kind);
         self.class_owners.leave(kind);
+        self.objects.leave(kind);
         if matches!(
             kind,
             AstKind::Function(_) | AstKind::ArrowFunctionExpression(_)
@@ -990,6 +1020,7 @@ impl ExtractionCollector {
         self.lexical.memory_usage()
             + self.direct_eval_owners.capacity() * std::mem::size_of::<u32>()
             + self.hosts.memory_usage()
+            + self.objects.memory_usage()
             + self.class_owners.memory_usage()
             + self.method_owners.capacity() * std::mem::size_of::<(u32, ExtractionMethodOwner)>()
             + self

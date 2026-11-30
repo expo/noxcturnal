@@ -1,4 +1,9 @@
-import { classMethodInstallation, validateClassMethodInstallation } from './extraction-method';
+import { objectOwnerReplacement } from './extraction-object-owner';
+import {
+  classMethodInstallation,
+  validateClassMethodInstallation,
+  objectMethodReplacement,
+} from './extraction-method';
 import { createClassMethodKeyLog, loggedClassMethodInstallation } from './extraction-class';
 import {
   createClassContextualKey,
@@ -1462,6 +1467,14 @@ export class NodePathImpl implements NativeNodePath {
         mode: 'environment' as const,
         environment,
         instantiate,
+        methodReplacement: (factory: Code): Code => {
+          this.runtime.session.assertActive(this.runtime.phaseToken);
+          if (!plan.methodOwner)
+            throw this.buildCodeFrameError('method replacement requires a method extraction');
+          if (plan.environment.needsHomeObject)
+            throw this.buildCodeFrameError('super methods require owner-level installation');
+          return objectMethodReplacement(plan.methodOwner, factory, methodContext);
+        },
         installMethod: (operation: {
           factory: Code;
           declaration: Code;
@@ -1766,7 +1779,7 @@ export class NodePathImpl implements NativeNodePath {
       throw this.buildCodeFrameError('undeclared function extraction capability');
     if (options.placement != null && options.placement !== 'start' && options.placement !== 'end')
       throw this.buildCodeFrameError('invalid extraction placement');
-    if (!options.methods.length) return;
+    if (!options.methods.length && !options.normalize) return;
     let installedOwners = INSTALLED_EXTRACTION_OWNERS.get(session);
     if (!installedOwners || installedOwners.phase !== session.phaseToken) {
       installedOwners = { phase: session.phaseToken, ids: new Set() };
@@ -1800,19 +1813,30 @@ export class NodePathImpl implements NativeNodePath {
         );
       selected.set(handle.path.id, { entry, handle });
     }
-    if (this.type !== 'Class')
-      throw this.buildCodeFrameError('installMethods requires a Class owner');
-    const owner = session.classExtractionOwnerPlan(this.id);
+    const object = this.type === 'ObjectExpression';
+    if (!object && this.type !== 'Class')
+      throw this.buildCodeFrameError('installMethods requires an ObjectExpression or Class owner');
+    const owner = object
+      ? session.objectExtractionOwnerPlan(this.id)
+      : session.classExtractionOwnerPlan(this.id);
     if (owner.unsupported) throw this.buildCodeFrameError(owner.unsupported);
-    const methods = owner.plans;
-    const classDefinitions = new Map(owner.methods.map(method => [method.functionId, method]));
+    const methods = 'plans' in owner ? owner.plans : owner.methods;
+    const classDefinitions =
+      'plans' in owner
+        ? new Map(owner.methods.map(method => [method.functionId, method]))
+        : undefined;
     const byId = new Map(methods.map(method => [method.functionId, method]));
     for (const id of selected.keys())
       if (!byId.has(id))
         throw this.buildCodeFrameError('selected extraction is not a direct method of this owner');
-    if (!owner.host || session.ownedScopeId(owner.host.id) == null)
+    const requiredHost = !object || owner.suspension;
+    if (requiredHost && (!owner.host || session.ownedScopeId(owner.host.id) == null))
       throw this.buildCodeFrameError('owner installation requires a native declaration host');
-    {
+    if (object) {
+      for (const method of methods)
+        if (method.plan.environmentUnsupported)
+          throw this.buildCodeFrameError(method.plan.environmentUnsupported);
+    } else if ('plans' in owner) {
       for (const [id, { handle }] of selected) {
         const method = classDefinitions!.get(id)!;
         if (method.kind === 'constructor')
@@ -1846,12 +1870,67 @@ export class NodePathImpl implements NativeNodePath {
       throw this.buildCodeFrameError(message);
     };
     const generateUid = (name: string) => session.generateInternalUid(name);
+    const products = new Map<number, EnvironmentExtractedFunction>();
+    const product = (id: number): EnvironmentExtractedFunction => {
+      const chosen = selected.get(id);
+      if (chosen) return chosen.entry.extracted;
+      const existing = products.get(id);
+      if (existing) return existing;
+      const method = byId.get(id);
+      if (!method) return fail('missing bulk method extraction plan');
+      const path = new NodePathImpl(
+        this.runtime,
+        {
+          id,
+          sequence: 0,
+          side: 'enter',
+          type: method.type,
+          start: method.start,
+          end: method.end,
+          scopeId: method.scopeId,
+          fields: [],
+        },
+        0,
+      );
+      const captures = method.plan.environmentCaptures.map(capture =>
+        functionCapture(session, id, method.scopeId, capture),
+      );
+      const emitted = path.emitEnvironmentExtraction(method.plan, captures, [], {
+        mode: 'environment',
+        environment: { parameter: generateUid('environment') },
+      }) as EnvironmentExtractedFunction;
+      products.set(id, emitted);
+      return emitted;
+    };
+    const methodCode = (id: number, homeObject: Code, name: Code): Code => {
+      const chosen = selected.get(id);
+      const emitted = product(id);
+      return emitted.instantiate(chosen?.entry.factory ?? emitted.code, { homeObject, name });
+    };
     let replacement: Code;
     let prologue: Code | undefined;
     const pendingClassAdditions: { array: OwnedEdit[]; edit: OwnedEdit }[] = [];
     let pendingClassOwner: number | undefined;
     let host = owner.host;
-    {
+    if (object && 'properties' in owner) {
+      const recipe = objectOwnerReplacement(owner, {
+        code,
+        source,
+        generateUid,
+        fail,
+        methodCode,
+        intrinsics: {
+          defineProperty: 'Reflect.defineProperty',
+          getOwnPropertyDescriptor: 'Reflect.getOwnPropertyDescriptor',
+          ownKeys: 'Reflect.ownKeys',
+          toObject: 'Object',
+          setPrototypeOf: 'Object.setPrototypeOf',
+        },
+      });
+      replacement = recipe.replacement;
+      if (recipe.temporaries?.length) prologue = `let ${recipe.temporaries.join(',')};`;
+      host = recipe.host;
+    } else if ('plans' in owner) {
       const log = createClassMethodKeyLog(owner.methods, 'Reflect', { code, generateUid, fail });
       prologue = log.declaration;
       const patches: { start: number; end: number; code: Code }[] = [];
@@ -1959,7 +2038,7 @@ export class NodePathImpl implements NativeNodePath {
       }
       replacements.push(source({ start: cursor, end: owner.end }));
       replacement = combineExtractionCode(replacements);
-    }
+    } else return fail('invalid native extraction owner');
     const content = realizeContent(session, code.template`${protection}${replacement}`);
     if (prologue) {
       if (!host) fail('owner installation requires a native declaration host');
@@ -2018,6 +2097,7 @@ export class NodePathImpl implements NativeNodePath {
     if (pendingClassOwner != null)
       PENDING_EXTRACTION_CLASS_EDITS.get(session)?.edits.delete(pendingClassOwner);
     for (const { handle } of selected.values()) handle.claim();
+    for (const emitted of products.values()) ENVIRONMENT_HANDLES.get(emitted)!.claim();
     installedOwners.ids.add(this.id);
   }
 

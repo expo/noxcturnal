@@ -70,6 +70,22 @@ export function validateClassMethodInstallation(
 }
 
 /** Replace a method with the actual extracted callable, without an invocation wrapper. */
+export function objectMethodReplacement(
+  owner: ExtractionMethodOwner,
+  factory: Code,
+  context: MethodRecipeContext,
+): Code {
+  const name = validateOwner(owner, context);
+  if (owner.private) context.fail('private methods require owner-level class installation');
+  if (owner.kind !== 'object') context.fail('class methods require owner-level installation');
+  if (owner.methodKind !== 'method')
+    context.fail('object accessors require owner-level descriptor installation');
+  // Computed spelling also preserves an ordinary method named __proto__.
+  return context.code
+    .template`[${context.code.stringLiteral(name)}]:${context.instantiate(factory)}`;
+}
+
+/** Install before authored static initialization can observe a placeholder method. */
 export function classMethodInstallation(
   owner: ExtractionMethodOwner,
   factory: Code,

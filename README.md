@@ -529,3 +529,9 @@ retains evaluated computed keys, duplicate descriptor ownership and erased TypeS
 Private methods keep native class identity and brands; installed callables retain their kind,
 name and descriptor slot before authored static initialization. Declare `extraction: true` and
 use current-phase environment products. Failed validation leaves the owner available for retry.
+
+Object extraction adds `extracted.methodReplacement(factory)` for simple scalar methods and
+`ObjectPath.installMethods({ methods, normalize })` for complete owner reconstruction.
+`normalize: true` supports a separate normalization phase before later extraction.
+Owner operations preserve actual super homes, accessor pairs, duplicate definitions, computed
+key/value order, prototype setters and property-spread semantics.
