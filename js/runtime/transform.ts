@@ -1,3 +1,4 @@
+import type { InternalEditCommand as EditCommand } from '../protocol/edits';
 import { nativeManifest, shareManifest } from '../native/manifest';
 import { resolve } from 'node:path';
 import { classifyForTransform, parserFilename, sourceHints } from '../adapters/classification';
@@ -26,7 +27,6 @@ import { decodeRoutedEnvelope, type RoutedEventBatch } from '../protocol/events'
 import { MAX_COMPILED_ROUTES, packRouteManifest } from '../protocol/manifest';
 import type {
   Diagnostic,
-  EditCommand,
   FunctionMap,
   NativeBailoutResult,
   NativeTransformResult,

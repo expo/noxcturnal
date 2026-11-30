@@ -29,6 +29,171 @@ pub struct ExtractionCapture {
     pub read: bool,
     pub write: bool,
 }
+#[derive(Clone, Default)]
+struct InferredName {
+    name: Option<String>,
+    binding: Option<ExtractionCapture>,
+    dynamic: bool,
+}
+pub(crate) fn extraction_key_name(key: &PropertyKey<'_>) -> Option<String> {
+    match key {
+        PropertyKey::PrivateIdentifier(key) => Some(format!("#{}", key.name)),
+        PropertyKey::NumericLiteral(literal) => {
+            use oxc_syntax::number::ToJsString;
+            Some(if literal.value == 0.0 {
+                "0".into()
+            } else {
+                literal.value.to_js_string()
+            })
+        }
+        PropertyKey::StringLiteral(literal) if literal.lone_surrogates => None,
+        PropertyKey::TemplateLiteral(literal)
+            if literal.quasis.iter().any(|quasi| quasi.lone_surrogates) =>
+        {
+            None
+        }
+        PropertyKey::StaticIdentifier(_)
+        | PropertyKey::StringLiteral(_)
+        | PropertyKey::BigIntLiteral(_)
+        | PropertyKey::NullLiteral(_)
+        | PropertyKey::TemplateLiteral(_) => key.static_name().map(|name| name.into_owned()),
+        _ => None,
+    }
+}
+fn contextual_name(parent: Option<AstKind<'_>>, scoping: &Scoping, node_id: u32) -> InferredName {
+    let matches = |id: oxc_syntax::node::NodeId| id.index() as u32 == node_id;
+    let eligible = match parent {
+        Some(AstKind::MethodDefinition(node)) => matches(node.value.node_id.get()),
+        Some(AstKind::ObjectProperty(node)) => {
+            matches(node.value.node_id())
+                && !(!node.computed
+                    && !node.shorthand
+                    && !node.method
+                    && node.kind == oxc_ast::ast::PropertyKind::Init
+                    && extraction_key_name(&node.key).as_deref() == Some("__proto__"))
+        }
+        Some(AstKind::PropertyDefinition(node)) => node
+            .value
+            .as_ref()
+            .is_some_and(|value| matches(value.node_id())),
+        Some(AstKind::VariableDeclarator(node)) => node
+            .init
+            .as_ref()
+            .is_some_and(|value| matches(value.node_id())),
+        Some(AstKind::AssignmentPattern(node)) => matches(node.right.node_id()),
+        Some(AstKind::AssignmentExpression(node)) => {
+            matches(node.right.node_id())
+                && (node.operator.is_assign() || node.operator.is_logical())
+        }
+        Some(AstKind::AssignmentTargetWithDefault(node)) => matches(node.init.node_id()),
+        Some(AstKind::AssignmentTargetPropertyIdentifier(node)) => node
+            .init
+            .as_ref()
+            .is_some_and(|value| matches(value.node_id())),
+        _ => true,
+    };
+    if !eligible {
+        return InferredName::default();
+    }
+    let property_name = extraction_key_name;
+    let name = match parent {
+        Some(AstKind::MethodDefinition(node)) => property_name(&node.key),
+        Some(AstKind::ObjectProperty(node)) => property_name(&node.key),
+        Some(AstKind::PropertyDefinition(node)) => property_name(&node.key),
+        Some(AstKind::VariableDeclarator(node)) => node
+            .id
+            .get_binding_identifier()
+            .map(|id| id.name.to_string()),
+        Some(AstKind::AssignmentPattern(node)) => node
+            .left
+            .get_binding_identifier()
+            .map(|id| id.name.to_string()),
+        Some(AstKind::ExportDefaultDeclaration(_)) => Some("default".into()),
+        Some(AstKind::AssignmentExpression(node)) => match &node.left {
+            oxc_ast::ast::AssignmentTarget::AssignmentTargetIdentifier(id) => {
+                Some(id.name.to_string())
+            }
+            _ => None,
+        },
+        Some(AstKind::AssignmentTargetWithDefault(node)) => match &node.binding {
+            oxc_ast::ast::AssignmentTarget::AssignmentTargetIdentifier(id) => {
+                Some(id.name.to_string())
+            }
+            _ => None,
+        },
+        Some(AstKind::AssignmentTargetPropertyIdentifier(node)) => {
+            Some(node.binding.name.to_string())
+        }
+        _ => None,
+    };
+    let binding = match parent {
+        Some(AstKind::VariableDeclarator(node)) => node.id.get_binding_identifier(),
+        Some(AstKind::AssignmentPattern(node)) => node.left.get_binding_identifier(),
+        _ => None,
+    }
+    .and_then(|id| {
+        id.symbol_id.get().map(|symbol| ExtractionCapture {
+            name: id.name.to_string(),
+            scope_id: scoping.symbol_scope_id(symbol).index() as u32,
+            read: false,
+            write: false,
+        })
+    })
+    .or_else(|| match parent {
+        Some(AstKind::AssignmentExpression(node)) => match &node.left {
+            oxc_ast::ast::AssignmentTarget::AssignmentTargetIdentifier(id) => id
+                .reference_id
+                .get()
+                .and_then(|reference| scoping.get_reference(reference).symbol_id())
+                .map(|symbol| ExtractionCapture {
+                    name: id.name.to_string(),
+                    scope_id: scoping.symbol_scope_id(symbol).index() as u32,
+                    read: false,
+                    write: false,
+                }),
+            _ => None,
+        },
+        Some(AstKind::AssignmentTargetWithDefault(node)) => match &node.binding {
+            oxc_ast::ast::AssignmentTarget::AssignmentTargetIdentifier(id) => id
+                .reference_id
+                .get()
+                .and_then(|reference| scoping.get_reference(reference).symbol_id())
+                .map(|symbol| ExtractionCapture {
+                    name: id.name.to_string(),
+                    scope_id: scoping.symbol_scope_id(symbol).index() as u32,
+                    read: false,
+                    write: false,
+                }),
+            _ => None,
+        },
+        Some(AstKind::AssignmentTargetPropertyIdentifier(node)) => node
+            .binding
+            .reference_id
+            .get()
+            .and_then(|reference| scoping.get_reference(reference).symbol_id())
+            .map(|symbol| ExtractionCapture {
+                name: node.binding.name.to_string(),
+                scope_id: scoping.symbol_scope_id(symbol).index() as u32,
+                read: false,
+                write: false,
+            }),
+        _ => None,
+    });
+    let dynamic = name.is_none()
+        && matches!(
+            parent,
+            Some(
+                AstKind::MethodDefinition(_)
+                    | AstKind::ObjectProperty(_)
+                    | AstKind::PropertyDefinition(_)
+            )
+        );
+    InferredName {
+        name,
+        binding,
+        dynamic,
+    }
+}
 #[napi(object)]
 #[derive(Clone)]
 pub struct NativeFunctionExtraction {
@@ -39,6 +204,9 @@ pub struct NativeFunctionExtraction {
     pub directives: Vec<ExtractionDirective>,
     pub name: Option<String>,
     pub name_binding: Option<ExtractionCapture>,
+    pub inferred_name: Option<String>,
+    pub inferred_name_binding: Option<ExtractionCapture>,
+    pub dynamic_name: bool,
     pub name_range: Option<ExtractionRange>,
     pub requires_container: bool,
     pub r#async: bool,
@@ -49,6 +217,9 @@ pub struct NativeFunctionExtraction {
     pub capture_bindings: Vec<ExtractionCapture>,
     pub unsupported: Option<String>,
     pub closure_unsupported: Option<String>,
+    pub environment_captures: Vec<ExtractionCapture>,
+    pub environment_unsupported: Option<String>,
+    pub environment: super::extraction_environment::EnvironmentPlan,
 }
 pub struct FunctionShape {
     pub plan: NativeFunctionExtraction,
@@ -62,6 +233,7 @@ pub struct ExtractionCollector {
     pub enabled: bool,
     pub shapes: FxHashMap<u32, FunctionShape>,
     pub direct_eval_owners: FxHashSet<u32>,
+    inferred_names: FxHashMap<u32, InferredName>,
     stack: Vec<u32>,
     receiver_boundaries: Vec<(u32, usize)>,
     auto_accessor_initializers: FxHashSet<u32>,
@@ -105,6 +277,24 @@ impl ExtractionCollector {
             start: offset(span.start),
             end: offset(span.end),
         };
+        let wrapped = match kind {
+            AstKind::ParenthesizedExpression(node) => Some(&node.expression),
+            AstKind::TSAsExpression(node) => Some(&node.expression),
+            AstKind::TSSatisfiesExpression(node) => Some(&node.expression),
+            AstKind::TSNonNullExpression(node) => Some(&node.expression),
+            AstKind::TSTypeAssertion(node) => Some(&node.expression),
+            AstKind::TSInstantiationExpression(node) => Some(&node.expression),
+            _ => None,
+        };
+        if let Some(expression) = wrapped {
+            let context = self
+                .inferred_names
+                .get(&(kind.node_id().index() as u32))
+                .cloned()
+                .unwrap_or_else(|| contextual_name(parent, scoping, kind.node_id().index() as u32));
+            self.inferred_names
+                .insert(expression.node_id().index() as u32, context);
+        }
         let function = match kind {
             AstKind::Function(node) => Some((
                 &node.params,
@@ -176,6 +366,11 @@ impl ExtractionCollector {
             } else {
                 None
             };
+            let context = self
+                .inferred_names
+                .get(&id)
+                .cloned()
+                .unwrap_or_else(|| contextual_name(parent, scoping, id));
             let name_binding =
                 name.as_ref()
                     .zip(self_scope)
@@ -204,6 +399,9 @@ impl ExtractionCollector {
                             .collect(),
                         name,
                         name_binding,
+                        inferred_name: context.name,
+                        inferred_name_binding: context.binding,
+                        dynamic_name: context.dynamic,
                         name_range: match kind {
                             AstKind::Function(node) => node.id.as_ref().map(|id| range(id.span)),
                             _ => None,
@@ -225,6 +423,9 @@ impl ExtractionCollector {
                         strict: scope.is_some_and(|id| scoping.scope_flags(id).is_strict_mode()),
                         captures: Vec::new(),
                         capture_bindings: Vec::new(),
+                        environment_unsupported: unsupported.clone(),
+                        environment_captures: Vec::new(),
+                        environment: Default::default(),
                         unsupported,
                         closure_unsupported: None,
                     },
@@ -234,6 +435,14 @@ impl ExtractionCollector {
                     arrow,
                 },
             );
+            if self.shapes[&id].plan.requires_container || self.shapes[&id].plan.dynamic_name {
+                self.shapes
+                    .get_mut(&id)
+                    .unwrap()
+                    .plan
+                    .environment_unsupported =
+                    Some("method environments require owner extraction support".into());
+            }
             self.stack.push(id);
         }
         if matches!(kind, AstKind::WithStatement(_)) {
@@ -280,7 +489,9 @@ impl ExtractionCollector {
                 0
             };
             for id in &self.stack[first..] {
-                self.shapes.get_mut(id).unwrap().plan.unsupported = Some(reason.into());
+                let plan = &mut self.shapes.get_mut(id).unwrap().plan;
+                plan.unsupported = Some(reason.into());
+                plan.environment_unsupported = Some(reason.into());
             }
         }
         let arguments = matches!(kind, AstKind::IdentifierReference(id) if id.name == "arguments");
@@ -297,6 +508,8 @@ impl ExtractionCollector {
             {
                 let shape = self.shapes.get_mut(id).unwrap();
                 if shape.arrow || super_reference {
+                    shape.plan.environment_unsupported =
+                        Some("lexical extraction requires a later capability bridge".into());
                     shape.plan.unsupported = Some(
                         "extraction cannot preserve lexical this, arguments, new.target, or super"
                             .into(),
@@ -334,7 +547,9 @@ impl ExtractionCollector {
     }
     pub fn memory_usage(&self) -> usize {
         let string = |value: &Option<String>| value.as_ref().map_or(0, String::capacity);
-        self.shapes.capacity() * std::mem::size_of::<(u32, FunctionShape)>()
+        self.inferred_names.capacity() * std::mem::size_of::<(u32, InferredName)>()
+            + self.inferred_names.values().map(|name| string(&name.name) + name.binding.as_ref().map_or(0, |binding| binding.name.capacity())).sum::<usize>()
+            + self.shapes.capacity() * std::mem::size_of::<(u32, FunctionShape)>()
             + self
                 .shapes
                 .values()
@@ -358,6 +573,13 @@ impl ExtractionCollector {
                         + string(&plan.name)
                         + string(&plan.unsupported)
                         + string(&plan.closure_unsupported)
+                        + string(&plan.inferred_name)
+                        + string(&plan.environment_unsupported)
+                        + plan.inferred_name_binding.as_ref().map_or(0, |binding| binding.name.capacity())
+                        + plan.environment_captures.capacity() * std::mem::size_of::<ExtractionCapture>()
+                        + plan.environment_captures.iter().map(|capture| capture.name.capacity()).sum::<usize>()
+                        + plan.environment.rewrites.capacity() * std::mem::size_of::<super::extraction_environment::EnvironmentRewrite>()
+                        + plan.environment.rewrites.iter().map(|rewrite| rewrite.parts.capacity() * std::mem::size_of::<super::extraction_environment::EnvironmentPart>() + rewrite.parts.iter().map(|part| string(&part.text)).sum::<usize>()).sum::<usize>()
                         + plan
                             .name_binding
                             .as_ref()

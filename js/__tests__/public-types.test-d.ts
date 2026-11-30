@@ -995,10 +995,19 @@ defineVisitorTop('FunctionExpression', {}, path => {
 defineVisitorTop('FunctionExpression', { extraction: true }, path => {
   const plan = path.planFunctionExtraction();
   plan.emit({ closure: { parameter: 'captures' } });
-  // @ts-expect-error Live environment emission is not in the snapshot prefix.
   plan.emit({ mode: 'environment', environment: { parameter: 'env' } });
-  // @ts-expect-error Live cells are introduced with environment transport.
   plan.captures[0].cell;
   // @ts-expect-error Owner installation is not part of snapshot extraction.
   path.installMethods({ methods: [] });
+});
+
+defineVisitorTop('FunctionExpression', { extraction: true }, path => {
+  const extracted = path
+    .planFunctionExtraction()
+    .emit({ mode: 'environment', environment: { parameter: 'env' } });
+  extracted.instantiate('factory', { captures: [] });
+  // @ts-expect-error Home-object transport is a later lexical capability.
+  extracted.instantiate('factory', { homeObject: 'home' });
+  // @ts-expect-error Scalar owner installation is not part of live capture transport.
+  extracted.installMethod({ factory: 'factory', declaration: 'var factory;' });
 });

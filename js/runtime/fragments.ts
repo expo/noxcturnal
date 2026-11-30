@@ -9,10 +9,73 @@ import type {
   CopiedExpression,
   ExpressionCopyTarget,
 } from '../contracts/visitor';
-import type { EditContentPart, DeferredIdentifierPart } from '../types';
+import type { DeferredIdentifierPart } from '../types';
+import type {
+  RuntimeContentPart as EditContentPart,
+  DeferredStructuredPart,
+} from '../protocol/edit-parts';
 import { native } from '../native/binding';
 import type { NativeTransformSession } from './session';
 
+const STRUCTURED_CODE = new WeakMap<
+  CodeFragment,
+  {
+    session: NativeTransformSession;
+    phase: object;
+    resolve: (mode: 'compose' | 'snapshot') => readonly Code[];
+    part: DeferredStructuredPart;
+    preserveSnapshot?: boolean;
+  }
+>();
+function structuredSequence(parts: readonly Code[]): Code {
+  const content: (string | Exclude<Code, string | { kind: 'composite' }>)[] = [];
+  for (const part of parts) {
+    if (typeof part !== 'string' && 'kind' in part && part.kind === 'composite')
+      for (const child of part.parts) content.push(child);
+    else content.push(part);
+  }
+  return { kind: 'composite', parts: content };
+}
+/** Internal source recipe: preserve ownership until every same-phase edit is registered. */
+export function makeStructuredCode(
+  session: NativeTransformSession,
+  resolve: (mode: 'compose' | 'snapshot') => readonly Code[],
+): CodeFragment {
+  const phase = session.phaseToken;
+  let rendering = false;
+  const text = () => {
+    session.assertActive(phase);
+    if (rendering) throw new Error('cyclic structured code');
+    rendering = true;
+    try {
+      return realizedContentText(
+        realizeContent(session, structuredSequence(resolve('snapshot'))),
+        session.source,
+      );
+    } finally {
+      rendering = false;
+    }
+  };
+  const part: DeferredStructuredPart = Object.freeze({
+    kind: 'structured-source',
+    get parts() {
+      session.assertActive(phase);
+      const value = realizeContent(session, structuredSequence(resolve('compose')));
+      return value.contentParts ?? [value.content];
+    },
+    get text() {
+      return text();
+    },
+  });
+  const fragment: CodeFragment = Object.freeze({
+    get code() {
+      return text();
+    },
+    mapping: 'sourceless',
+  });
+  STRUCTURED_CODE.set(fragment, { session, phase, resolve, part });
+  return fragment;
+}
 const PHASE_ANCHORS = new WeakMap<
   CodeFragment,
   { session: NativeTransformSession; phase: object }
@@ -30,11 +93,13 @@ export function makePhaseAnchor(session: NativeTransformSession): CodeFragment {
   return fragment;
 }
 export function validatePhaseAnchor(session: NativeTransformSession, fragment: CodeFragment): void {
-  const owner = PHASE_ANCHORS.get(fragment);
+  const owner = PHASE_ANCHORS.get(fragment) ?? STRUCTURED_CODE.get(fragment);
   if (!owner) return;
   if (owner.session !== session) throw new Error('phase fragment belongs to a different transform');
   session.assertActive(owner.phase);
 }
+const SCOPED_BINDING_CODE = new WeakMap<BindingReferenceFragment, CodeFragment>();
+const BINDING_NAME_FRAGMENTS = new WeakSet<BindingReferenceFragment>();
 const BINDING_FRAGMENT_SESSIONS = new WeakMap<BindingReferenceFragment, NativeTransformSession>();
 const BINDING_FRAGMENT_PHASES = new WeakMap<BindingReferenceFragment, object>();
 const SOURCE_FRAGMENT_PHASES = new WeakMap<SourceFragment, object>();
@@ -42,6 +107,21 @@ const BINDING_PARTS = new WeakMap<
   NativeTransformSession,
   { phase: object; scopes: Map<number, Map<string, DeferredIdentifierPart>> }
 >();
+
+export function makeScopedBindingReference(
+  session: NativeTransformSession,
+  scopeId: number,
+  name: string,
+  resolveCompose: () => readonly Code[],
+): BindingReferenceFragment {
+  const reference = makeBindingReference(session, scopeId, name);
+  const plain = makeBindingReference(session, scopeId, name);
+  SCOPED_BINDING_CODE.set(
+    reference,
+    makeStructuredCode(session, mode => (mode === 'snapshot' ? [plain] : resolveCompose())),
+  );
+  return reference;
+}
 
 export function makeBindingReference(
   session: NativeTransformSession,
@@ -167,7 +247,9 @@ export function realizedContentText(value: RealizedContent, source: string): str
         ? part
         : 'kind' in part && part.kind === 'binding-reference'
           ? part.text
-          : source.slice(part.start, part.end),
+          : 'kind' in part && part.kind === 'structured-source'
+            ? part.text
+            : source.slice(part.start, part.end),
     )
     .join('');
 }
@@ -237,7 +319,10 @@ export function snapshotCopyCode(session: NativeTransformSession, value: Code): 
     if (visiting.has(value)) throw new Error('cyclic expression-copy replacement');
     visiting.add(value);
     if (!('kind' in value)) {
-      parts.push(value.code);
+      validatePhaseAnchor(session, value);
+      const recipe = STRUCTURED_CODE.get(value);
+      if (recipe) for (const child of recipe.resolve('snapshot')) append(child);
+      else parts.push(value.code);
     } else if (value.kind === 'composite') {
       for (const part of value.parts) append(part);
     } else if (value.kind === 'expression-copy') {
@@ -254,7 +339,7 @@ export function snapshotCopyCode(session: NativeTransformSession, value: Code): 
       if (BINDING_FRAGMENT_SESSIONS.get(value) !== session)
         throw new Error('foreign binding replacement');
       session.assertActive(BINDING_FRAGMENT_PHASES.get(value));
-      parts.push(value.binding.name);
+      parts.push(BINDING_NAME_FRAGMENTS.has(value) ? value.text() : value.binding.name);
     }
     visiting.delete(value);
   };
@@ -289,6 +374,11 @@ export function realizeContent(
         return;
       }
       if (part.kind === 'binding-reference') {
+        const scoped = SCOPED_BINDING_CODE.get(part);
+        if (scoped) {
+          push(scoped);
+          return;
+        }
         let cache = BINDING_PARTS.get(session);
         if (!cache || cache.phase !== session.phaseToken) {
           cache = { phase: session.phaseToken, scopes: new Map() };
@@ -321,6 +411,12 @@ export function realizeContent(
       return;
     }
     validatePhaseAnchor(session, part);
+    const structured = STRUCTURED_CODE.get(part);
+    if (structured) {
+      parts.push(structured.part);
+      hasCopy = true;
+      return;
+    }
     if (part.code) parts.push(part.code);
   };
   if (prefix) parts.push(prefix);
@@ -351,16 +447,14 @@ export function realizeContent(
   return { contentParts: merged };
 }
 
-export function isProvenanceCode(
-  value: Code,
-): value is SourceFragment | BindingReferenceFragment | CopiedExpression | CompositeFragment {
-  return typeof value !== 'string' && 'kind' in value;
+export function isProvenanceCode(value: Code): boolean {
+  return typeof value !== 'string' && ('kind' in value || STRUCTURED_CODE.has(value));
 }
 
 export function containsProvenance(value: Code | NativeNodePath): boolean {
   if (typeof value === 'string') return false;
   if ('getSource' in value) return true;
-  if (!('kind' in value)) return PHASE_ANCHORS.has(value);
+  if (!('kind' in value)) return PHASE_ANCHORS.has(value) || STRUCTURED_CODE.has(value);
   return value.kind !== 'composite' || value.parts.some(part => containsProvenance(part));
 }
 
@@ -475,7 +569,7 @@ export function preservesCodeParts(expected: RealizedContent, actual: RealizedCo
   const parts = actual.contentParts ?? [];
   return (expected.contentParts ?? []).every(part => {
     if (typeof part === 'string') return true;
-    if ('kind' in part) return true;
+    if ('kind' in part) return part.kind !== 'structured-source' || parts.includes(part);
     return parts.some(
       copy =>
         typeof copy !== 'string' &&
@@ -484,4 +578,14 @@ export function preservesCodeParts(expected: RealizedContent, actual: RealizedCo
         copy.end === part.end,
     );
   });
+}
+
+export function makeBindingNameReference(
+  session: NativeTransformSession,
+  scopeId: number,
+  name: string,
+): BindingReferenceFragment {
+  const fragment = makeBindingReference(session, scopeId, name);
+  BINDING_NAME_FRAGMENTS.add(fragment);
+  return fragment;
 }

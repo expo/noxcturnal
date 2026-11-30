@@ -1,5 +1,6 @@
+import { native } from '../../native/binding';
 import { originalPositionFor, TraceMap } from '@jridgewell/trace-mapping';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import {
   defineNativePipeline,
   defineNativePlugin,
@@ -231,5 +232,68 @@ test('registering independent extraction groups does not rescan every existing p
     expect(reads).toBeLessThan(8 * count * count);
   } finally {
     session.close();
+  }
+});
+
+test('program payloads retain source ranges instead of flattening nested copies', () => {
+  const depth = 40;
+  const source = `function outer(x){return ${'function(){return '.repeat(depth)}x${'}'.repeat(depth)}}`;
+  const operations = native.NativePipelineSession.prototype as InstanceType<
+    typeof native.NativePipelineSession
+  >;
+  const commits = vi.spyOn(operations, 'commitDecoded');
+  let visits = 0;
+  try {
+    const result = transform(
+      source,
+      'nested.js',
+      defineNativePipeline({
+        phases: [
+          {
+            name: 'extract',
+            plugins: [
+              defineNativePlugin({
+                name: 'extract',
+                visitors: [
+                  defineVisitor('FunctionExpression', { extraction: true, scope: true }, path => {
+                    visits++;
+                    const extracted = path.planFunctionExtraction().emit({
+                      mode: 'environment',
+                      environment: { parameter: path.scope.generateUid('env') },
+                    });
+                    const factory = path.scope.generateUid('factory');
+                    extracted.hoist({
+                      declaration: path.context.code.template`var ${factory}=${extracted.code};`,
+                      replacement: extracted.instantiate(factory),
+                    });
+                  }),
+                ],
+              }),
+            ],
+          },
+        ],
+      }),
+    );
+    expect(visits).toBe(depth);
+    if (result.status !== 'complete') throw new Error('unexpected nested bailout');
+    let ranges = 0;
+    expect(commits).toHaveBeenCalled();
+    for (const [data] of commits.mock.calls) {
+      const wordsOffset = data.readUInt32LE(4);
+      const word = (index: number) => data.readUInt32LE(wordsOffset + index * 4);
+      let cursor = word(0);
+      while (wordsOffset + cursor * 4 < data.length) {
+        const count = word(cursor++);
+        for (let index = 0; index < count; index++, cursor += 3) if (word(cursor) === 1) ranges++;
+      }
+    }
+    expect(ranges).toBeGreaterThanOrEqual(depth);
+    expect(
+      new Function(
+        `${result.code};let value=outer(41);for(let i=0;i<${depth};i++)value=value();return value;`,
+      )(),
+    ).toBe(41);
+  } finally {
+    commits.mockRestore();
   }
 });

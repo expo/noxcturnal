@@ -174,6 +174,9 @@ interface NativeBinding {
       directives: { start: number; end: number; value: string }[];
       name?: string;
       nameBinding?: { name: string; scopeId: number };
+      inferredName?: string;
+      inferredNameBinding?: { name: string; scopeId: number };
+      dynamicName: boolean;
       nameRange?: { start: number; end: number };
       requiresContainer: boolean;
       async: boolean;
@@ -184,6 +187,16 @@ interface NativeBinding {
       captureBindings: { name: string; scopeId: number; read: boolean; write: boolean }[];
       unsupported?: string;
       closureUnsupported?: string;
+      environmentUnsupported?: string;
+      environmentCaptures: { name: string; scopeId: number; read: boolean; write: boolean }[];
+      environment: {
+        rewrites: {
+          nodeId: number;
+          start: number;
+          end: number;
+          parts: { text?: string; start?: number; end?: number; capture?: number }[];
+        }[];
+      };
     };
     validateFunctionExtractionClosure(nodeId: number, parameter: string): void;
     expressionCopyPlan(

@@ -129,3 +129,10 @@ writes, capture-dependent defaults, dynamic lexical hazards and closure paramete
 that change self references or own `arguments`. Put dependent lowering in an earlier
 phase. Hoisting pairs the original replacement and program placement in one owned
 group; keep source-backed fragments structured so nested edits and mappings compose.
+
+Live capture environments wrap the original callable in a factory instead of adding
+parameters to it. Defaults, own arguments, recursion and own receivers therefore keep
+their calling convention. Capture cells retain binding identity and preserve writes;
+custom transports supply one cell per capture through `instantiate({ captures })`.
+Nested installations reuse parent cells. Lexical capabilities and owner installation
+remain explicit boundaries until their owning transform supports them.

@@ -98,3 +98,5 @@ export type {
   FunctionCapture,
   ExtractedFunction,
 } from './contracts/visitor';
+
+export type { FunctionEnvironmentOptions, EnvironmentExtractedFunction } from './contracts/visitor';
