@@ -18,6 +18,10 @@ cannot identify that edge. Source anchors only locate diagnostics. The host
 regression covers shared, moved, and reversed anchors with and without the full
 node store, including nested conditional types.
 
+`src/binder.rs`: preserve the syntactic type-only kind of import-equals declarations
+when declaring their symbol. The host plugin API regression covers both type-only
+and value `require` aliases and their semantic binding spaces.
+
 `src/builder.rs`: recognize parenthesized direct `eval` callees when marking dynamic
 scope environments. This matches the optimizer's existing direct-eval guards;
 eval strings remain outside syntax-lowering guarantees and are never rewritten.

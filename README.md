@@ -103,6 +103,14 @@ aliases union their demands for the same concrete type. When filtering and prese
 list positions or detecting spreads, declare the complete structural union:
 `Expression|SpreadElement` for call arguments and `ObjectProperty|SpreadElement` for properties.
 
+Bindings returned by scope lookup and binding queries expose `spaces` (`value`, `type`,
+`namespace`), effective `importKind`, `ambient`, and all `declarations` (binding identifiers).
+`binding.path` points to the owning declaration or import specifier, including TypeScript
+aliases, interfaces, enums, and namespaces. Imports occupy their local value or type space; their exported target is not resolved here.
+Merged symbols may occupy multiple spaces;
+`ambient` is true only when every declaration is ambient. `scope: true` retains these facts
+without an additional query declaration.
+
 ### Visitors
 
 `defineVisitor(route, contract, handler)` subscribes a handler to one node type. The contract

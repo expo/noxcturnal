@@ -11,6 +11,7 @@ mod child_roots;
 mod collect;
 pub(crate) use collect::program_body_offsets;
 mod fields;
+pub(crate) use fields::declaration_modifier;
 pub(crate) use fields::utf16_index;
 mod manifest;
 mod member;

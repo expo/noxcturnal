@@ -123,6 +123,11 @@ export interface NativeBinding {
   readonly global: boolean;
   readonly scopeId?: number;
   readonly declaration: NodeSummary | null;
+  readonly declarations: readonly NodeSummary[];
+  readonly spaces: readonly ('value' | 'type' | 'namespace')[];
+  readonly ambient: boolean;
+  readonly importKind: 'value' | 'type' | null;
+
   readonly references: readonly SemanticReferenceView[];
   readonly path: NativeNodePath | null;
   readonly scope: NativeScope | null;

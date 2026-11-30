@@ -181,6 +181,10 @@ interface NativeBinding {
       declarationStart?: number;
       declarationEnd?: number;
       declarationParentId?: number;
+      declarations: { id: number; start: number; end: number; parentId?: number }[];
+      spaces: ('value' | 'type' | 'namespace')[];
+      ambient: boolean;
+      importKind?: 'value' | 'type';
       references: {
         id: number;
         start: number;

@@ -3,6 +3,7 @@ use napi_derive::napi;
 use oxc_ast::AstKind;
 use oxc_semantic::{AstNodes, Scoping};
 use oxc_span::GetSpan;
+use oxc_syntax::symbol::SymbolFlags;
 use rustc_hash::{FxHashMap, FxHashSet};
 #[cfg(test)]
 use std::cell::Cell;
@@ -51,6 +52,7 @@ pub struct RetainedIndex {
     names: Vec<Rc<str>>,
     name_ids: FxHashMap<Rc<str>, u32>,
     bindings: FxHashMap<(u32, u32), BindingRecord>,
+    ambient_declarations: FxHashSet<u32>,
     redeclarations: Vec<Vec<u32>>,
     globals: FxHashMap<u32, ReferenceList>,
     reference_links: Vec<ReferenceLink>,
@@ -282,6 +284,7 @@ impl ExactSizeIterator for References<'_> {}
 impl std::iter::FusedIterator for References<'_> {}
 
 struct BindingRecord {
+    flags: SymbolFlags,
     // Latest declaration and optional side-table index, both using ABSENT_ID.
     declaration_id: u32,
     redeclarations_id: u32,
@@ -341,6 +344,18 @@ pub struct NativeBindingFact {
     pub declaration_end: Option<u32>,
     pub declaration_parent_id: Option<u32>,
     pub references: Vec<NativeSemanticReference>,
+    pub spaces: Vec<String>,
+    pub ambient: bool,
+    pub import_kind: Option<String>,
+    pub declarations: Vec<NativeBindingDeclaration>,
+}
+
+#[napi(object)]
+pub struct NativeBindingDeclaration {
+    pub id: u32,
+    pub start: u32,
+    pub end: u32,
+    pub parent_id: Option<u32>,
 }
 
 #[napi(object)]
@@ -448,6 +463,7 @@ impl RetainedIndex {
             names: Vec::new(),
             name_ids: FxHashMap::default(),
             bindings: FxHashMap::default(),
+            ambient_declarations: FxHashSet::default(),
             redeclarations: Vec::new(),
             globals: FxHashMap::default(),
             reference_links: Vec::new(),
@@ -537,6 +553,7 @@ impl RetainedIndex {
                     self.bindings
                         .entry((scope_id, name_id))
                         .or_insert_with(|| BindingRecord {
+                            flags: SymbolFlags::empty(),
                             declaration_id: ABSENT_ID,
                             redeclarations_id: ABSENT_ID,
                             references: ReferenceList::default(),
@@ -550,6 +567,9 @@ impl RetainedIndex {
                         .push(binding.declaration_id);
                 }
                 binding.declaration_id = node_id;
+                if let Some(symbol_id) = identifier.symbol_id.get() {
+                    binding.flags = scoping.symbol_flags(symbol_id);
+                }
             }
             AstKind::IdentifierReference(identifier) => {
                 let Some(reference_id) = identifier.reference_id.get() else {
@@ -569,6 +589,7 @@ impl RetainedIndex {
                     self.bindings
                         .entry((binding_scope_id, name_id))
                         .or_insert_with(|| BindingRecord {
+                            flags: SymbolFlags::empty(),
                             declaration_id: ABSENT_ID,
                             redeclarations_id: ABSENT_ID,
                             references: ReferenceList::default(),
@@ -584,6 +605,10 @@ impl RetainedIndex {
             }
             _ => {}
         }
+    }
+
+    pub fn record_ambient_declaration(&mut self, node_id: u32) {
+        self.ambient_declarations.insert(node_id);
     }
 
     pub fn record_rename_roles(&mut self, kind: AstKind<'_>, nodes: &AstNodes<'_>) {
@@ -810,6 +835,49 @@ impl RetainedIndex {
             )
         });
         NativeBindingFact {
+            spaces: [
+                (
+                    binding
+                        .flags
+                        .intersects(SymbolFlags::Value | SymbolFlags::Import),
+                    "value",
+                ),
+                (
+                    binding
+                        .flags
+                        .intersects(SymbolFlags::Type | SymbolFlags::TypeImport),
+                    "type",
+                ),
+                (
+                    binding.flags.intersects(SymbolFlags::Namespace),
+                    "namespace",
+                ),
+            ]
+            .into_iter()
+            .filter(|(present, _)| *present)
+            .map(|(_, space)| space.to_owned())
+            .collect(),
+            ambient: binding.declaration_id != ABSENT_ID
+                && self
+                    .binding_declarations(binding)
+                    .all(|id| self.ambient_declarations.contains(&id)),
+            import_kind: binding.flags.is_import().then(|| {
+                if binding.flags.is_type_import() {
+                    "type"
+                } else {
+                    "value"
+                }
+                .to_owned()
+            }),
+            declarations: self
+                .binding_declarations(binding)
+                .map(|id| NativeBindingDeclaration {
+                    id,
+                    start: self.starts[id as usize],
+                    end: self.ends[id as usize],
+                    parent_id: self.parent_id(id),
+                })
+                .collect(),
             name: self.names[name_id as usize].as_ref().to_owned(),
             scope_id,
             declaration_id: declaration.map(|value| value.0),
@@ -1952,6 +2020,7 @@ impl RetainedIndex {
             + self.names.iter().map(|name| name.len()).sum::<usize>()
             + self.name_ids.capacity() * size_of::<(Rc<str>, u32)>()
             + self.bindings.capacity() * size_of::<((u32, u32), BindingRecord)>()
+            + self.ambient_declarations.capacity() * size_of::<u32>()
             + self.reference_links.capacity() * size_of::<ReferenceLink>()
             + self.redeclarations.capacity() * size_of::<Vec<u32>>()
             + self
@@ -3215,6 +3284,7 @@ mod tests {
         index.bindings.insert(
             (0, 0),
             BindingRecord {
+                flags: SymbolFlags::empty(),
                 declaration_id: ABSENT_ID,
                 redeclarations_id: ABSENT_ID,
                 references,

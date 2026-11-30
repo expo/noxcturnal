@@ -30,6 +30,10 @@ export function adaptBindingFact(
             end: fact.declarationEnd!,
             parentId: fact.declarationParentId,
           },
+    declarations: fact.declarations.map(declaration => ({ ...declaration, type: 'Identifier' })),
+    spaces: fact.spaces,
+    ambient: fact.ambient,
+    importKind: fact.importKind ?? null,
     references: fact.references.map(reference => ({
       id: reference.id,
       type: 'Identifier',
