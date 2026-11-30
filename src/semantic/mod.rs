@@ -31,6 +31,10 @@ pub(crate) fn is_direct_eval_call(kind: oxc_ast::AstKind<'_>) -> bool {
 
 pub(crate) mod extraction_environment;
 
+mod extraction_environment_chain;
+pub(crate) mod extraction_owner_facts;
+mod extraction_super_semantics;
+
 #[cfg(test)]
 mod direct_eval_tests {
     #[test]

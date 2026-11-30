@@ -80,6 +80,30 @@ const PHASE_ANCHORS = new WeakMap<
   CodeFragment,
   { session: NativeTransformSession; phase: object }
 >();
+/** Carry a phase-owned auxiliary effect through templates and isolated copies. */
+export function makeCodeDependency(
+  session: NativeTransformSession,
+  activate: () => void,
+): CodeFragment {
+  session.registerCodeDependency();
+  const fragment = makeStructuredCode(session, () => []);
+  const recipe = STRUCTURED_CODE.get(fragment)!;
+  const phase = session.phaseToken;
+  let activated = false;
+  const part: DeferredStructuredPart = Object.freeze({
+    kind: 'structured-source',
+    parts: [],
+    text: '',
+    activate() {
+      session.assertActive(phase);
+      if (activated) return;
+      activate();
+      activated = true;
+    },
+  });
+  STRUCTURED_CODE.set(fragment, { ...recipe, part, preserveSnapshot: true });
+  return fragment;
+}
 export function makePhaseAnchor(session: NativeTransformSession): CodeFragment {
   const phase = session.phaseToken;
   const fragment: CodeFragment = Object.freeze({
@@ -99,6 +123,12 @@ export function validatePhaseAnchor(session: NativeTransformSession, fragment: C
   session.assertActive(owner.phase);
 }
 const SCOPED_BINDING_CODE = new WeakMap<BindingReferenceFragment, CodeFragment>();
+const BINDING_CODE_FRAGMENTS = new WeakSet<BindingReferenceFragment>();
+const BINDING_CODE_PARTS = new WeakMap<BindingReferenceFragment, DeferredIdentifierPart>();
+const BINDING_NAME_PARTS = new WeakMap<
+  NativeTransformSession,
+  { phase: object; scopes: Map<number, Map<string, DeferredIdentifierPart>> }
+>();
 const BINDING_NAME_FRAGMENTS = new WeakSet<BindingReferenceFragment>();
 const BINDING_FRAGMENT_SESSIONS = new WeakMap<BindingReferenceFragment, NativeTransformSession>();
 const BINDING_FRAGMENT_PHASES = new WeakMap<BindingReferenceFragment, object>();
@@ -127,6 +157,8 @@ export function makeBindingReference(
   session: NativeTransformSession,
   scopeId: number,
   name: string,
+  displayName = false,
+  code?: () => string,
 ): BindingReferenceFragment {
   const token = session.phaseToken;
   const reject = (): never => {
@@ -137,11 +169,16 @@ export function makeBindingReference(
     binding: Object.freeze({ scopeId, name }),
     text() {
       session.assertActive(token);
-      return session.bindingSpelling(scopeId, name);
+      return code
+        ? code()
+        : displayName
+          ? session.bindingDisplayName(scopeId, name)
+          : session.bindingSpelling(scopeId, name);
     },
     toString: reject,
     [Symbol.toPrimitive]: reject,
   });
+  if (code) BINDING_CODE_FRAGMENTS.add(fragment);
   BINDING_FRAGMENT_SESSIONS.set(fragment, session);
   BINDING_FRAGMENT_PHASES.set(fragment, token);
   return fragment;
@@ -321,7 +358,8 @@ export function snapshotCopyCode(session: NativeTransformSession, value: Code): 
     if (!('kind' in value)) {
       validatePhaseAnchor(session, value);
       const recipe = STRUCTURED_CODE.get(value);
-      if (recipe) for (const child of recipe.resolve('snapshot')) append(child);
+      if (recipe?.preserveSnapshot) parts.push(recipe.part);
+      else if (recipe) for (const child of recipe.resolve('snapshot')) append(child);
       else parts.push(value.code);
     } else if (value.kind === 'composite') {
       for (const part of value.parts) append(part);
@@ -339,7 +377,11 @@ export function snapshotCopyCode(session: NativeTransformSession, value: Code): 
       if (BINDING_FRAGMENT_SESSIONS.get(value) !== session)
         throw new Error('foreign binding replacement');
       session.assertActive(BINDING_FRAGMENT_PHASES.get(value));
-      parts.push(BINDING_NAME_FRAGMENTS.has(value) ? value.text() : value.binding.name);
+      parts.push(
+        BINDING_NAME_FRAGMENTS.has(value) || BINDING_CODE_FRAGMENTS.has(value)
+          ? value.text()
+          : value.binding.name,
+      );
     }
     visiting.delete(value);
   };
@@ -379,10 +421,28 @@ export function realizeContent(
           push(scoped);
           return;
         }
-        let cache = BINDING_PARTS.get(session);
+        if (BINDING_CODE_FRAGMENTS.has(part)) {
+          let deferred = BINDING_CODE_PARTS.get(part);
+          if (!deferred) {
+            deferred = Object.freeze({
+              kind: 'binding-reference' as const,
+              scopeId: part.binding.scopeId,
+              name: part.binding.name,
+              get text() {
+                return part.text();
+              },
+            });
+            BINDING_CODE_PARTS.set(part, deferred);
+          }
+          parts.push(deferred);
+          hasCopy = true;
+          return;
+        }
+        const table = BINDING_NAME_FRAGMENTS.has(part) ? BINDING_NAME_PARTS : BINDING_PARTS;
+        let cache = table.get(session);
         if (!cache || cache.phase !== session.phaseToken) {
           cache = { phase: session.phaseToken, scopes: new Map() };
-          BINDING_PARTS.set(session, cache);
+          table.set(session, cache);
         }
         let names = cache.scopes.get(part.binding.scopeId);
         if (!names) cache.scopes.set(part.binding.scopeId, (names = new Map()));
@@ -585,7 +645,17 @@ export function makeBindingNameReference(
   scopeId: number,
   name: string,
 ): BindingReferenceFragment {
-  const fragment = makeBindingReference(session, scopeId, name);
+  const fragment = makeBindingReference(session, scopeId, name, true);
   BINDING_NAME_FRAGMENTS.add(fragment);
+  return fragment;
+}
+
+export function makeBindingNameCode(
+  session: NativeTransformSession,
+  scopeId: number,
+  name: string,
+  code: () => string,
+): BindingReferenceFragment {
+  const fragment = makeBindingReference(session, scopeId, name, false, code);
   return fragment;
 }

@@ -423,6 +423,60 @@ impl NativeIndexedSession {
     }
 
     #[napi]
+    pub fn generate_extraction_private_uid(
+        &mut self,
+        node_id: u32,
+        name: String,
+    ) -> Result<String> {
+        self.ensure_open()?;
+        if !self.retained_index.extraction.shapes.contains_key(&node_id) {
+            return Err(Error::new(
+                Status::InvalidArg,
+                "unknown function extraction node or undeclared extraction capability",
+            ));
+        }
+        Ok(self.uids.generate(&name, |uid| {
+            self.retained_index.contains_uid_identifier(uid)
+                || self.retained_index.extraction.contains_private_name(uid)
+        }))
+    }
+    #[napi]
+    pub fn binding_rename_name_plan(
+        &self,
+        scope_id: u32,
+        name: String,
+    ) -> Result<crate::semantic::function_extraction::NativeBindingRenameNamePlan> {
+        self.ensure_open()?;
+        self.retained_index
+            .binding_rename_name_plan(scope_id, &name)
+            .ok_or_else(|| {
+                Error::new(
+                    Status::InvalidArg,
+                    "unknown binding or undeclared extraction capability for rename-name planning",
+                )
+            })
+    }
+    #[napi]
+    pub fn class_extraction_home_plan(
+        &self,
+        node_id: u32,
+    ) -> Result<crate::semantic::function_extraction::NativeClassHomePlan> {
+        self.ensure_open()?;
+        let home = self
+            .retained_index
+            .extraction
+            .class_homes
+            .get(&node_id)
+            .cloned()
+            .ok_or_else(|| Error::new(Status::InvalidArg, "missing retained class home"))?;
+        Ok(crate::semantic::function_extraction::NativeClassHomePlan {
+            id: node_id,
+            insertion: home.class_insertion,
+            home,
+        })
+    }
+
+    #[napi]
     pub fn function_extraction_plan(
         &self,
         node_id: u32,

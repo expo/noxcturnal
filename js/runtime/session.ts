@@ -188,6 +188,15 @@ export class NativeTransformSession {
     this.#atomicVersion++;
   }
 
+  generateExtractionPrivateUid(nodeId: number, name: string): string {
+    return this.#binding('function.extraction').generateExtractionPrivateUid(nodeId, name);
+  }
+  bindingRenameNamePlan(scopeId: number, name: string) {
+    return this.#binding('function.extraction').bindingRenameNamePlan(scopeId, name);
+  }
+  classExtractionHomePlan(nodeId: number) {
+    return this.#binding('function.extraction').classExtractionHomePlan(nodeId);
+  }
   functionExtractionPlan(nodeId: number) {
     return this.#binding('function.extraction').functionExtractionPlan(nodeId);
   }
@@ -198,6 +207,15 @@ export class NativeTransformSession {
   #closed = false;
   #deliveredEvent: NativeEvent | undefined;
   #phaseToken: object = {};
+  #bindingDisplayNames = new Map<number, Map<string, string>>();
+  #compilerRenameTargets = new Map<
+    number,
+    Map<string, { targets: EditCommand[]; edits: EditCommand[]; compiler: boolean }>
+  >();
+  #compilerRenameOperation: { scopeId: number; name: string } | undefined;
+  #renamedSpellings = new Set<string>();
+  #activeRenamedSpellings = new Map<string, number>();
+  #codeDependencyPhase: object | undefined;
   #bindingSpellings = new Map<number, Map<string, string>>();
   #sourceText: InstanceType<typeof native.NativeSourceText> | null = null;
   #eventCache = new NodeCache<NativeEvent>();
@@ -221,6 +239,12 @@ export class NativeTransformSession {
   beginPhase(): object {
     this.#assertOpen();
     this.#bindingSpellings.clear();
+    this.#bindingDisplayNames.clear();
+    this.#compilerRenameTargets.clear();
+    this.#compilerRenameOperation = undefined;
+    this.#renamedSpellings.clear();
+    this.#activeRenamedSpellings.clear();
+
     this.#internalUids.clear();
     this.#extractionGroups = undefined;
     this.#extractionGroupRoles.clear();
@@ -250,11 +274,86 @@ export class NativeTransformSession {
     this.#assertOpen();
     return this.#bindingSpellings.get(scopeId)?.get(name) ?? name;
   }
+  bindingDisplayName(scopeId: number, name: string): string {
+    this.#assertOpen();
+    return this.#bindingDisplayNames.get(scopeId)?.get(name) ?? name;
+  }
+  preserveBindingName(scopeId: number, name: string, displayName: string): void {
+    this.#assertOpen();
+    let names = this.#bindingDisplayNames.get(scopeId);
+    if (!names) this.#bindingDisplayNames.set(scopeId, (names = new Map()));
+    names.set(name, displayName);
+  }
+  withCompilerRename<T>(scopeId: number, name: string, operation: () => T): T {
+    const previous = this.#compilerRenameOperation;
+    this.#compilerRenameOperation = { scopeId, name };
+    try {
+      return operation();
+    } finally {
+      this.#compilerRenameOperation = previous;
+    }
+  }
+  replaceCompilerRenameTargets(scopeId: number, name: string): void {
+    const entries = this.#compilerRenameTargets.get(scopeId),
+      previous = entries?.get(name);
+    if (!previous) return;
+    const operation = this.#compilerRenameOperation;
+    if (!previous.compiler && (operation?.scopeId !== scopeId || operation.name !== name)) return;
+    for (const target of previous.targets) {
+      const index = previous.edits.indexOf(target);
+      if (index >= 0) previous.edits.splice(index, 1);
+    }
+    entries!.delete(name);
+  }
+  recordCompilerRenameTargets(
+    scopeId: number,
+    name: string,
+    targets: EditCommand[],
+    edits: EditCommand[],
+  ): void {
+    const operation = this.#compilerRenameOperation;
+    let names = this.#compilerRenameTargets.get(scopeId);
+    if (!names) this.#compilerRenameTargets.set(scopeId, (names = new Map()));
+    names.set(name, {
+      targets,
+      edits,
+      compiler: operation?.scopeId === scopeId && operation.name === name,
+    });
+  }
+  generateCompilerRenameUid(name: string): string {
+    let uid: string;
+    do {
+      uid = this.generateUid(name);
+    } while (this.#internalUids.has(uid) || this.#renamedSpellings.has(uid));
+    return uid;
+  }
+  reserveCompilerRenameUid(scopeId: number, name: string, uid: string): void {
+    if (this.bindingSpelling(scopeId, name) !== uid)
+      throw new Error('compiler rename identity mismatch');
+    this.#internalUids.add(uid);
+  }
   recordBindingRename(scopeId: number, name: string, replacement: string): void {
     this.#assertOpen();
+    this.#renamedSpellings.add(replacement);
     let names = this.#bindingSpellings.get(scopeId);
     if (!names) this.#bindingSpellings.set(scopeId, (names = new Map()));
+    const previous = names.get(name);
+    if (previous != null) {
+      const count = this.#activeRenamedSpellings.get(previous)! - 1;
+      if (count) this.#activeRenamedSpellings.set(previous, count);
+      else this.#activeRenamedSpellings.delete(previous);
+    }
     names.set(name, replacement);
+    this.#activeRenamedSpellings.set(
+      replacement,
+      (this.#activeRenamedSpellings.get(replacement) ?? 0) + 1,
+    );
+    this.preserveBindingName(scopeId, name, replacement);
+  }
+  bindingNamesWithSpelling(scopeId: number, spelling: string): readonly string[] {
+    this.#assertOpen();
+    const names = this.#bindingSpellings.get(scopeId);
+    return names ? [...names].filter(([, value]) => value === spelling).map(([name]) => name) : [];
   }
   constructor(
     readonly source: string,
@@ -1001,14 +1100,23 @@ export class NativeTransformSession {
     } while (this.#internalUids.has(uid));
     return uid;
   }
-  generateInternalUid(name = 'temp'): string {
-    const uid = this.generateUid(name);
-    this.#internalUids.add(uid);
-    return uid;
-  }
   reserveInternalUid(name: string): void {
     this.#assertOpen();
+    if (this.#activeRenamedSpellings.has(name))
+      throw new Error(`internal generated identifier conflicts with a renamed binding: ${name}`);
     this.#internalUids.add(name);
+  }
+  generateInternalUid(name = 'temp'): string {
+    let generated: string;
+    do {
+      generated = this.generateUid(name);
+    } while (this.#renamedSpellings.has(generated));
+    this.reserveInternalUid(generated);
+    return generated;
+  }
+  assertRenameTarget(name: string): void {
+    if (this.#internalUids.has(name))
+      throw new Error(`cannot rename a binding to an internal generated identifier: ${name}`);
   }
   sourceLocation(start: number, end: number): SourceLocation {
     const [startLine, startColumn, endLine, endColumn] = this.sourceTextOperations.locations(
@@ -1036,6 +1144,41 @@ export class NativeTransformSession {
         : native.commitPackedBuffer(this.source, this.#nativeFilename, data, mode),
     );
   }
+  registerCodeDependency(): void {
+    this.#assertOpen();
+    this.#codeDependencyPhase = this.#phaseToken;
+  }
+  activateCodeDependencies(edits: EditCommand[]): void {
+    this.#assertOpen();
+    if (this.#codeDependencyPhase !== this.#phaseToken) return;
+    const visitedEdits = new Set<EditCommand>();
+    const visitedParts = new Set<object>();
+    const visiting = new Set<object>();
+    const visit = (parts: NonNullable<EditCommand['contentParts']>): void => {
+      for (const part of parts) {
+        if (typeof part === 'string' || !('kind' in part) || part.kind !== 'structured-source')
+          continue;
+        if (visiting.has(part)) throw new Error('cyclic structured code dependency');
+        if (visitedParts.has(part)) continue;
+        visiting.add(part);
+        part.activate?.();
+        visit(part.parts);
+        visiting.delete(part);
+        visitedParts.add(part);
+      }
+    };
+    let pending: boolean;
+    do {
+      pending = false;
+      for (const edit of edits) {
+        if (visitedEdits.has(edit)) continue;
+        visitedEdits.add(edit);
+        pending = true;
+        if (edit.contentParts) visit(edit.contentParts);
+      }
+    } while (pending);
+  }
+
   close(): void {
     this.#globalBindingReferencesCache.clear();
     this.#sourceText = null;

@@ -352,6 +352,10 @@ export interface FunctionExtractionPlan {
   readonly unsupported: string | null;
   readonly unsupportedWithClosure: string | null;
   readonly environmentCaptures: readonly FunctionCapture[];
+  readonly environmentRequirements: {
+    readonly homeObject: boolean;
+    readonly evaluatedName: boolean;
+  };
   readonly unsupportedWithEnvironment: string | null;
   emit(options: FunctionEnvironmentOptions): EnvironmentExtractedFunction;
   emit(options?: Pick<FunctionExtractionOptions, 'closure'>): ExtractedFunction;
@@ -376,7 +380,10 @@ export interface FunctionEnvironmentOptions {
 export interface EnvironmentExtractedFunction extends ExtractedFunction {
   readonly mode: 'environment';
   readonly environment: CompositeFragment;
-  instantiate(factory: Code, options?: { captures?: readonly Code[] }): Code;
+  instantiate(
+    factory: Code,
+    options?: { captures?: readonly Code[]; homeObject?: Code; name?: Code },
+  ): Code;
 }
 export interface CodeFactory {
   identifier(name: string): CodeFragment;

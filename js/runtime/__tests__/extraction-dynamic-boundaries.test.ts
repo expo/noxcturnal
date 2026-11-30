@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { defineNativePipeline, defineNativePlugin, defineVisitor, transform } from '../../index';
 
-function extract(source: string, _snapshot: boolean, arrow = false) {
+function extract(source: string, environment: boolean, arrow = false) {
   return transform(
     source,
     'dynamic.ts',
@@ -20,7 +20,16 @@ function extract(source: string, _snapshot: boolean, arrow = false) {
                     if (!arrow && (!('name' in path.node) || path.node.name !== 'action')) return;
                     const plan = path.planFunctionExtraction();
                     const factory = path.scope.generateUid('factory');
-                    {
+                    if (environment) {
+                      const extracted = plan.emit({
+                        mode: 'environment',
+                        environment: { parameter: path.scope.generateUid('env') },
+                      });
+                      extracted.hoist({
+                        declaration: path.context.code.template`var ${factory}=${extracted.code};`,
+                        replacement: extracted.instantiate(factory),
+                      });
+                    } else {
                       const extracted = plan.emit();
                       extracted.hoist({
                         declaration: path.context.code.template`var ${factory}=${extracted.code};`,
@@ -38,7 +47,7 @@ function extract(source: string, _snapshot: boolean, arrow = false) {
   );
 }
 
-for (const environment of [false]) {
+for (const environment of [false, true]) {
   test.each(['eval', '(eval)', '((eval))', '(e\\u0076al)'])(
     `direct eval stays an extraction boundary (environment=${environment}): %s`,
     callee =>
@@ -72,7 +81,7 @@ test('auto-accessor function initializers require the existing native lowering p
   );
 });
 
-for (const environment of [false]) {
+for (const environment of [false, true]) {
   test.each([
     'function unrelated(){eval("1")}function outer(){return function action(){return 42}}',
     'function outer(){function unrelated(){eval("1")}return function action(){return 42}}',
@@ -101,3 +110,12 @@ for (const environment of [false]) {
     expect(new Function(`${result.code};return outer()()`)()).toBe(42);
   });
 }
+
+test('a sibling eval can update a live capture without moving its dynamic scope', () => {
+  const result = extract(
+    'function outer(x){function update(){eval("x=43")}const action=function action(){return x};update();return action}',
+    true,
+  );
+  if (result.status !== 'complete') throw new Error('unexpected live-capture bailout');
+  expect(new Function(`${result.code};return outer(42)()`)()).toBe(43);
+});
