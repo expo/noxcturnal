@@ -37,6 +37,7 @@ const RETAIN_CALLS: u32 = 1 << 2;
 const RETAIN_CHILDREN: u32 = 1 << 3;
 const RETAIN_INSPECTION: u32 = 1 << 4;
 const RETAIN_MODULE_FACTS: u32 = 1 << 5;
+const RETAIN_DECLARATOR_EDITING: u32 = 1 << 9;
 
 /// Field keys whose values come from Oxc's semantic analysis rather than the AST.
 const SEMANTIC_FIELD_KEYS: [&str; 6] = [

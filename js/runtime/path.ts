@@ -40,6 +40,7 @@ import {
   type DefinedVisitor,
   type NativeBinding,
   type NativeNodePath,
+  type NodePathView,
   type NativeScope,
   type PluginContext,
   type SnapshotOptions,
@@ -726,6 +727,40 @@ export class NodePathImpl implements NativeNodePath {
   }
   remove(): void {
     this.#edit('Remove');
+  }
+  removeDeclarators(declarators: readonly NodePathView[]): void {
+    this.runtime.session.assertActive(this.runtime.phaseToken);
+    if (!this.runtime.capabilities.declaratorEditing)
+      throw this.buildCodeFrameError('undeclared declaratorEditing capability');
+    if (this.type !== 'VariableDeclaration')
+      throw this.buildCodeFrameError('removeDeclarators requires a VariableDeclaration path');
+    const ids = declarators.map(declarator => {
+      if (
+        !(declarator instanceof NodePathImpl) ||
+        declarator.runtime.session !== this.runtime.session
+      )
+        throw this.buildCodeFrameError(
+          'removeDeclarators requires paths from the same phase/session',
+        );
+      this.runtime.session.assertActive(declarator.runtime.phaseToken);
+      if (declarator.type !== 'VariableDeclarator')
+        throw this.buildCodeFrameError(
+          'removeDeclarators requires direct VariableDeclarator children',
+        );
+      return declarator.id;
+    });
+    const ranges = this.runtime.session.removeDeclaratorsPlan(this.id, ids);
+    const order = this.runtime.nextOrder();
+    for (const range of ranges)
+      this.runtime.edits.push({
+        kind: range.replacement == null ? 'Remove' : 'Replace',
+        start: range.start,
+        end: range.end,
+        content: range.replacement,
+        owner: this.runtime.owner,
+        order,
+        [EDIT_OWNER]: this.runtime.ownerIdentity,
+      });
   }
   #insert(
     kind: EditKind,

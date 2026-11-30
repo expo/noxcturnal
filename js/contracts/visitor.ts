@@ -353,6 +353,13 @@ export interface ChildAccessOptions {
 
 export interface NativeNodePath<T extends NodeView = NodeView> extends NodePathView<T> {
   copyExpression(options?: ExpressionCopyOptions): CopiedExpression;
+  /** Atomically remove direct declarators, preserving the owning statement or loop grammar. */
+  removeDeclarators(
+    declarators: readonly NodePathView<
+      ContractNodeBase & { readonly type: 'VariableDeclarator' }
+    >[],
+  ): void;
+
   readonly id: number;
   readonly type: string;
   readonly start: number;
@@ -704,6 +711,8 @@ export interface VisitorContract<
   where?: RouteWhere<Route>;
   scope?: boolean;
   copy?: boolean;
+  /** Retain native declaration-list deletion plans. */
+  declaratorEditing?: boolean;
   ancestry?: AncestryContract<Routes>;
   children?: Readonly<Partial<Record<RouteChildRoleNames<Route> | '*', ChildContract>>>;
   controlFlow?: readonly ControlFlowCapability[];
@@ -886,6 +895,7 @@ type AncestorNode<Owner> = [DeclaredAncestorNode<Owner>] extends [never]
 export type DerivedNodePath<Owner> = ContractPathBase<AncestorNode<Owner>> &
   ScopePart<Owner> &
   CopyPart<Owner> &
+  DeclaratorEditingPart<Owner> &
   DerivedAncestryPart<Owner> &
   AncestorChildrenPart<Owner> &
   ControlPart<Owner>;
@@ -1017,6 +1027,7 @@ type ChildPathOf<C extends ChildContract, Owner> = ContractPathBase<
 > &
   ScopePart<Owner> &
   CopyPart<Owner> &
+  DeclaratorEditingPart<Owner> &
   AncestryPart<Owner> &
   ControlPart<Owner> &
   ChildrenPart<C['route'], C, Owner>;
@@ -1088,6 +1099,10 @@ type ContractFieldsOf<Contract> = Contract extends { fields: readonly (infer F e
   ? F
   : never;
 
+type DeclaratorEditingPart<Contract> = Contract extends { declaratorEditing: true }
+  ? Pick<NativeNodePath, 'removeDeclarators'>
+  : {};
+
 /** The capability-narrowed path a typed visitor callback receives. */
 export type ContractPath<
   Route extends VisitorRouteSpec,
@@ -1097,6 +1112,7 @@ export type ContractPath<
   CopyPart<Contract> &
   AncestryPart<Contract> &
   ChildrenPart<Route, Contract, Contract> &
+  DeclaratorEditingPart<Contract> &
   CommentsPart<Contract> &
   ControlPart<Contract>;
 
@@ -1128,6 +1144,7 @@ export interface StoredVisitorContract {
 
   readonly scope: boolean;
   readonly copy?: boolean;
+  readonly declaratorEditing?: boolean;
   readonly ancestry:
     | Readonly<{
         mode: AncestryCapability;
@@ -1255,6 +1272,7 @@ export function defineVisitor<
     where: contract.where == null ? undefined : Object.freeze({ ...contract.where }),
     scope: contract.scope === true,
     copy: contract.copy === true,
+    declaratorEditing: contract.declaratorEditing === true,
     ancestry: freezeAncestry(contract.ancestry as AncestryContract<AncestorRouteMap> | undefined),
     children: freezeChildContracts(contract.children),
     controlFlow: Object.freeze([...(contract.controlFlow ?? [])]),

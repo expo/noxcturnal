@@ -482,3 +482,25 @@ module names. Use `context.code.moduleExportName(name, kind)` to retain that syn
 The exported `isIdentifierName` and `isBindingIdentifier` helpers validate names;
 binding validation accepts source type, strictness, async/generator context, and
 parameter or variable declaration kind.
+
+### Atomic declarator removal
+
+Declare `declaratorEditing: true` on a `VariableDeclaration` visitor and call
+`path.removeDeclarators(selectedChildren)`. Native planning validates direct child identities and
+removes the required comma/trivia ranges as one list operation. Survivors retain their original
+order, source fragments, nested edits and mappings; an empty surviving list removes the declaration
+and leaves an empty statement separator to preserve automatic semicolon insertion boundaries.
+Generic `path.remove()` keeps its existing token-range semantics.
+
+Supported contexts include program, block, function, static-block, switch-case and namespace statement
+lists, exported declarations, single-statement positions, and classic `for` initializers. Removing an
+entire exported declaration also removes its wrapper; removing a classic `for` initializer leaves the
+loop test, update, body and separator intact. A required `for-in`/`for-of` iteration binding cannot be
+deleted: replace the owning loop with an explicit assignment target when that is the intended operation.
+Duplicate, stale, foreign and non-child selections throw. Ordinary declaration-leading comments remain. Removed initializer
+and trailing-slot comments are removed with their declarator; prefix PURE/NO_SIDE_EFFECTS annotations
+are removed when their first declarator is removed so they cannot attach to a surviving initializer
+or the next statement. Comments after a separating comma belong to the following declarator, including same-line comments.
+Comment commas and line terminators are handled using parsed native trivia.
+An isolated initializer copy can preserve its own annotations independently of removing the original.
+These operations do not by themselves change when a consumer's cleanup phase should run.

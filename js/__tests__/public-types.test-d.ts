@@ -933,3 +933,49 @@ defineVisitorTop(
   },
   () => {},
 );
+
+defineVisitorTop(
+  'VariableDeclaration',
+  {
+    declaratorEditing: true,
+    children: { declarations: { route: 'VariableDeclarator' } },
+  },
+  path => path.removeDeclarators(path.getChildList('declarations', { filter: true })),
+);
+defineVisitorTop('VariableDeclaration', {}, path => {
+  // @ts-expect-error Declarator editing is a separately declared capability.
+  path.removeDeclarators([]);
+});
+defineVisitorTop(
+  'Program',
+  {
+    declaratorEditing: true,
+    children: {
+      body: {
+        route: 'VariableDeclaration',
+        children: { declarations: { route: 'VariableDeclarator' } },
+      },
+    },
+  },
+  path => {
+    const declaration = path.getChildList('body', { filter: true })[0];
+    declaration.removeDeclarators(declaration.getChildList('declarations', { filter: true }));
+  },
+);
+defineVisitorTop(
+  'VariableDeclarator',
+  {
+    declaratorEditing: true,
+    ancestry: { mode: 'findParent', routes: { VariableDeclaration: {} } },
+  },
+  path => {
+    path.findParent(parent => {
+      parent.removeDeclarators([]);
+      return parent.node.type === 'VariableDeclaration';
+    });
+  },
+);
+defineVisitorTop('Program', { children: { body: { route: 'VariableDeclaration' } } }, path => {
+  // @ts-expect-error A child inherits only the capabilities its visitor declares.
+  path.getChildList('body', { filter: true })[0].removeDeclarators([]);
+});

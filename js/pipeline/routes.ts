@@ -225,6 +225,7 @@ function synthesizeVisitorPlan(
   const controlFlow = new Set<ControlFlowCapability>();
   let scope = false;
   let copy = false;
+  let declaratorEditing = false;
   let retainComments = false;
   let ancestry: PreparedPluginPlan['ancestry'];
   const ancestryFields: Record<string, NativeFieldKey[]> = {};
@@ -268,6 +269,7 @@ function synthesizeVisitorPlan(
         mergeFieldRequests(fields, { [type]: bodyEditFields(type, []) });
     scope ||= contract.scope || contract.copy === true;
     copy ||= contract.copy === true;
+    declaratorEditing ||= contract.declaratorEditing === true;
     if (contract.ancestry != null) {
       ancestry = mergeAncestry(ancestry, contract.ancestry);
       for (const [route, requirement] of Object.entries(contract.ancestry.routes)) {
@@ -298,6 +300,7 @@ function synthesizeVisitorPlan(
     controlFlow: controlFlow.size > 0 ? [...controlFlow] : undefined,
     scope: scope || undefined,
     copy,
+    declaratorEditing,
     ancestry,
     ancestryFields:
       Object.keys(ancestryFields).length > 0
@@ -534,6 +537,7 @@ function typedCapabilities(defined: DefinedVisitor<any>): RouteCapabilities {
       rootTypes: concreteRouteTypes(defined.route),
       scope: contract.scope,
       copy: contract.copy,
+      declaratorEditing: contract.declaratorEditing,
       ancestry: contract.ancestry,
       ancestorFields,
       ancestorChildRules,
@@ -608,6 +612,7 @@ const RETAIN_INSPECTION = 1 << 4;
 const RETAIN_MODULE_FACTS = 1 << 5;
 const RETAIN_COMMENTS = 1 << 6;
 const RETAIN_COPY = 1 << 8;
+const RETAIN_DECLARATOR_EDITING = 1 << 9;
 
 export function mergeFieldRequests(
   target: Record<string, string[]>,
@@ -868,6 +873,7 @@ export function preparePhase(phase: PipelinePhase): PreparedPhase {
     if (plan.queries?.some(query => query.imports === true || query.exports === true))
       retentionCapabilities |= RETAIN_MODULE_FACTS;
     if (plan.copy) retentionCapabilities |= RETAIN_COPY;
+    if (plan.declaratorEditing) retentionCapabilities |= RETAIN_DECLARATOR_EDITING;
     if (plan.retainComments) retentionCapabilities |= RETAIN_COMMENTS;
     if (plan.children && Object.keys(plan.children).length > 0)
       retentionCapabilities |= RETAIN_CHILDREN;
@@ -906,7 +912,9 @@ export function preparePhase(phase: PipelinePhase): PreparedPhase {
     retentionCapabilities,
     requiresIndexBase:
       requiresNativeQueries ||
-      (retentionCapabilities & (RETAIN_CHILDREN | RETAIN_INSPECTION | RETAIN_COPY)) !== 0 ||
+      (retentionCapabilities &
+        (RETAIN_CHILDREN | RETAIN_INSPECTION | RETAIN_COPY | RETAIN_DECLARATOR_EDITING)) !==
+        0 ||
       activePlugins.some(plugin => Object.keys(plans.get(plugin)?.ancestryFields ?? {}).length > 0),
     structuralParentTypes,
     runtimeEditEffect:

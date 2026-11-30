@@ -157,6 +157,9 @@ export class NativeTransformSession {
     }
     return this.#traversalIntervals;
   }
+  removeDeclaratorsPlan(nodeId: number, declaratorIds: number[]) {
+    return this.#binding('declarators.edit').removeDeclaratorsPlan(nodeId, declaratorIds);
+  }
   rememberDeliveredEvent(event: NativeEvent): void {
     this.#deliveredEvent = event;
   }
