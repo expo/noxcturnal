@@ -545,10 +545,11 @@
       "bodyStart",
       "bodyEnd",
       "declarationNameAnchor",
-      "declarationNamePrefix"
+      "declarationNamePrefix",
+      "declare"
     ],
     "ArrowFunctionExpression": ["async", "expression", "parameterCount", "bodyStart", "bodyEnd"],
-    "Class": ["nodeKind", "name", "declarationNameAnchor", "declarationNamePrefix"],
+    "Class": ["nodeKind", "name", "declarationNameAnchor", "declarationNamePrefix", "declare"],
     "ImportDeclaration": ["source", "importKind", "specifierCount"],
     "ImportSpecifier": ["imported", "local", "importKind"],
     "ImportDefaultSpecifier": ["imported", "local"],
@@ -557,12 +558,16 @@
     "ExportDefaultDeclaration": ["declaredName"],
     "ExportAllDeclaration": ["source", "exported", "exportKind"],
     "ExportSpecifier": ["local", "exported", "exportKind"],
-    "VariableDeclaration": ["kind", "declarationCount"],
+    "VariableDeclaration": ["kind", "declarationCount", "declare"],
     "VariableDeclarator": ["kind", "hasInitializer", "bindingName"],
     "Directive": ["value"],
     "YieldExpression": ["delegate"],
     "ImportMeta": ["meta", "property"],
-    "NewTarget": ["meta", "property"]
+    "NewTarget": ["meta", "property"],
+    "TSEnumDeclaration": ["declare"],
+    "TSModuleDeclaration": ["declare"],
+    "TSInterfaceDeclaration": ["declare"],
+    "TSTypeAliasDeclaration": ["declare"]
   },
   "fieldKeys": [
     "name",
@@ -616,7 +621,8 @@
     "declarationNameAnchor",
     "declarationNamePrefix",
     "pattern",
-    "flags"
+    "flags",
+    "declare"
   ],
   "fieldTypes": {
     "Identifier": {
@@ -741,7 +747,8 @@
       "bodyStart?": "number",
       "bodyEnd?": "number",
       "declarationNameAnchor?": "number",
-      "declarationNamePrefix?": "boolean"
+      "declarationNamePrefix?": "boolean",
+      "declare": "boolean"
     },
     "ArrowFunctionExpression": {
       "async": "boolean",
@@ -754,7 +761,8 @@
       "nodeKind": "ClassType",
       "name?": "string",
       "declarationNameAnchor?": "number",
-      "declarationNamePrefix?": "boolean"
+      "declarationNamePrefix?": "boolean",
+      "declare": "boolean"
     },
     "ImportDeclaration": {
       "source": "string",
@@ -794,7 +802,8 @@
     },
     "VariableDeclaration": {
       "kind": "VariableDeclarationKind",
-      "declarationCount": "number"
+      "declarationCount": "number",
+      "declare": "boolean"
     },
     "VariableDeclarator": {
       "kind": "VariableDeclarationKind",
@@ -814,6 +823,18 @@
     "NewTarget": {
       "meta": "'new'",
       "property": "'target'"
+    },
+    "TSEnumDeclaration": {
+      "declare": "boolean"
+    },
+    "TSModuleDeclaration": {
+      "declare": "boolean"
+    },
+    "TSInterfaceDeclaration": {
+      "declare": "boolean"
+    },
+    "TSTypeAliasDeclaration": {
+      "declare": "boolean"
     }
   },
   "childRoleNative": {
@@ -988,6 +1009,10 @@
           ]
         }
       }
+    },
+    "TSModuleDeclaration.id": {
+      "field": "id",
+      "shape": "single"
     }
   },
   "childRoles": {
@@ -1038,6 +1063,10 @@
     "TSModuleDeclaration": {
       "body": {
         "routes": ["TSModuleBlock", "TSModuleDeclaration"],
+        "list": false
+      },
+      "id": {
+        "routes": ["Identifier", "StringLiteral"],
         "list": false
       }
     },
@@ -1565,6 +1594,12 @@
     "TSTypeAliasDeclaration": {
       "id": {
         "routes": ["Identifier"],
+        "list": false
+      }
+    },
+    "ParenthesizedExpression": {
+      "expression": {
+        "routes": ["Expression"],
         "list": false
       }
     }

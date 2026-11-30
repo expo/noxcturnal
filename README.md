@@ -426,3 +426,8 @@ describing its internals.
 ## License
 
 MIT
+
+Native declaration visitors can request the boolean `declare` field to distinguish
+ambient declarations from ordinary declarations and function overload signatures.
+`ParenthesizedExpression.expression` and `TSModuleDeclaration.id` expose the parsed
+expression or module name, including comments inside parentheses and string module names.

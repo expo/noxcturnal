@@ -261,6 +261,7 @@ export const FIELD_KEYS = [
   'declarationNamePrefix',
   'pattern',
   'flags',
+  'declare',
 ] as const;
 export type NativeFieldKey = Exclude<(typeof FIELD_KEYS)[number], ''>;
 export const FIELD_KEY_IDS = new Map<string, number>(
@@ -307,9 +308,10 @@ export const SCALAR_FIELDS: Readonly<Record<string, readonly string[]>> = {
     'bodyEnd',
     'declarationNameAnchor',
     'declarationNamePrefix',
+    'declare',
   ],
   ArrowFunctionExpression: ['async', 'expression', 'parameterCount', 'bodyStart', 'bodyEnd'],
-  Class: ['nodeKind', 'name', 'declarationNameAnchor', 'declarationNamePrefix'],
+  Class: ['nodeKind', 'name', 'declarationNameAnchor', 'declarationNamePrefix', 'declare'],
   ImportDeclaration: ['source', 'importKind', 'specifierCount'],
   ImportSpecifier: ['imported', 'local', 'importKind'],
   ImportDefaultSpecifier: ['imported', 'local'],
@@ -318,12 +320,16 @@ export const SCALAR_FIELDS: Readonly<Record<string, readonly string[]>> = {
   ExportDefaultDeclaration: ['declaredName'],
   ExportAllDeclaration: ['source', 'exported', 'exportKind'],
   ExportSpecifier: ['local', 'exported', 'exportKind'],
-  VariableDeclaration: ['kind', 'declarationCount'],
+  VariableDeclaration: ['kind', 'declarationCount', 'declare'],
   VariableDeclarator: ['kind', 'hasInitializer', 'bindingName'],
   Directive: ['value'],
   YieldExpression: ['delegate'],
   ImportMeta: ['meta', 'property'],
   NewTarget: ['meta', 'property'],
+  TSEnumDeclaration: ['declare'],
+  TSModuleDeclaration: ['declare'],
+  TSInterfaceDeclaration: ['declare'],
+  TSTypeAliasDeclaration: ['declare'],
 };
 export const PREDICATE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   Identifier: ['name', 'global', 'read', 'write', 'memberWrite', 'bindingScopeId', 'binding'],
@@ -365,9 +371,10 @@ export const PREDICATE_FIELDS: Readonly<Record<string, readonly string[]>> = {
     'bodyEnd',
     'declarationNameAnchor',
     'declarationNamePrefix',
+    'declare',
   ],
   ArrowFunctionExpression: ['async', 'expression', 'parameterCount', 'bodyStart', 'bodyEnd'],
-  Class: ['nodeKind', 'name', 'declarationNameAnchor', 'declarationNamePrefix'],
+  Class: ['nodeKind', 'name', 'declarationNameAnchor', 'declarationNamePrefix', 'declare'],
   ImportDeclaration: ['source', 'importKind', 'specifierCount'],
   ImportSpecifier: ['imported', 'local', 'importKind'],
   ImportDefaultSpecifier: ['imported', 'local'],
@@ -376,12 +383,16 @@ export const PREDICATE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   ExportDefaultDeclaration: ['declaredName'],
   ExportAllDeclaration: ['source', 'exported', 'exportKind'],
   ExportSpecifier: ['local', 'exported', 'exportKind'],
-  VariableDeclaration: ['kind', 'declarationCount'],
+  VariableDeclaration: ['kind', 'declarationCount', 'declare'],
   VariableDeclarator: ['kind', 'hasInitializer', 'bindingName'],
   Directive: ['value'],
   YieldExpression: ['delegate'],
   ImportMeta: ['meta', 'property'],
   NewTarget: ['meta', 'property'],
+  TSEnumDeclaration: ['declare'],
+  TSModuleDeclaration: ['declare'],
+  TSInterfaceDeclaration: ['declare'],
+  TSTypeAliasDeclaration: ['declare'],
 };
 /** Runtime scalar domains for predicate validation, generated from the same
  * field types that drive RouteWhere. */
@@ -569,6 +580,7 @@ export const PREDICATE_VALUE_DOMAINS: Readonly<
     bodyEnd: { kinds: ['number'] },
     declarationNameAnchor: { kinds: ['number'] },
     declarationNamePrefix: { kinds: ['boolean'] },
+    declare: { kinds: ['boolean'] },
   },
   ArrowFunctionExpression: {
     async: { kinds: ['boolean'] },
@@ -582,6 +594,7 @@ export const PREDICATE_VALUE_DOMAINS: Readonly<
     name: { kinds: ['string'] },
     declarationNameAnchor: { kinds: ['number'] },
     declarationNamePrefix: { kinds: ['boolean'] },
+    declare: { kinds: ['boolean'] },
   },
   ImportDeclaration: {
     source: { kinds: ['string'] },
@@ -620,6 +633,7 @@ export const PREDICATE_VALUE_DOMAINS: Readonly<
   VariableDeclaration: {
     kind: { kinds: ['string'], values: ['var', 'let', 'const', 'using', 'await using'] },
     declarationCount: { kinds: ['number'] },
+    declare: { kinds: ['boolean'] },
   },
   VariableDeclarator: {
     kind: { kinds: ['string'], values: ['var', 'let', 'const', 'using', 'await using'] },
@@ -636,6 +650,10 @@ export const PREDICATE_VALUE_DOMAINS: Readonly<
     meta: { kinds: ['string'], values: ['new'] },
     property: { kinds: ['string'], values: ['target'] },
   },
+  TSEnumDeclaration: { declare: { kinds: ['boolean'] } },
+  TSModuleDeclaration: { declare: { kinds: ['boolean'] } },
+  TSInterfaceDeclaration: { declare: { kinds: ['boolean'] } },
+  TSTypeAliasDeclaration: { declare: { kinds: ['boolean'] } },
 };
 /** Alias route expansions: every concrete node type an alias route delivers.
  * Aliases that shadow a concrete type (`Function`) include it. */
@@ -784,7 +802,7 @@ export const CHILD_ROLES: Readonly<
 > = {
   Program: {
     body: {
-      id: 78,
+      id: 79,
       cardinality: 'list',
       native: { edges: [{ field: 'body', shape: 'list' }], projection: null },
       types: [
@@ -827,7 +845,7 @@ export const CHILD_ROLES: Readonly<
       list: true,
     },
     directives: {
-      id: 79,
+      id: 80,
       cardinality: 'list',
       native: { edges: [{ field: 'directives', shape: 'list' }], projection: null },
       types: ['Directive'],
@@ -948,7 +966,7 @@ export const CHILD_ROLES: Readonly<
   },
   TSModuleBlock: {
     body: {
-      id: 90,
+      id: 91,
       cardinality: 'list',
       native: { edges: [{ field: 'body', shape: 'list' }], projection: null },
       types: [
@@ -993,10 +1011,17 @@ export const CHILD_ROLES: Readonly<
   },
   TSModuleDeclaration: {
     body: {
-      id: 91,
+      id: 92,
       cardinality: 'optional',
       native: { edges: [{ field: 'body', shape: 'optional' }], projection: null },
       types: ['TSModuleBlock', 'TSModuleDeclaration'],
+      list: false,
+    },
+    id: {
+      id: 93,
+      cardinality: 'single',
+      native: { edges: [{ field: 'id', shape: 'single' }], projection: null },
+      types: ['Identifier', 'StringLiteral'],
       list: false,
     },
   },
@@ -1165,7 +1190,7 @@ export const CHILD_ROLES: Readonly<
   },
   WhileStatement: {
     body: {
-      id: 102,
+      id: 104,
       cardinality: 'single',
       native: { edges: [{ field: 'body', shape: 'single' }], projection: null },
       types: [
@@ -1208,7 +1233,7 @@ export const CHILD_ROLES: Readonly<
       list: false,
     },
     test: {
-      id: 103,
+      id: 105,
       cardinality: 'single',
       native: { edges: [{ field: 'test', shape: 'single' }], projection: null },
       types: [
@@ -1591,7 +1616,7 @@ export const CHILD_ROLES: Readonly<
   },
   WithStatement: {
     body: {
-      id: 104,
+      id: 106,
       cardinality: 'single',
       native: { edges: [{ field: 'body', shape: 'single' }], projection: null },
       types: [
@@ -1859,7 +1884,7 @@ export const CHILD_ROLES: Readonly<
   },
   VariableDeclaration: {
     declarations: {
-      id: 99,
+      id: 101,
       cardinality: 'list',
       native: { edges: [{ field: 'declarations', shape: 'list' }], projection: null },
       types: ['VariableDeclarator'],
@@ -1868,14 +1893,14 @@ export const CHILD_ROLES: Readonly<
   },
   VariableDeclarator: {
     id: {
-      id: 100,
+      id: 102,
       cardinality: 'single',
       native: { edges: [{ field: 'id', shape: 'single' }], projection: null },
       types: ['Identifier', 'ObjectPattern', 'ArrayPattern'],
       list: false,
     },
     init: {
-      id: 101,
+      id: 103,
       cardinality: 'optional',
       native: { edges: [{ field: 'init', shape: 'optional' }], projection: null },
       types: [
@@ -2661,7 +2686,7 @@ export const CHILD_ROLES: Readonly<
   },
   PropertyDefinition: {
     key: {
-      id: 81,
+      id: 82,
       cardinality: 'single',
       native: { edges: [{ field: 'key', shape: 'single' }], projection: null },
       types: [
@@ -2714,7 +2739,7 @@ export const CHILD_ROLES: Readonly<
       list: false,
     },
     value: {
-      id: 82,
+      id: 83,
       cardinality: 'optional',
       native: { edges: [{ field: 'value', shape: 'optional' }], projection: null },
       types: [
@@ -2766,7 +2791,7 @@ export const CHILD_ROLES: Readonly<
       list: false,
     },
     decorators: {
-      id: 80,
+      id: 81,
       cardinality: 'list',
       native: { edges: [{ field: 'decorators', shape: 'list' }], projection: null },
       types: ['Decorator'],
@@ -3029,7 +3054,7 @@ export const CHILD_ROLES: Readonly<
   },
   StaticMemberExpression: {
     object: {
-      id: 85,
+      id: 86,
       cardinality: 'single',
       native: { edges: [{ field: 'object', shape: 'single' }], projection: null },
       types: [
@@ -3082,7 +3107,7 @@ export const CHILD_ROLES: Readonly<
       list: false,
     },
     property: {
-      id: 86,
+      id: 87,
       cardinality: 'single',
       native: { edges: [{ field: 'property', shape: 'single' }], projection: null },
       types: ['Identifier'],
@@ -3198,7 +3223,7 @@ export const CHILD_ROLES: Readonly<
   },
   PrivateFieldExpression: {
     object: {
-      id: 74,
+      id: 75,
       cardinality: 'single',
       native: { edges: [{ field: 'object', shape: 'single' }], projection: null },
       types: [
@@ -3250,7 +3275,7 @@ export const CHILD_ROLES: Readonly<
       list: false,
     },
     property: {
-      id: 75,
+      id: 76,
       cardinality: 'single',
       native: { edges: [{ field: 'field', shape: 'single' }], projection: null },
       types: ['PrivateIdentifier'],
@@ -3579,14 +3604,14 @@ export const CHILD_ROLES: Readonly<
   },
   PrivateInExpression: {
     left: {
-      id: 76,
+      id: 77,
       cardinality: 'single',
       native: { edges: [{ field: 'left', shape: 'single' }], projection: null },
       types: ['PrivateIdentifier'],
       list: false,
     },
     right: {
-      id: 77,
+      id: 78,
       cardinality: 'single',
       native: { edges: [{ field: 'right', shape: 'single' }], projection: null },
       types: [
@@ -3640,7 +3665,7 @@ export const CHILD_ROLES: Readonly<
   },
   UnaryExpression: {
     argument: {
-      id: 97,
+      id: 99,
       cardinality: 'single',
       native: { edges: [{ field: 'argument', shape: 'single' }], projection: null },
       types: [
@@ -3694,7 +3719,7 @@ export const CHILD_ROLES: Readonly<
   },
   UpdateExpression: {
     argument: {
-      id: 98,
+      id: 100,
       cardinality: 'single',
       native: { edges: [{ field: 'argument', shape: 'single' }], projection: null },
       types: [
@@ -3802,7 +3827,7 @@ export const CHILD_ROLES: Readonly<
   },
   YieldExpression: {
     argument: {
-      id: 105,
+      id: 107,
       cardinality: 'optional',
       native: { edges: [{ field: 'argument', shape: 'optional' }], projection: null },
       types: [
@@ -3856,7 +3881,7 @@ export const CHILD_ROLES: Readonly<
   },
   ReturnStatement: {
     argument: {
-      id: 83,
+      id: 84,
       cardinality: 'optional',
       native: { edges: [{ field: 'argument', shape: 'optional' }], projection: null },
       types: [
@@ -3910,7 +3935,7 @@ export const CHILD_ROLES: Readonly<
   },
   ThrowStatement: {
     argument: {
-      id: 93,
+      id: 95,
       cardinality: 'single',
       native: { edges: [{ field: 'argument', shape: 'single' }], projection: null },
       types: [
@@ -3964,7 +3989,7 @@ export const CHILD_ROLES: Readonly<
   },
   SpreadElement: {
     argument: {
-      id: 84,
+      id: 85,
       cardinality: 'single',
       native: { edges: [{ field: 'argument', shape: 'single' }], projection: null },
       types: [
@@ -4316,7 +4341,7 @@ export const CHILD_ROLES: Readonly<
   },
   SwitchStatement: {
     test: {
-      id: 87,
+      id: 88,
       cardinality: 'single',
       native: { edges: [{ field: 'discriminant', shape: 'single' }], projection: null },
       types: [
@@ -4370,21 +4395,21 @@ export const CHILD_ROLES: Readonly<
   },
   TryStatement: {
     block: {
-      id: 94,
+      id: 96,
       cardinality: 'single',
       native: { edges: [{ field: 'block', shape: 'single' }], projection: null },
       types: ['BlockStatement'],
       list: false,
     },
     handler: {
-      id: 96,
+      id: 98,
       cardinality: 'optional',
       native: { edges: [{ field: 'handler', shape: 'optional' }], projection: null },
       types: ['CatchClause'],
       list: false,
     },
     finalizer: {
-      id: 95,
+      id: 97,
       cardinality: 'optional',
       native: { edges: [{ field: 'finalizer', shape: 'optional' }], projection: null },
       types: ['BlockStatement'],
@@ -4393,7 +4418,7 @@ export const CHILD_ROLES: Readonly<
   },
   TSEnumDeclaration: {
     id: {
-      id: 88,
+      id: 89,
       cardinality: 'single',
       native: { edges: [{ field: 'id', shape: 'single' }], projection: null },
       types: ['Identifier'],
@@ -4402,7 +4427,7 @@ export const CHILD_ROLES: Readonly<
   },
   TSInterfaceDeclaration: {
     id: {
-      id: 89,
+      id: 90,
       cardinality: 'single',
       native: { edges: [{ field: 'id', shape: 'single' }], projection: null },
       types: ['Identifier'],
@@ -4411,15 +4436,69 @@ export const CHILD_ROLES: Readonly<
   },
   TSTypeAliasDeclaration: {
     id: {
-      id: 92,
+      id: 94,
       cardinality: 'single',
       native: { edges: [{ field: 'id', shape: 'single' }], projection: null },
       types: ['Identifier'],
       list: false,
     },
   },
+  ParenthesizedExpression: {
+    expression: {
+      id: 74,
+      cardinality: 'single',
+      native: { edges: [{ field: 'expression', shape: 'single' }], projection: null },
+      types: [
+        'Identifier',
+        'ThisExpression',
+        'ArrayExpression',
+        'ObjectExpression',
+        'TemplateLiteral',
+        'TaggedTemplateExpression',
+        'ComputedMemberExpression',
+        'StaticMemberExpression',
+        'PrivateFieldExpression',
+        'CallExpression',
+        'NewExpression',
+        'ImportMeta',
+        'NewTarget',
+        'UpdateExpression',
+        'UnaryExpression',
+        'BinaryExpression',
+        'PrivateInExpression',
+        'LogicalExpression',
+        'ConditionalExpression',
+        'AssignmentExpression',
+        'SequenceExpression',
+        'AwaitExpression',
+        'ChainExpression',
+        'ParenthesizedExpression',
+        'Function',
+        'ArrowFunctionExpression',
+        'YieldExpression',
+        'Class',
+        'ImportExpression',
+        'V8IntrinsicExpression',
+        'BooleanLiteral',
+        'NullLiteral',
+        'NumericLiteral',
+        'StringLiteral',
+        'BigIntLiteral',
+        'RegExpLiteral',
+        'JSXElement',
+        'JSXFragment',
+        'JSXMemberExpression',
+        'JSXEmptyExpression',
+        'TSAsExpression',
+        'TSSatisfiesExpression',
+        'TSNonNullExpression',
+        'TSInstantiationExpression',
+      ],
+      list: false,
+    },
+  },
 };
-export const CHILD_ROLE_COUNT = 105;
+export const CHILD_ROLE_COUNT = 107;
 export const CHILD_ROLE_BY_ID: ReadonlyArray<
   | undefined
   | {
@@ -4523,6 +4602,7 @@ export const CHILD_ROLE_BY_ID: ReadonlyArray<
   { parentType: 'ObjectPattern', role: 'properties', list: true, cardinality: 'list' },
   { parentType: 'ObjectProperty', role: 'key', list: false, cardinality: 'single' },
   { parentType: 'ObjectProperty', role: 'value', list: false, cardinality: 'single' },
+  { parentType: 'ParenthesizedExpression', role: 'expression', list: false, cardinality: 'single' },
   { parentType: 'PrivateFieldExpression', role: 'object', list: false, cardinality: 'single' },
   { parentType: 'PrivateFieldExpression', role: 'property', list: false, cardinality: 'single' },
   { parentType: 'PrivateInExpression', role: 'left', list: false, cardinality: 'single' },
@@ -4541,6 +4621,7 @@ export const CHILD_ROLE_BY_ID: ReadonlyArray<
   { parentType: 'TSInterfaceDeclaration', role: 'id', list: false, cardinality: 'single' },
   { parentType: 'TSModuleBlock', role: 'body', list: true, cardinality: 'list' },
   { parentType: 'TSModuleDeclaration', role: 'body', list: false, cardinality: 'optional' },
+  { parentType: 'TSModuleDeclaration', role: 'id', list: false, cardinality: 'single' },
   { parentType: 'TSTypeAliasDeclaration', role: 'id', list: false, cardinality: 'single' },
   { parentType: 'ThrowStatement', role: 'argument', list: false, cardinality: 'single' },
   { parentType: 'TryStatement', role: 'block', list: false, cardinality: 'single' },
@@ -4798,6 +4879,7 @@ export interface NativeNodeFields {
     readonly bodyEnd?: number;
     readonly declarationNameAnchor?: number;
     readonly declarationNamePrefix?: boolean;
+    readonly declare: boolean;
   };
   ArrowFunctionExpression: {
     readonly async: boolean;
@@ -4811,6 +4893,7 @@ export interface NativeNodeFields {
     readonly name?: string;
     readonly declarationNameAnchor?: number;
     readonly declarationNamePrefix?: boolean;
+    readonly declare: boolean;
   };
   ImportDeclaration: {
     readonly source: string;
@@ -4851,6 +4934,7 @@ export interface NativeNodeFields {
   VariableDeclaration: {
     readonly kind: VariableDeclarationKind;
     readonly declarationCount: number;
+    readonly declare: boolean;
   };
   VariableDeclarator: {
     readonly kind: VariableDeclarationKind;
@@ -4871,6 +4955,18 @@ export interface NativeNodeFields {
     readonly meta: 'new';
     readonly property: 'target';
   };
+  TSEnumDeclaration: {
+    readonly declare: boolean;
+  };
+  TSModuleDeclaration: {
+    readonly declare: boolean;
+  };
+  TSInterfaceDeclaration: {
+    readonly declare: boolean;
+  };
+  TSTypeAliasDeclaration: {
+    readonly declare: boolean;
+  };
 }
 
 /** Wire field value types for routes that diverge from their concrete carrier:
@@ -4887,11 +4983,13 @@ export interface NativeRouteFields {
     readonly bodyEnd?: number;
     readonly declarationNameAnchor?: number;
     readonly declarationNamePrefix?: boolean;
+    readonly declare?: boolean;
     readonly expression?: boolean;
   };
   Statement: {
     readonly kind?: VariableDeclarationKind;
     readonly declarationCount?: number;
+    readonly declare?: boolean;
     readonly nodeKind?: FunctionType | ClassType;
     readonly async?: boolean;
     readonly generator?: boolean;
@@ -4911,6 +5009,7 @@ export interface NativeRouteFields {
   Declaration: {
     readonly kind?: VariableDeclarationKind;
     readonly declarationCount?: number;
+    readonly declare?: boolean;
     readonly nodeKind?: FunctionType | ClassType;
     readonly async?: boolean;
     readonly generator?: boolean;
@@ -4965,6 +5064,7 @@ export interface NativeRouteFields {
     readonly bodyEnd?: number;
     readonly declarationNameAnchor?: number;
     readonly declarationNamePrefix?: boolean;
+    readonly declare?: boolean;
     readonly expression?: boolean;
     readonly delegate?: boolean;
     readonly value?: boolean | number | string;
@@ -5001,6 +5101,7 @@ export interface NativeRouteFields {
     readonly bodyEnd?: number;
     readonly declarationNameAnchor?: number;
     readonly declarationNamePrefix?: boolean;
+    readonly declare: boolean;
   };
   FunctionExpression: {
     readonly nodeKind: 'FunctionExpression';
@@ -5012,6 +5113,7 @@ export interface NativeRouteFields {
     readonly bodyEnd?: number;
     readonly declarationNameAnchor?: number;
     readonly declarationNamePrefix?: boolean;
+    readonly declare: boolean;
   };
   TSDeclareFunction: {
     readonly nodeKind: 'TSDeclareFunction';
@@ -5023,18 +5125,21 @@ export interface NativeRouteFields {
     readonly bodyEnd?: number;
     readonly declarationNameAnchor?: number;
     readonly declarationNamePrefix?: boolean;
+    readonly declare: boolean;
   };
   ClassDeclaration: {
     readonly nodeKind: 'ClassDeclaration';
     readonly name?: string;
     readonly declarationNameAnchor?: number;
     readonly declarationNamePrefix?: boolean;
+    readonly declare: boolean;
   };
   ClassExpression: {
     readonly nodeKind: 'ClassExpression';
     readonly name?: string;
     readonly declarationNameAnchor?: number;
     readonly declarationNamePrefix?: boolean;
+    readonly declare: boolean;
   };
   '*': {
     readonly name?: string;
@@ -5072,6 +5177,7 @@ export interface NativeRouteFields {
     readonly targetName?: string;
     readonly value?: string | boolean | number;
     readonly declarationCount?: number;
+    readonly declare?: boolean;
     readonly hasInitializer?: boolean;
     readonly bindingName?: string;
     readonly nodeKind?: FunctionType | ClassType;
@@ -5135,6 +5241,7 @@ export interface NativeRoutePredicates {
     readonly bodyEnd: number;
     readonly declarationNameAnchor: number;
     readonly declarationNamePrefix: boolean;
+    readonly declare: boolean;
   };
   FunctionExpression: {
     readonly nodeKind: 'FunctionExpression';
@@ -5146,6 +5253,7 @@ export interface NativeRoutePredicates {
     readonly bodyEnd: number;
     readonly declarationNameAnchor: number;
     readonly declarationNamePrefix: boolean;
+    readonly declare: boolean;
   };
   TSDeclareFunction: {
     readonly nodeKind: 'TSDeclareFunction';
@@ -5157,18 +5265,21 @@ export interface NativeRoutePredicates {
     readonly bodyEnd: number;
     readonly declarationNameAnchor: number;
     readonly declarationNamePrefix: boolean;
+    readonly declare: boolean;
   };
   ClassDeclaration: {
     readonly nodeKind: 'ClassDeclaration';
     readonly name: string;
     readonly declarationNameAnchor: number;
     readonly declarationNamePrefix: boolean;
+    readonly declare: boolean;
   };
   ClassExpression: {
     readonly nodeKind: 'ClassExpression';
     readonly name: string;
     readonly declarationNameAnchor: number;
     readonly declarationNamePrefix: boolean;
+    readonly declare: boolean;
   };
 }
 
@@ -5356,6 +5467,7 @@ export interface NativeConcreteChildRoles {
       readonly child: 'TSModuleBlock' | 'TSModuleDeclaration';
       readonly list: false;
     };
+    readonly id: { readonly child: 'Identifier' | 'StringLiteral'; readonly list: false };
   };
   Function: {
     readonly body: { readonly child: 'FunctionBody'; readonly list: false };
@@ -8320,5 +8432,55 @@ export interface NativeConcreteChildRoles {
   };
   TSTypeAliasDeclaration: {
     readonly id: { readonly child: 'Identifier'; readonly list: false };
+  };
+  ParenthesizedExpression: {
+    readonly expression: {
+      readonly child:
+        | 'Identifier'
+        | 'ThisExpression'
+        | 'ArrayExpression'
+        | 'ObjectExpression'
+        | 'TemplateLiteral'
+        | 'TaggedTemplateExpression'
+        | 'ComputedMemberExpression'
+        | 'StaticMemberExpression'
+        | 'PrivateFieldExpression'
+        | 'CallExpression'
+        | 'NewExpression'
+        | 'ImportMeta'
+        | 'NewTarget'
+        | 'UpdateExpression'
+        | 'UnaryExpression'
+        | 'BinaryExpression'
+        | 'PrivateInExpression'
+        | 'LogicalExpression'
+        | 'ConditionalExpression'
+        | 'AssignmentExpression'
+        | 'SequenceExpression'
+        | 'AwaitExpression'
+        | 'ChainExpression'
+        | 'ParenthesizedExpression'
+        | 'Function'
+        | 'ArrowFunctionExpression'
+        | 'YieldExpression'
+        | 'Class'
+        | 'ImportExpression'
+        | 'V8IntrinsicExpression'
+        | 'BooleanLiteral'
+        | 'NullLiteral'
+        | 'NumericLiteral'
+        | 'StringLiteral'
+        | 'BigIntLiteral'
+        | 'RegExpLiteral'
+        | 'JSXElement'
+        | 'JSXFragment'
+        | 'JSXMemberExpression'
+        | 'JSXEmptyExpression'
+        | 'TSAsExpression'
+        | 'TSSatisfiesExpression'
+        | 'TSNonNullExpression'
+        | 'TSInstantiationExpression';
+      readonly list: false;
+    };
   };
 }
