@@ -918,7 +918,18 @@ class ScopeImpl implements NativeScope {
     if (binding) return makeBinding(runtime, binding);
     const references = session.globalBindingReferences(name);
     if (references.length > 0)
-      return { name, global: true, declaration: null, references, path: null, scope: null };
+      return {
+        name,
+        global: true,
+        declaration: null,
+        declarations: [],
+        spaces: [],
+        ambient: false,
+        importKind: null,
+        references,
+        path: null,
+        scope: null,
+      };
     return null;
   };
   getBindings = (names: readonly string[]): NativeBinding[] => {
@@ -1082,6 +1093,11 @@ class BindingImpl implements NativeBinding {
   readonly scopeId: number;
   readonly declaration: NodeSummary | null;
   readonly references: NativeBinding['references'];
+  readonly declarations: NativeBinding['declarations'];
+  readonly spaces: NativeBinding['spaces'];
+  readonly ambient: boolean;
+  readonly importKind: NativeBinding['importKind'];
+
   private lazyPath: NativeNodePath | null | undefined;
   private lazyScope: NativeScope | undefined;
 
@@ -1093,6 +1109,10 @@ class BindingImpl implements NativeBinding {
     this.scopeId = binding.scopeId;
     this.declaration = binding.declaration;
     this.references = binding.references;
+    this.declarations = binding.declarations;
+    this.spaces = binding.spaces;
+    this.ambient = binding.ambient;
+    this.importKind = binding.importKind;
   }
 
   get path(): NativeNodePath | null {
@@ -1141,7 +1161,13 @@ function isBindingOwnerType(type: string): boolean {
     type === 'ImportNamespaceSpecifier' ||
     type === 'FormalParameter' ||
     type === 'FormalParameterRest' ||
-    type === 'CatchParameter'
+    type === 'CatchParameter' ||
+    type === 'TSTypeAliasDeclaration' ||
+    type === 'TSInterfaceDeclaration' ||
+    type === 'TSEnumDeclaration' ||
+    type === 'TSModuleDeclaration' ||
+    type === 'TSTypeParameter' ||
+    type === 'TSImportEqualsDeclaration'
   );
 }
 

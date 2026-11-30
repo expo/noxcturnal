@@ -51,7 +51,7 @@ export function packRouteManifest(
   if (
     !Number.isInteger(retentionCapabilities) ||
     retentionCapabilities < 0 ||
-    retentionCapabilities > 0xff
+    retentionCapabilities > 0xffff
   )
     throw new Error('invalid retention capabilities');
   if (routes.length > MAX_COMPILED_ROUTES) throw new Error('compiled route limit exceeded');
@@ -135,7 +135,7 @@ export function packRouteManifest(
     Number(includeParent) |
       (Number(includeScope) << 1) |
       (retentionCapabilities << 2) |
-      (Number(includeTraversal) << 10),
+      (Number(includeTraversal) << 18),
     routes.length,
     0,
     0,

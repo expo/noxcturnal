@@ -25,10 +25,11 @@ use super::member::{MemberPathInterner, MemberWriteStack, tracks_member_writes};
 use super::retained::routed_buffer_from_index;
 use super::{
     MaterializedSessionParts, RETAIN_CALLS, RETAIN_CHILDREN, RETAIN_CONSTANTS, RETAIN_IDENTIFIERS,
-    RETAIN_INSPECTION, RETAIN_MODULE_FACTS,
+    RETAIN_INSPECTION, RETAIN_MODULE_FACTS, declaration_modifier,
 };
 
 struct EventCollector<'a> {
+    ambient_depth: u32,
     source: &'a str,
     nodes: &'a AstNodes<'a>,
     scoping: &'a Scoping,
@@ -202,6 +203,13 @@ impl<'a> EventCollector<'a> {
         if self.retain_scopes && self.retention_capabilities & RETAIN_IDENTIFIERS != 0 {
             self.retained_index.record_rename_roles(kind, self.nodes);
         }
+        if self.retention_capabilities & RETAIN_IDENTIFIERS != 0
+            && self.ambient_depth > 0
+            && matches!(kind, AstKind::BindingIdentifier(_))
+        {
+            self.retained_index
+                .record_ambient_declaration(id.index() as u32);
+        }
         self.retained_index.record_semantics(
             kind,
             self.scoping,
@@ -273,6 +281,11 @@ impl<'a> EventCollector<'a> {
 
 impl<'a> Visit<'a> for EventCollector<'a> {
     fn enter_node(&mut self, kind: AstKind<'a>) {
+        if declaration_modifier(kind) == Some(true)
+            || matches!(kind, AstKind::TSGlobalDeclaration(_))
+        {
+            self.ambient_depth += 1;
+        }
         let (member_write, member_root_write) = self.member_writes.enter(kind);
         self.retained_index
             .collect_enter(kind.node_id().index() as u32);
@@ -280,6 +293,11 @@ impl<'a> Visit<'a> for EventCollector<'a> {
     }
     fn leave_node(&mut self, kind: AstKind<'a>) {
         self.member_writes.leave();
+        if declaration_modifier(kind) == Some(true)
+            || matches!(kind, AstKind::TSGlobalDeclaration(_))
+        {
+            self.ambient_depth -= 1;
+        }
         if self.retains_traversal_kind(kind) {
             self.retained_index
                 .collect_exit(kind.node_id().index() as u32);
@@ -441,6 +459,7 @@ pub(crate) fn materialize_program<'a>(
         })
         .collect::<Vec<_>>();
     let mut collector = EventCollector {
+        ambient_depth: u32::from(program.source_type.is_typescript_definition()),
         source,
         nodes: semantic_return.semantic.nodes(),
         scoping: semantic_return.semantic.scoping(),

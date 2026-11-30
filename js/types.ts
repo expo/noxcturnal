@@ -215,6 +215,14 @@ export interface QueryResult {
     name: string;
     scopeId: ScopeId;
     declaration: NodeSummary | null;
+    /** All binding identifiers for a merged/redeclared symbol, in AST order. */
+    declarations: readonly NodeSummary[];
+    /** Semantic spaces of the local symbol; imports use their local value/type classification. */
+    spaces: readonly ('value' | 'type' | 'namespace')[];
+    /** True when every declaration is in an explicitly ambient context. */
+    ambient: boolean;
+    /** Effective declaration/specifier import kind, or null for other bindings. */
+    importKind: 'value' | 'type' | null;
     references: SemanticReferenceView[];
   }[];
 }

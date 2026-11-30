@@ -986,7 +986,7 @@ test('structural bounds are opt-in and Program-only collection closes at the ful
 
 test('retention capabilities cannot alias the structural-bounds flag', () => {
   assert.throws(
-    () => packRouteManifest([], false, false, 1 << 8),
+    () => packRouteManifest([], false, false, 1 << 16),
     /invalid retention capabilities/,
   );
 });
