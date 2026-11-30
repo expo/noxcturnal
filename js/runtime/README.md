@@ -121,3 +121,11 @@ contract, state, and edit queue; they must not capture another plugin or file.
 Handler scratch pools keep one idle binding set per compiled route plan. Reentrant
 transforms borrow a separate set. Every exit clears the per-file compiler and
 restores bound slots, so paths and plugin owners never survive in idle handlers.
+
+Snapshot function extraction retains native capture identities and syntax ranges only
+when the visitor declares `extraction: true`. Plans and emitted fragments belong to
+the current immutable phase. Capture transport is explicit: snapshot captures reject
+writes, capture-dependent defaults, dynamic lexical hazards and closure parameters
+that change self references or own `arguments`. Put dependent lowering in an earlier
+phase. Hoisting pairs the original replacement and program placement in one owned
+group; keep source-backed fragments structured so nested edits and mappings compose.

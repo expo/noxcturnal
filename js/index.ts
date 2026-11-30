@@ -90,3 +90,11 @@ import { native } from './native/binding';
 export const classify = native.classify;
 
 export { isIdentifierName, isBindingIdentifier } from './runtime/identifiers';
+
+export type {
+  FunctionExtractionOptions,
+  FunctionExtractionPlanOptions,
+  FunctionExtractionPlan,
+  FunctionCapture,
+  ExtractedFunction,
+} from './contracts/visitor';

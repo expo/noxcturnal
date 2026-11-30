@@ -40,6 +40,7 @@ thread_local! {
 /// derived through `type_ids[parent_id]`; neither fact is duplicated per node.
 #[derive(Default)]
 pub struct RetainedIndex {
+    pub extraction: super::function_extraction::ExtractionCollector,
     copy_expressions: Option<FxHashMap<u32, u8>>,
     copy_reference_names: FxHashMap<u32, u32>,
     copy_reference_index: OnceCell<CopyReferenceIndex>,
@@ -462,6 +463,7 @@ impl RetainedIndex {
         retain_scalar_fields: bool,
     ) -> Self {
         Self {
+            extraction: Default::default(),
             copy_expressions: None,
             copy_reference_names: FxHashMap::default(),
             copy_reference_index: OnceCell::new(),
@@ -995,6 +997,146 @@ impl RetainedIndex {
             ]);
         }
         words.into_bytes().into()
+    }
+
+    pub fn function_extraction(
+        &self,
+        id: u32,
+        scope_parents: &[u32],
+    ) -> Option<super::function_extraction::NativeFunctionExtraction> {
+        if !self.extraction.shapes.contains_key(&id) {
+            return None;
+        }
+        let references = self
+            .captures_batch(&[id], &[None], scope_parents)
+            .into_iter()
+            .flat_map(|group| group.references)
+            .collect();
+        self.function_extraction_with_references(id, scope_parents, references)
+    }
+    fn function_extraction_with_references(
+        &self,
+        id: u32,
+        scope_parents: &[u32],
+        references: Vec<NativeCaptureReference>,
+    ) -> Option<super::function_extraction::NativeFunctionExtraction> {
+        let shape = self.extraction.shapes.get(&id)?;
+        let mut plan = shape.plan.clone();
+        if !self.extraction.direct_eval_owners.is_empty() {
+            let mut ancestor = id;
+            loop {
+                if self.extraction.direct_eval_owners.contains(&ancestor) {
+                    let reason = "extraction cannot preserve a direct eval environment".to_owned();
+                    plan.unsupported = Some(reason);
+
+                    break;
+                }
+                ancestor = self.parent_ids[ancestor as usize];
+                if ancestor == ABSENT_ID {
+                    break;
+                }
+            }
+        }
+        if let Some(binding) = plan
+            .name
+            .as_deref()
+            .and_then(|name| self.name_ids.get(name))
+            .and_then(|name| {
+                shape
+                    .self_scope
+                    .and_then(|scope| self.bindings.get(&(scope, *name)))
+            })
+        {
+            let body = self.subtree_range(id);
+            let referenced_inside = binding
+                .references
+                .iter(&self.reference_links)
+                .any(|reference| body.contains(&self.subtree_range(reference.node_id()).start));
+            if referenced_inside {
+                plan.closure_unsupported = Some(
+                    "extraction cannot preserve self references when adding a closure parameter"
+                        .into(),
+                );
+            }
+            if referenced_inside
+                && shape.self_scope != Some(self.scope_ids[id as usize])
+                && binding
+                    .references
+                    .iter(&self.reference_links)
+                    .any(|reference| reference.write())
+            {
+                plan.unsupported =
+                    Some("extraction cannot preserve a reassigned declaration name".into());
+            }
+        }
+        let parameters = self.subtree_range(shape.params_id);
+        for reference in references
+            .into_iter()
+            .filter(|reference| scope_parents[reference.binding_scope_id as usize] != ABSENT_ID)
+        {
+            if !reference.read && !reference.write {
+                plan.unsupported =
+                    Some("extraction cannot preserve references to outer type bindings".into());
+                continue;
+            }
+            if plan.name.as_deref() == Some(reference.name.as_str())
+                && shape.self_scope == Some(reference.binding_scope_id)
+            {
+                continue;
+            }
+            if parameters.contains(&self.subtree_range(reference.id).start) {
+                plan.unsupported =
+                    Some("extraction cannot initialize captures before parameter defaults".into());
+            }
+            if reference.write {
+                plan.unsupported =
+                    Some("snapshot extraction does not support writes to captured bindings".into());
+            }
+            plan.capture_bindings
+                .push(super::function_extraction::ExtractionCapture {
+                    name: reference.name.clone(),
+                    scope_id: reference.binding_scope_id,
+                    read: reference.read,
+                    write: reference.write,
+                });
+            plan.captures.push(reference.name);
+        }
+        plan.captures.sort();
+        plan.captures.dedup();
+        plan.capture_bindings
+            .sort_unstable_by(|a, b| a.name.cmp(&b.name).then(a.scope_id.cmp(&b.scope_id)));
+        plan.capture_bindings.dedup_by(|a, b| {
+            if a.name == b.name && a.scope_id == b.scope_id {
+                b.read |= a.read;
+                b.write |= a.write;
+                true
+            } else {
+                false
+            }
+        });
+        for name in &plan.captures {
+            if !crate::is_binding_identifier(
+                name.clone(),
+                crate::BindingIdentifierOptions {
+                    source_type: Some("script".into()),
+                    strict: Some(plan.strict),
+                    r#async: Some(plan.r#async),
+                    generator: Some(plan.generator),
+                    kind: Some("const".into()),
+                },
+            )
+            .unwrap_or(false)
+            {
+                plan.unsupported = Some(
+                    "captured binding cannot be declared in the extracted function context".into(),
+                );
+            }
+        }
+        if shape.closure_hazard {
+            plan.closure_unsupported =
+                Some("adding a closure parameter would change arguments".into());
+        }
+        Some(plan)
     }
 
     pub fn captures_batch(
@@ -2020,7 +2162,8 @@ impl RetainedIndex {
                     .map(|ids| ids.capacity() * size_of::<u32>())
                     .sum::<usize>()
         }
-        self.node_type_index.get().map_or(0, query_index_bytes)
+        self.extraction.memory_usage()
+            + self.node_type_index.get().map_or(0, query_index_bytes)
             + self.call_name_index.get().map_or(0, query_index_bytes)
             + self.uid_identifiers.as_ref().map_or(0, |names| {
                 names.capacity() * size_of::<String>()

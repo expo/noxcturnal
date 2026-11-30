@@ -4,6 +4,31 @@ pub(crate) mod declarator_editing;
 pub(crate) mod retained_index;
 pub(crate) mod value_transport;
 
+pub(crate) mod function_extraction;
+
+/// Erased syntax wrappers preserve the expression's runtime reference semantics.
+pub(crate) fn runtime_inner_expression<'a, 'b>(
+    mut expression: &'b oxc_ast::ast::Expression<'a>,
+) -> &'b oxc_ast::ast::Expression<'a> {
+    use oxc_ast::ast::Expression;
+    loop {
+        expression = match expression {
+            Expression::ParenthesizedExpression(node) => &node.expression,
+            Expression::TSAsExpression(node) => &node.expression,
+            Expression::TSSatisfiesExpression(node) => &node.expression,
+            Expression::TSNonNullExpression(node) => &node.expression,
+            Expression::TSTypeAssertion(node) => &node.expression,
+            Expression::TSInstantiationExpression(node) => &node.expression,
+            _ => return expression,
+        };
+    }
+}
+
+pub(crate) fn is_direct_eval_call(kind: oxc_ast::AstKind<'_>) -> bool {
+    matches!(kind, oxc_ast::AstKind::CallExpression(call)
+        if !call.optional && runtime_inner_expression(&call.callee).is_specific_id("eval"))
+}
+
 #[cfg(test)]
 mod direct_eval_tests {
     #[test]

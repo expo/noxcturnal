@@ -792,6 +792,7 @@ export function transform(
         const entry = dispatch.entries[pluginId];
         activePlugins[pluginId].post?.(entry.context, entry.state);
       }
+      session.finalizeExtractionGroups();
       for (const plugin of activePlugins) {
         const pluginEffect = plugin.editEffect;
         if (pluginEffect === 'none' && edits.some(edit => edit.owner === plugin.name))

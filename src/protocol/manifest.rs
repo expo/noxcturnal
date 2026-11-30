@@ -132,7 +132,7 @@ pub(crate) fn decode_route_manifest(
         ));
     }
     let flags = word(1);
-    if flags & !(3 | (0x3ff << 2) | (1 << 18)) != 0 {
+    if flags & !(3 | (0x7ff << 2) | (1 << 18)) != 0 {
         return Err(Error::new(
             Status::InvalidArg,
             "unknown routed manifest flags",
@@ -831,7 +831,7 @@ mod capability_header_tests {
     }
     #[test]
     fn retention_capabilities_and_traversal_have_distinct_header_bits() {
-        let capabilities = (1 << 5) | (1 << 6) | (1 << 8) | (1 << 9);
+        let capabilities = (1 << 5) | (1 << 6) | (1 << 8) | (1 << 9) | (1 << 10);
         let manifest = decode_route_manifest(
             &header(ROUTE_MANIFEST_MAGIC, 3 | (capabilities << 2) | (1 << 18)),
             |_, _| true,
@@ -843,14 +843,14 @@ mod capability_header_tests {
     }
     #[test]
     fn unknown_flags_and_legacy_magic_reject() {
-        for flags in [1 << 12, 1 << 17, 1 << 19, 1 << 31] {
+        for flags in [1 << 13, 1 << 17, 1 << 19, 1 << 31] {
             let error =
                 decode_route_manifest(&header(ROUTE_MANIFEST_MAGIC, flags), |_, _| true, &[])
                     .err()
                     .unwrap();
             assert!(error.reason.contains("unknown routed manifest flags"));
         }
-        let error = decode_route_manifest(&header(0x4e524d31, 0), |_, _| true, &[])
+        let error = decode_route_manifest(&header(0x4e524d34, 0), |_, _| true, &[])
             .err()
             .unwrap();
         assert!(error.reason.contains("magic"));

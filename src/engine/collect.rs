@@ -25,8 +25,8 @@ use super::member::{MemberPathInterner, MemberWriteStack, tracks_member_writes};
 use super::retained::routed_buffer_from_index;
 use super::{
     MaterializedSessionParts, RETAIN_CALLS, RETAIN_CHILDREN, RETAIN_CONSTANTS, RETAIN_COPY,
-    RETAIN_DECLARATOR_EDITING, RETAIN_IDENTIFIERS, RETAIN_INSPECTION, RETAIN_MODULE_FACTS,
-    declaration_modifier,
+    RETAIN_DECLARATOR_EDITING, RETAIN_EXTRACTION, RETAIN_IDENTIFIERS, RETAIN_INSPECTION,
+    RETAIN_MODULE_FACTS, declaration_modifier,
 };
 
 struct EventCollector<'a> {
@@ -302,6 +302,15 @@ impl<'a> Visit<'a> for EventCollector<'a> {
             );
         }
 
+        if self.retention_capabilities & RETAIN_EXTRACTION != 0 {
+            self.retained_index.extraction.enter(
+                kind,
+                (kind.node_id().index() != 0).then(|| self.nodes.parent_kind(kind.node_id())),
+                self.scoping,
+                self.source,
+                self.utf16,
+            );
+        }
         if declaration_modifier(kind) == Some(true)
             || matches!(kind, AstKind::TSGlobalDeclaration(_))
         {
@@ -326,6 +335,9 @@ impl<'a> Visit<'a> for EventCollector<'a> {
             );
         }
 
+        if self.retention_capabilities & RETAIN_EXTRACTION != 0 {
+            self.retained_index.extraction.leave(kind);
+        }
         if declaration_modifier(kind) == Some(true)
             || matches!(kind, AstKind::TSGlobalDeclaration(_))
         {

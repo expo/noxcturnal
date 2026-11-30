@@ -1,3 +1,4 @@
+import type { InternalEditCommand } from '../protocol/edits';
 import { nativeManifest } from '../native/manifest';
 import type { ChildPrefetchPlan } from '../pipeline/types';
 import { nativeChildPrefetch } from '../native/child-prefetch';
@@ -45,6 +46,154 @@ interface ChildState {
 }
 
 export class NativeTransformSession {
+  #extractionGroups:
+    | Map<
+        number,
+        {
+          nodeId: number;
+          enter: number;
+          exit: number;
+          kind: 'extraction' | 'scope-prologue';
+          atomicCopy: boolean;
+          edits: InternalEditCommand[];
+        }
+      >
+    | undefined;
+  get extractionCopyVersion(): number {
+    return this.#atomicVersion;
+  }
+  #extractionGroupRoles = new Map<number, number>();
+  #groupsFinalizedVersion = -1;
+  finalizeExtractionGroups(): void {
+    this.#assertOpen();
+    if (this.#groupsFinalizedVersion === this.#atomicVersion) return;
+    const entries = [...(this.#extractionGroups?.entries() ?? [])].sort(
+      (a, b) =>
+        a[1].enter - b[1].enter ||
+        b[1].exit - a[1].exit ||
+        (a[1].kind === 'extraction' ? 0 : 1) - (b[1].kind === 'extraction' ? 0 : 1),
+    );
+    const stack: typeof entries = [];
+    for (const [order, group] of entries) {
+      while (stack.length) {
+        const parent = stack[stack.length - 1][1];
+        if (
+          parent.nodeId === group.nodeId
+            ? parent.kind === 'extraction' && group.kind === 'scope-prologue'
+            : parent.enter < group.enter && group.exit < parent.exit
+        )
+          break;
+        stack.pop();
+      }
+      const parent = stack[stack.length - 1]?.[0];
+      for (const edit of group.edits) edit.groupParent = parent;
+      stack.push([order, group]);
+    }
+    this.#groupsFinalizedVersion = this.#atomicVersion;
+  }
+  #atomicVersion = 0;
+  #atomicIndex:
+    | {
+        version: number;
+        groups: { nodeId: number; enter: number; exit: number }[];
+        owners: Map<number, readonly { enter: number; exit: number }[]>;
+      }
+    | undefined;
+  /** Native ancestry selects whole descendants; source positions only assemble their copies. */
+  extractionCopyBoundaries(ownerId: number): readonly { enter: number; exit: number }[] {
+    const intervals = this.traversalIntervals(),
+      enter = intervals[ownerId * 2],
+      exit = intervals[ownerId * 2 + 1];
+    let index = this.#atomicIndex;
+    if (!index || index.version !== this.#atomicVersion) {
+      index = {
+        version: this.#atomicVersion,
+        groups: [...(this.#extractionGroups?.values() ?? [])]
+          .filter(group => group.atomicCopy)
+          .sort((a, b) => a.enter - b.enter || b.exit - a.exit),
+        owners: new Map(),
+      };
+      this.#atomicIndex = index;
+    }
+    let result = index.owners.get(ownerId);
+    if (result) return result;
+    const groups = index.groups;
+    const lower = (value: number) => {
+      let left = 0,
+        right = groups.length;
+      while (left < right) {
+        const mid = (left + right) >>> 1;
+        if (groups[mid].enter < value) left = mid + 1;
+        else right = mid;
+      }
+      return left;
+    };
+    const found: { enter: number; exit: number }[] = [];
+    for (let at = lower(enter + 1); at < groups.length && groups[at].enter < exit;) {
+      const group = groups[at];
+      if (group.exit < exit) {
+        found.push({ enter: group.enter, exit: group.exit });
+        at = lower(group.exit);
+      } else at++;
+    }
+    index.owners.set(ownerId, (result = Object.freeze(found)));
+    return result;
+  }
+  registerExtractionGroup(
+    nodeId: number,
+    order: number,
+    edits: InternalEditCommand[],
+    ownerRange?: { start: number; end: number },
+    kind: 'extraction' | 'scope-prologue' = 'extraction',
+    atomicCopy = false,
+  ): void {
+    this.#assertOpen();
+    if (kind !== 'extraction' && kind !== 'scope-prologue')
+      throw new Error('unknown structured extraction group role');
+    if (kind === 'scope-prologue' && ownerRange == null)
+      throw new Error('scope prologue requires its native owner bounds');
+    const groups = (this.#extractionGroups ??= new Map());
+    const intervals = this.traversalIntervals();
+    if (!Number.isInteger(nodeId) || nodeId < 0 || nodeId * 2 + 1 >= intervals.length)
+      throw new Error('unknown extraction owner node');
+    const enter = intervals[nodeId * 2],
+      exit = intervals[nodeId * 2 + 1];
+    if (enter >= exit) throw new Error('unknown extraction owner node');
+    if (groups.has(order)) throw new Error('structured extraction group is already registered');
+    const role = kind === 'extraction' ? 1 : 2;
+    const previousRoles = this.#extractionGroupRoles.get(nodeId) ?? 0;
+    if (previousRoles & role)
+      throw new Error('conflicting structured groups for the same native owner');
+    this.#extractionGroupRoles.set(nodeId, previousRoles | role);
+    const current = { nodeId, enter, exit, kind, edits, atomicCopy };
+    for (const edit of edits) {
+      edit.groupParent = undefined;
+      edit.groupRange = ownerRange == null ? undefined : { ...ownerRange };
+    }
+
+    groups.set(order, current);
+    this.#atomicVersion++;
+  }
+  unregisterExtractionGroup(order: number): void {
+    this.#assertOpen();
+    const groups = this.#extractionGroups,
+      removed = groups?.get(order);
+    if (!groups || !removed) return;
+    groups.delete(order);
+    const role = removed.kind === 'extraction' ? 1 : 2,
+      remaining = (this.#extractionGroupRoles.get(removed.nodeId) ?? 0) & ~role;
+    if (remaining) this.#extractionGroupRoles.set(removed.nodeId, remaining);
+    else this.#extractionGroupRoles.delete(removed.nodeId);
+    this.#atomicVersion++;
+  }
+
+  functionExtractionPlan(nodeId: number) {
+    return this.#binding('function.extraction').functionExtractionPlan(nodeId);
+  }
+  validateExtractionClosure(nodeId: number, parameter: string): void {
+    this.#binding('function.extraction').validateFunctionExtractionClosure(nodeId, parameter);
+  }
+
   #closed = false;
   #deliveredEvent: NativeEvent | undefined;
   #phaseToken: object = {};
@@ -71,6 +220,11 @@ export class NativeTransformSession {
   beginPhase(): object {
     this.#assertOpen();
     this.#bindingSpellings.clear();
+    this.#extractionGroups = undefined;
+    this.#extractionGroupRoles.clear();
+    this.#groupsFinalizedVersion = -1;
+    this.#atomicVersion++;
+    this.#atomicIndex = undefined;
     return (this.#phaseToken = {});
   }
   assertActive(token?: object): void {
@@ -856,6 +1010,7 @@ export class NativeTransformSession {
     return this.sourceTextOperations.locationOffset(position.line, position.column);
   }
   commit(edits: EditCommand[], mode?: string) {
+    this.finalizeExtractionGroups();
     this.#assertOpen();
     // A live native session already holds this exact source; commit against it
     // rather than re-copying the whole source across the boundary. Only the

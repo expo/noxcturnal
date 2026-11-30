@@ -987,3 +987,18 @@ type PublicOwnershipKeys = Extract<
 >;
 const publicOwnershipKeysRemainAbsent: PublicOwnershipKeys extends never ? true : false = true;
 void publicOwnershipKeysRemainAbsent;
+
+defineVisitorTop('FunctionExpression', {}, path => {
+  // @ts-expect-error Extraction requires an explicit capability.
+  path.planFunctionExtraction();
+});
+defineVisitorTop('FunctionExpression', { extraction: true }, path => {
+  const plan = path.planFunctionExtraction();
+  plan.emit({ closure: { parameter: 'captures' } });
+  // @ts-expect-error Live environment emission is not in the snapshot prefix.
+  plan.emit({ mode: 'environment', environment: { parameter: 'env' } });
+  // @ts-expect-error Live cells are introduced with environment transport.
+  plan.captures[0].cell;
+  // @ts-expect-error Owner installation is not part of snapshot extraction.
+  path.installMethods({ methods: [] });
+});

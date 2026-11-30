@@ -32,6 +32,7 @@ struct MaterializedSessionParts {
 
 const RETAIN_IDENTIFIERS: u32 = 1 << 0;
 const RETAIN_CONSTANTS: u32 = 1 << 1;
+const RETAIN_EXTRACTION: u32 = 1 << 10;
 const RETAIN_COPY: u32 = 1 << 8;
 const RETAIN_CALLS: u32 = 1 << 2;
 const RETAIN_CHILDREN: u32 = 1 << 3;

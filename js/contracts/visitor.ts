@@ -327,6 +327,44 @@ export type ScopedNodePath<Node = ContractNodeBase> = NodePathView<Node> & {
   readonly scope: NativeScope;
 };
 
+export interface FunctionExtractionOptions {
+  /** Remove only these directive statements; keep the remaining directive prologue. */
+  removeDirectives?: readonly string[];
+  /** Captures become locals initialized from this explicit closure value. */
+  closure?: { parameter: string; value?: Code };
+}
+export interface FunctionExtractionPlanOptions {
+  removeDirectives?: readonly string[];
+}
+export interface FunctionCapture {
+  readonly name: string;
+  readonly read: boolean;
+  readonly write: boolean;
+  readonly binding: { readonly scopeId: number; readonly name: string };
+  /** Read-valued home-site transport for snapshot captures. */
+  readonly reference: BindingReferenceFragment;
+}
+export interface FunctionExtractionPlan {
+  /** Declaration name in its outer scope; a named expression's self-binding. */
+  readonly binding: BindingReferenceFragment | null;
+  readonly captures: readonly FunctionCapture[];
+  readonly unsupported: string | null;
+  readonly unsupportedWithClosure: string | null;
+  emit(options?: Pick<FunctionExtractionOptions, 'closure'>): ExtractedFunction;
+}
+export interface ExtractedFunction {
+  readonly code: CompositeFragment;
+  readonly captures: readonly string[];
+  /** Commit the replacement and program insertion as one native structured operation. */
+  hoist(options: {
+    replacement: Code;
+    declaration: Code;
+    /** Replace this enclosing node instead of the function itself (required for methods). */
+    target?: NodePathView;
+    placement?: 'start' | 'end';
+  }): void;
+}
+
 export interface CodeFactory {
   identifier(name: string): CodeFragment;
   /** Print a ModuleExportName; an explicit string kind preserves quoted syntax. */
@@ -360,6 +398,8 @@ export interface NativeNodePath<T extends NodeView = NodeView> extends NodePathV
     >[],
   ): void;
 
+  planFunctionExtraction(options?: FunctionExtractionPlanOptions): FunctionExtractionPlan;
+  extractFunction(options?: FunctionExtractionOptions): ExtractedFunction;
   readonly id: number;
   readonly type: string;
   readonly start: number;
@@ -713,6 +753,7 @@ export interface VisitorContract<
   copy?: boolean;
   /** Retain native declaration-list deletion plans. */
   declaratorEditing?: boolean;
+  extraction?: boolean;
   ancestry?: AncestryContract<Routes>;
   children?: Readonly<Partial<Record<RouteChildRoleNames<Route> | '*', ChildContract>>>;
   controlFlow?: readonly ControlFlowCapability[];
@@ -896,6 +937,7 @@ export type DerivedNodePath<Owner> = ContractPathBase<AncestorNode<Owner>> &
   ScopePart<Owner> &
   CopyPart<Owner> &
   DeclaratorEditingPart<Owner> &
+  ExtractionPart<Owner> &
   DerivedAncestryPart<Owner> &
   AncestorChildrenPart<Owner> &
   ControlPart<Owner>;
@@ -1013,6 +1055,9 @@ type ControlPart<Contract> = Contract extends { controlFlow: readonly (infer C e
       ('nested-traverse' extends C ? NestedTraverseAccess : {}) &
       ('dynamic-subscriptions' extends C ? SubscribeAccess : {})
   : {};
+type ExtractionPart<Contract> = Contract extends { extraction: true }
+  ? Pick<NativeNodePath, 'planFunctionExtraction' | 'extractFunction'>
+  : {};
 type CopyPart<Contract> = Contract extends { copy: true }
   ? { copyExpression(options?: ExpressionCopyOptions): CopiedExpression }
   : {};
@@ -1028,6 +1073,7 @@ type ChildPathOf<C extends ChildContract, Owner> = ContractPathBase<
   ScopePart<Owner> &
   CopyPart<Owner> &
   DeclaratorEditingPart<Owner> &
+  ExtractionPart<Owner> &
   AncestryPart<Owner> &
   ControlPart<Owner> &
   ChildrenPart<C['route'], C, Owner>;
@@ -1110,6 +1156,7 @@ export type ContractPath<
 > = ContractPathBase<ContractNode<Route, ContractFieldsOf<Contract>>> &
   ScopePart<Contract> &
   CopyPart<Contract> &
+  ExtractionPart<Contract> &
   AncestryPart<Contract> &
   ChildrenPart<Route, Contract, Contract> &
   DeclaratorEditingPart<Contract> &
@@ -1145,6 +1192,7 @@ export interface StoredVisitorContract {
   readonly scope: boolean;
   readonly copy?: boolean;
   readonly declaratorEditing?: boolean;
+  readonly extraction?: boolean;
   readonly ancestry:
     | Readonly<{
         mode: AncestryCapability;
@@ -1273,6 +1321,7 @@ export function defineVisitor<
     scope: contract.scope === true,
     copy: contract.copy === true,
     declaratorEditing: contract.declaratorEditing === true,
+    extraction: contract.extraction === true,
     ancestry: freezeAncestry(contract.ancestry as AncestryContract<AncestorRouteMap> | undefined),
     children: freezeChildContracts(contract.children),
     controlFlow: Object.freeze([...(contract.controlFlow ?? [])]),

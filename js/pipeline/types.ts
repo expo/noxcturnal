@@ -21,6 +21,7 @@ export interface RouteCapabilities {
   scope: boolean;
   copy?: boolean;
   declaratorEditing?: boolean;
+  extraction?: boolean;
   ancestry: StoredVisitorContract['ancestry'];
   ancestorFields: Readonly<Partial<Record<string, readonly NativeFieldKey[]>>> | null;
   ancestorChildRules: Readonly<Partial<Record<string, readonly string[]>>> | null;
@@ -45,6 +46,7 @@ export type PreparedPluginPlan = {
   scope?: boolean;
   copy?: boolean;
   declaratorEditing?: boolean;
+  extraction?: boolean;
   queries?: readonly QueryRequest[];
   retainComments?: boolean;
   metadataWrites?: ReadonlySet<string>;
