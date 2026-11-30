@@ -202,7 +202,13 @@ export interface QueryRequest {
   constants?: NodeId[];
   calls?: { callee: string; globalOnly?: boolean; staticArguments?: boolean }[];
   captures?: { functionId: NodeId; programBindings?: boolean }[];
-  bindings?: { name?: string; scopeId?: ScopeId; reads?: boolean; writes?: boolean }[];
+  bindings?: {
+    name?: string;
+    scopeId?: ScopeId;
+    reads?: boolean;
+    writes?: boolean;
+    declarationId?: NodeId;
+  }[];
 }
 export interface QueryResult {
   globals: Record<string, { references: NodeSummary[] }>;

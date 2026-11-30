@@ -238,9 +238,21 @@ export class NativeTransformSession {
       ),
       captures,
       bindings: (request.bindings ?? []).flatMap(binding =>
-        this.#binding('query.bindings')
-          .queryBindings(binding.name, binding.scopeId, binding.reads, binding.writes)
-          .map(adaptBindingFact),
+        (binding.declarationId == null
+          ? this.#binding('query.bindings').queryBindings(
+              binding.name,
+              binding.scopeId,
+              binding.reads,
+              binding.writes,
+            )
+          : this.#binding('query.bindings')
+              .queryDeclarationBindings(binding.declarationId, binding.reads, binding.writes)
+              .filter(
+                fact =>
+                  (binding.name == null || fact.name === binding.name) &&
+                  (binding.scopeId == null || fact.scopeId === binding.scopeId),
+              )
+        ).map(adaptBindingFact),
       ),
     };
     this.#queryCache.set(request, { request: snapshotQuery(request), result });
@@ -864,6 +876,7 @@ const sameBinding: (
 ) => boolean = (a, b) =>
   a?.name === b?.name &&
   a?.scopeId === b?.scopeId &&
+  a?.declarationId === b?.declarationId &&
   a?.reads === b?.reads &&
   a?.writes === b?.writes;
 function sameQuery(left: QueryRequest, right: QueryRequest): boolean {

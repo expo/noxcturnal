@@ -423,6 +423,62 @@ impl NativeIndexedSession {
     }
 
     #[napi]
+    pub fn query_declaration_bindings(
+        &self,
+        declaration_id: u32,
+        reads: Option<bool>,
+        writes: Option<bool>,
+    ) -> Result<Vec<NativeBindingFact>> {
+        self.ensure_open()?;
+        let kind = self
+            .retained_index
+            .type_id(declaration_id)
+            .and_then(crate::generated::event_schema::node_type_name)
+            .ok_or_else(|| Error::new(Status::InvalidArg, "unknown declaration node ID"))?;
+        if matches!(
+            kind,
+            "Program"
+                | "ExportNamedDeclaration"
+                | "ExportDefaultDeclaration"
+                | "ExportAllDeclaration"
+                | "ImportDeclaration"
+                | "FormalParameters"
+        ) || !(kind.ends_with("Declaration")
+            || matches!(
+                kind,
+                "Identifier"
+                    | "Function"
+                    | "Class"
+                    | "VariableDeclarator"
+                    | "ObjectPattern"
+                    | "ArrayPattern"
+                    | "BindingProperty"
+                    | "BindingRestElement"
+                    | "AssignmentPattern"
+                    | "FormalParameter"
+                    | "FormalParameterRest"
+                    | "CatchParameter"
+                    | "TSTypeParameter"
+                    | "ImportSpecifier"
+                    | "ImportDefaultSpecifier"
+                    | "ImportNamespaceSpecifier"
+            ))
+        {
+            return Err(Error::new(
+                Status::InvalidArg,
+                format!(
+                    "{kind} cannot own a declaration bindings query; select a declaration or binding pattern"
+                ),
+            ));
+        }
+        Ok(self.retained_index.declaration_bindings(
+            declaration_id,
+            reads.unwrap_or(false),
+            writes.unwrap_or(false),
+        ))
+    }
+
+    #[napi]
     pub fn query_bindings_batch(
         &self,
         requests: Vec<NativeBindingQuery>,
