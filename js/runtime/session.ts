@@ -1,3 +1,4 @@
+import type { InternalEditCommand as EditCommand } from '../protocol/edits';
 import type { InternalEditCommand } from '../protocol/edits';
 import { nativeManifest } from '../native/manifest';
 import type { ChildPrefetchPlan } from '../pipeline/types';
@@ -17,7 +18,6 @@ import {
   type RoutedEventBatch,
 } from '../protocol/events';
 import type {
-  EditCommand,
   InspectRequest,
   NativeEvent,
   NodeView,
@@ -46,6 +46,7 @@ interface ChildState {
 }
 
 export class NativeTransformSession {
+  #internalUids = new Set<string>();
   #extractionGroups:
     | Map<
         number,
@@ -220,6 +221,7 @@ export class NativeTransformSession {
   beginPhase(): object {
     this.#assertOpen();
     this.#bindingSpellings.clear();
+    this.#internalUids.clear();
     this.#extractionGroups = undefined;
     this.#extractionGroupRoles.clear();
     this.#groupsFinalizedVersion = -1;
@@ -991,10 +993,22 @@ export class NativeTransformSession {
   }
   generateUid(name = 'temp'): string {
     this.#assertOpen();
-    return (
-      this.#native?.generateUid(name) ??
-      this.sourceTextOperations.generateUid(name, this.#nativeFilename)
-    );
+    let uid: string;
+    do {
+      uid =
+        this.#native?.generateUid(name) ??
+        this.sourceTextOperations.generateUid(name, this.#nativeFilename);
+    } while (this.#internalUids.has(uid));
+    return uid;
+  }
+  generateInternalUid(name = 'temp'): string {
+    const uid = this.generateUid(name);
+    this.#internalUids.add(uid);
+    return uid;
+  }
+  reserveInternalUid(name: string): void {
+    this.#assertOpen();
+    this.#internalUids.add(name);
   }
   sourceLocation(start: number, end: number): SourceLocation {
     const [startLine, startColumn, endLine, endColumn] = this.sourceTextOperations.locations(

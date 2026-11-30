@@ -343,6 +343,7 @@ export interface FunctionCapture {
   readonly binding: { readonly scopeId: number; readonly name: string };
   /** Read-valued home-site transport for snapshot captures. */
   readonly reference: BindingReferenceFragment;
+  readonly cell: CodeFragment;
 }
 export interface FunctionExtractionPlan {
   /** Declaration name in its outer scope; a named expression's self-binding. */
@@ -350,6 +351,9 @@ export interface FunctionExtractionPlan {
   readonly captures: readonly FunctionCapture[];
   readonly unsupported: string | null;
   readonly unsupportedWithClosure: string | null;
+  readonly environmentCaptures: readonly FunctionCapture[];
+  readonly unsupportedWithEnvironment: string | null;
+  emit(options: FunctionEnvironmentOptions): EnvironmentExtractedFunction;
   emit(options?: Pick<FunctionExtractionOptions, 'closure'>): ExtractedFunction;
 }
 export interface ExtractedFunction {
@@ -365,6 +369,15 @@ export interface ExtractedFunction {
   }): void;
 }
 
+export interface FunctionEnvironmentOptions {
+  mode: 'environment';
+  environment: { parameter: string };
+}
+export interface EnvironmentExtractedFunction extends ExtractedFunction {
+  readonly mode: 'environment';
+  readonly environment: CompositeFragment;
+  instantiate(factory: Code, options?: { captures?: readonly Code[] }): Code;
+}
 export interface CodeFactory {
   identifier(name: string): CodeFragment;
   /** Print a ModuleExportName; an explicit string kind preserves quoted syntax. */

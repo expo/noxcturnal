@@ -1,3 +1,4 @@
+import type { RuntimeContentPart } from './edit-parts';
 import type { EditCommand } from '../types';
 import { MISSING_VALUE, PARTS_TAG, alignToWord } from './constants';
 
@@ -8,7 +9,10 @@ export interface EditOwnership {
   selfCopy?: boolean;
   copyAtStart?: boolean;
 }
-export type InternalEditCommand = EditCommand & EditOwnership;
+export type InternalEditCommand = Omit<EditCommand, 'contentParts'> &
+  EditOwnership & {
+    contentParts?: readonly RuntimeContentPart[];
+  };
 
 const EDIT_KINDS: Record<EditCommand['kind'], number> = {
   Replace: 0,
@@ -42,7 +46,37 @@ function validateOffset(value: number): void {
     throw new Error(`invalid edit offset ${value}: expected an unsigned 32-bit integer`);
 }
 
+type PackedPart = Exclude<
+  NonNullable<InternalEditCommand['contentParts']>[number],
+  { kind: 'structured-source' }
+>;
+export function flattenStructuredParts(
+  parts: NonNullable<InternalEditCommand['contentParts']>,
+  cache: Map<object, readonly PackedPart[]>,
+  visiting: Set<object>,
+): readonly PackedPart[] {
+  const result: PackedPart[] = [];
+  for (const part of parts) {
+    if (typeof part === 'string' || !('kind' in part) || part.kind !== 'structured-source') {
+      result.push(part);
+      continue;
+    }
+    let resolved = cache.get(part);
+    if (!resolved) {
+      if (visiting.has(part)) throw new Error('cyclic structured source section');
+      visiting.add(part);
+      resolved = flattenStructuredParts(part.parts, cache, visiting);
+      visiting.delete(part);
+      cache.set(part, resolved);
+    }
+    for (const child of resolved) result.push(child);
+  }
+  return result;
+}
+
 export function packEdits(edits: readonly InternalEditCommand[]): Buffer {
+  const structuredCache = new Map<object, readonly PackedPart[]>();
+  const structuredVisiting = new Set<object>();
   const strings: string[] = [];
   const stringLengths: number[] = [];
   let asciiStrings = true;
@@ -64,6 +98,14 @@ export function packEdits(edits: readonly InternalEditCommand[]): Buffer {
   let partsEntryCount = 0;
   for (let index = 0; index < edits.length; index++) {
     const edit = edits[index];
+    const hadStructured =
+      edit.contentParts?.some(
+        part => typeof part !== 'string' && 'kind' in part && part.kind === 'structured-source',
+      ) ?? false;
+    const contentParts =
+      edit.contentParts == null
+        ? undefined
+        : flattenStructuredParts(edit.contentParts, structuredCache, structuredVisiting);
     validateOffset(edit.start);
     validateOffset(edit.end);
     if (edit.groupParent != null) validateOffset(edit.groupParent);
@@ -80,7 +122,7 @@ export function packEdits(edits: readonly InternalEditCommand[]): Buffer {
         `edit coordinate space ${edit.coordinateSpace} requires explicit translation before commit`,
       );
     if (edit.kind === 'Move') {
-      for (const part of edit.contentParts ?? []) {
+      for (const part of contentParts ?? []) {
         if (typeof part !== 'string' && !('kind' in part)) {
           validateOffset(part.start);
           validateOffset(part.end);
@@ -88,19 +130,20 @@ export function packEdits(edits: readonly InternalEditCommand[]): Buffer {
       }
       if (edit.destination != null) validateOffset(edit.destination);
       contentWords[index] = edit.destination ?? MISSING_VALUE;
-    } else if (edit.contentParts != null) {
+    } else if (contentParts != null) {
       if (
         (edit.mapping ?? 'Sourceless') === 'Sourceless' &&
         !edit.names?.length &&
-        edit.contentParts.every(part => typeof part === 'string')
+        !hadStructured &&
+        contentParts.every(part => typeof part === 'string')
       ) {
         // Batched, source-free contributions need one text payload, not a
         // separate native string and generated piece for every contribution.
-        contentWords[index] = addString(edit.contentParts.join(''));
+        contentWords[index] = addString(contentParts.join(''));
       } else {
         contentWords[index] = PARTS_TAG | partsEntryCount++;
-        partsData.push(edit.contentParts.length);
-        for (const part of edit.contentParts) {
+        partsData.push(contentParts.length);
+        for (const part of contentParts) {
           if (typeof part === 'string') partsData.push(0, addString(part), 0);
           else if ('kind' in part && part.kind === 'binding-reference')
             partsData.push(0, addString(part.text), 0);

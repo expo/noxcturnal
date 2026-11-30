@@ -40,6 +40,7 @@ thread_local! {
 /// derived through `type_ids[parent_id]`; neither fact is duplicated per node.
 #[derive(Default)]
 pub struct RetainedIndex {
+    extraction_reference_roles: FxHashMap<u32, (u8, u32)>,
     pub extraction: super::function_extraction::ExtractionCollector,
     copy_expressions: Option<FxHashMap<u32, u8>>,
     copy_reference_names: FxHashMap<u32, u32>,
@@ -464,6 +465,7 @@ impl RetainedIndex {
     ) -> Self {
         Self {
             extraction: Default::default(),
+            extraction_reference_roles: Default::default(),
             copy_expressions: None,
             copy_reference_names: FxHashMap::default(),
             copy_reference_index: OnceCell::new(),
@@ -669,6 +671,41 @@ impl RetainedIndex {
     }
 
     pub fn record_rename_roles(&mut self, kind: AstKind<'_>, nodes: &AstNodes<'_>) {
+        if !self.extraction.shapes.is_empty()
+            && let AstKind::IdentifierReference(_) = kind
+        {
+            let mut expression = kind;
+            let mut parent = nodes.parent_kind(expression.node_id());
+            while matches!(
+                parent,
+                AstKind::ParenthesizedExpression(_)
+                    | AstKind::TSAsExpression(_)
+                    | AstKind::TSNonNullExpression(_)
+                    | AstKind::TSSatisfiesExpression(_)
+                    | AstKind::TSTypeAssertion(_)
+                    | AstKind::TSInstantiationExpression(_)
+            ) {
+                expression = parent;
+                parent = nodes.parent_kind(expression.node_id());
+            }
+            let call = match parent {
+                AstKind::CallExpression(call) => call.callee.node_id() == expression.node_id(),
+                AstKind::TaggedTemplateExpression(tag) => tag.tag.node_id() == expression.node_id(),
+                _ => false,
+            };
+            if call {
+                self.extraction_reference_roles
+                    .insert(kind.node_id().index() as u32, (1, 0));
+            }
+            if let AstKind::UnaryExpression(unary) = parent
+                && unary.operator == oxc_syntax::operator::UnaryOperator::Delete
+            {
+                self.extraction_reference_roles.insert(
+                    kind.node_id().index() as u32,
+                    (2, parent.node_id().index() as u32),
+                );
+            }
+        }
         if let AstKind::ExportDeclaration(export) = kind {
             let export_id = kind.node_id().index() as u32;
             // Register only names actually declared by this export. Initializer
@@ -1027,7 +1064,8 @@ impl RetainedIndex {
             loop {
                 if self.extraction.direct_eval_owners.contains(&ancestor) {
                     let reason = "extraction cannot preserve a direct eval environment".to_owned();
-                    plan.unsupported = Some(reason);
+                    plan.unsupported = Some(reason.clone());
+                    plan.environment_unsupported = Some(reason);
 
                     break;
                 }
@@ -1036,6 +1074,99 @@ impl RetainedIndex {
                     break;
                 }
             }
+        }
+        let mut environment_references = Vec::new();
+        for reference in &references {
+            let is_self = plan.name.as_deref() == Some(reference.name.as_str())
+                && shape.self_scope == Some(reference.binding_scope_id);
+            if scope_parents[reference.binding_scope_id as usize] == ABSENT_ID && !is_self {
+                continue;
+            }
+            if !reference.read && !reference.write {
+                plan.environment_unsupported =
+                    Some("extraction cannot preserve references to outer type bindings".into());
+                continue;
+            }
+            plan.environment_captures
+                .push(super::function_extraction::ExtractionCapture {
+                    name: reference.name.clone(),
+                    scope_id: reference.binding_scope_id,
+                    read: reference.read,
+                    write: reference.write,
+                });
+            environment_references.push(reference);
+        }
+        plan.environment_captures
+            .sort_unstable_by(|a, b| a.name.cmp(&b.name).then(a.scope_id.cmp(&b.scope_id)));
+        plan.environment_captures.dedup_by(|a, b| {
+            if a.name == b.name && a.scope_id == b.scope_id {
+                b.read |= a.read;
+                b.write |= a.write;
+                true
+            } else {
+                false
+            }
+        });
+        let capture_indices: FxHashMap<_, _> = plan
+            .environment_captures
+            .iter()
+            .enumerate()
+            .map(|(index, capture)| {
+                (
+                    (
+                        capture.scope_id,
+                        *self.name_ids.get(capture.name.as_str()).unwrap(),
+                    ),
+                    index,
+                )
+            })
+            .collect();
+        for reference in environment_references {
+            use super::extraction_environment::{EnvironmentPart, EnvironmentRewrite};
+            let index = capture_indices[&(
+                reference.binding_scope_id,
+                *self.name_ids.get(reference.name.as_str()).unwrap(),
+            )];
+            let role = self.extraction_reference_roles.get(&reference.id).copied();
+            let mut parts = Vec::new();
+            let text = |value: String| EnvironmentPart {
+                text: Some(value),
+                ..Default::default()
+            };
+            if self.rename_kinds.get(&reference.id) == Some(&1) {
+                parts.push(text(if reference.name == "__proto__" {
+                    "[\"__proto__\"]:".into()
+                } else {
+                    format!("{}:", reference.name)
+                }));
+            }
+            if role.is_some_and(|(role, _)| role == 1) {
+                parts.push(text("(0,".into()));
+            }
+            parts.push(EnvironmentPart {
+                capture: Some(index as u32),
+                ..Default::default()
+            });
+            parts.push(text(
+                if role.is_some_and(|(role, _)| role == 1) {
+                    ".value)"
+                } else {
+                    ".value"
+                }
+                .into(),
+            ));
+            let (start, end) = if let Some((2, owner)) = role {
+                parts = vec![text("false".into())];
+                (self.starts[owner as usize], self.ends[owner as usize])
+            } else {
+                (reference.start, reference.end)
+            };
+            plan.environment.rewrites.push(EnvironmentRewrite {
+                node_id: reference.id,
+                start,
+                end,
+                parts,
+            });
         }
         if let Some(binding) = plan
             .name
@@ -2163,6 +2294,7 @@ impl RetainedIndex {
                     .sum::<usize>()
         }
         self.extraction.memory_usage()
+            + self.extraction_reference_roles.capacity() * size_of::<(u32, (u8, u32))>()
             + self.node_type_index.get().map_or(0, query_index_bytes)
             + self.call_name_index.get().map_or(0, query_index_bytes)
             + self.uid_identifiers.as_ref().map_or(0, |names| {

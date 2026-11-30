@@ -29,6 +29,8 @@ pub(crate) fn is_direct_eval_call(kind: oxc_ast::AstKind<'_>) -> bool {
         if !call.optional && runtime_inner_expression(&call.callee).is_specific_id("eval"))
 }
 
+pub(crate) mod extraction_environment;
+
 #[cfg(test)]
 mod direct_eval_tests {
     #[test]

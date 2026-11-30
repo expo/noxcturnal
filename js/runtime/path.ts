@@ -1,4 +1,16 @@
 import type {
+  FunctionEnvironmentOptions,
+  EnvironmentExtractedFunction,
+} from '../contracts/visitor';
+import {
+  makeStructuredCode,
+  makeScopedBindingReference,
+  makeBindingNameReference,
+  validatePhaseAnchor,
+} from './fragments';
+import type { RuntimeContentPart as EditContentPart } from '../protocol/edit-parts';
+import type { InternalEditCommand as EditCommand } from '../protocol/edits';
+import type {
   FunctionCapture,
   FunctionExtractionOptions,
   FunctionExtractionPlanOptions,
@@ -28,8 +40,6 @@ import {
 } from './fragments';
 import type {
   ControlFlowCapability,
-  EditCommand,
-  EditContentPart,
   NativeEvent,
   NativeFieldKey,
   NodeOfType,
@@ -211,16 +221,124 @@ export function makePath(
   return new NodePathImpl(runtime, event, ancestryDepth, deliveredRoute, children, fields);
 }
 
+type EnvironmentHandle = {
+  path: NodePathImpl;
+  phase: object;
+  plan: ReturnType<NativeTransformSession['functionExtractionPlan']>;
+  expected: ReturnType<typeof realizeContent>;
+  claimed(): boolean;
+  claim(): void;
+};
+const ENVIRONMENT_FACTORY_HANDLES = new WeakMap<CompositeFragment, EnvironmentHandle>();
+const ENVIRONMENT_FACTORY_MARKERS = new WeakMap<
+  CodeFragment,
+  { handle: EnvironmentHandle; parts: CompositeFragment['parts'] }
+>();
+type InstalledExtractionContext = {
+  id: number;
+  parameter: string;
+  environment: boolean;
+  captures: Map<number, Map<string, number>>;
+  claimed(): boolean;
+};
+const EXTRACTION_ENVIRONMENTS = new WeakMap<
+  NativeTransformSession,
+  {
+    phase: object;
+    functions: Map<number, InstalledExtractionContext[]>;
+  }
+>();
+function extractionContexts(session: NativeTransformSession) {
+  let state = EXTRACTION_ENVIRONMENTS.get(session);
+  if (!state || state.phase !== session.phaseToken) {
+    state = { phase: session.phaseToken, functions: new Map() };
+    EXTRACTION_ENVIRONMENTS.set(session, state);
+  }
+  return state.functions;
+}
+function parentExtraction(session: NativeTransformSession, id: number, scopeId: number) {
+  const contexts = extractionContexts(session);
+  let scope = session.scopeParentId(session.ownedScopeId(id) ?? scopeId);
+  while (scope != null) {
+    const owner = session.scopeMetadata(scope)?.ownerId;
+    if (owner != null && owner !== id) {
+      const context = contexts.get(owner)?.find(entry => entry.claimed());
+      if (context) return context;
+    }
+    scope = session.scopeParentId(scope);
+  }
+  return undefined;
+}
+function captureReference(
+  session: NativeTransformSession,
+  id: number,
+  scope: number,
+  bindingScope: number,
+  name: string,
+) {
+  const plain = makeBindingReference(session, bindingScope, name);
+  return makeScopedBindingReference(session, bindingScope, name, () => {
+    const parent = parentExtraction(session, id, scope);
+    if (parent?.environment) {
+      const index = parent.captures.get(bindingScope)?.get(name);
+      if (index != null) return [`(0,${parent.parameter}[${index}].value)`];
+    }
+    return [plain];
+  });
+}
+function captureCell(
+  session: NativeTransformSession,
+  id: number,
+  scope: number,
+  bindingScope: number,
+  name: string,
+  writable: boolean,
+): CodeFragment {
+  const reference = makeBindingReference(session, bindingScope, name);
+  const setter = session.generateInternalUid('captureValue');
+  const read = session.generateInternalUid('readCapture');
+  const write = writable ? session.generateInternalUid('writeCapture') : undefined;
+  return makeStructuredCode(session, mode => {
+    const parent = mode === 'compose' ? parentExtraction(session, id, scope) : undefined;
+    const index = parent?.environment ? parent.captures.get(bindingScope)?.get(name) : undefined;
+    if (index != null) return [`${parent!.parameter}[${index}]`];
+    return writable
+      ? [
+          `((${read},${write})=>({get value(){return ${read}()},set value(${setter}){${write}(${setter})}}))(()=>`,
+          reference,
+          `,${setter}=>`,
+          reference,
+          `=${setter})`,
+        ]
+      : [`((${read})=>({get value(){return ${read}()}}))(()=>`, reference, ')'];
+  });
+}
 function functionCapture(
   session: NativeTransformSession,
+  id: number,
+  scope: number,
   capture: { scopeId: number; name: string; read: boolean; write: boolean },
 ): FunctionCapture {
+  const reference = captureReference(session, id, scope, capture.scopeId, capture.name);
+  const phase = session.phaseToken;
+  let cell: CodeFragment | undefined;
   return Object.freeze({
     name: capture.name,
     read: capture.read,
     write: capture.write,
-    binding: Object.freeze({ scopeId: capture.scopeId, name: capture.name }),
-    reference: makeBindingReference(session, capture.scopeId, capture.name),
+    binding: reference.binding,
+    reference,
+    get cell() {
+      session.assertActive(phase);
+      return (cell ??= captureCell(
+        session,
+        id,
+        scope,
+        capture.scopeId,
+        capture.name,
+        capture.write,
+      ));
+    },
   });
 }
 export class NodePathImpl implements NativeNodePath {
@@ -309,7 +427,9 @@ export class NodePathImpl implements NativeNodePath {
       throw this.buildCodeFrameError('undeclared function extraction capability');
     const plan = this.runtime.session.functionExtractionPlan(this.id);
     const captures: readonly FunctionCapture[] = Object.freeze(
-      plan.captureBindings.map(capture => functionCapture(this.runtime.session, capture)),
+      plan.captureBindings.map(capture =>
+        functionCapture(this.runtime.session, this.id, this.event.scopeId, capture),
+      ),
     );
     const removeDirectives = Object.freeze([...(options.removeDirectives ?? [])]);
     return Object.freeze({
@@ -321,11 +441,297 @@ export class NodePathImpl implements NativeNodePath {
             plan.nameBinding.name,
           )
         : null,
+      environmentCaptures: Object.freeze(
+        plan.environmentCaptures.map(capture =>
+          functionCapture(this.runtime.session, this.id, this.event.scopeId, capture),
+        ),
+      ),
+      unsupportedWithEnvironment: plan.environmentUnsupported ?? null,
       unsupported: plan.unsupported ?? null,
       unsupportedWithClosure: plan.closureUnsupported ?? null,
-      emit: (configuration: Pick<FunctionExtractionOptions, 'closure'> = {}) =>
-        this.emitFunctionExtraction(plan, captures, removeDirectives, configuration),
+      emit: (
+        configuration: Pick<FunctionExtractionOptions, 'closure'> | FunctionEnvironmentOptions = {},
+      ) =>
+        'mode' in configuration
+          ? this.emitEnvironmentExtraction(plan, removeDirectives, configuration)
+          : this.emitFunctionExtraction(plan, captures, removeDirectives, configuration),
     }) as FunctionExtractionPlan;
+  }
+
+  private emitEnvironmentExtraction(
+    plan: ReturnType<NativeTransformSession['functionExtractionPlan']>,
+    removeDirectives: readonly string[],
+    options: FunctionEnvironmentOptions,
+  ): EnvironmentExtractedFunction {
+    this.runtime.session.assertActive(this.runtime.phaseToken);
+    if (options.mode !== 'environment') throw this.buildCodeFrameError('invalid extraction mode');
+    if (plan.environmentUnsupported) throw this.buildCodeFrameError(plan.environmentUnsupported);
+    this.runtime.session.validateExtractionClosure(this.id, options.environment.parameter);
+    this.runtime.session.reserveInternalUid(options.environment.parameter);
+    const parameter = options.environment.parameter;
+    const captures = Object.freeze(
+      plan.environmentCaptures.map(capture =>
+        functionCapture(this.runtime.session, this.id, this.event.scopeId, capture),
+      ),
+    );
+    const parts: (
+      | string
+      | CodeFragment
+      | SourceFragment
+      | BindingReferenceFragment
+      | CopiedExpression
+    )[] = [makePhaseAnchor(this.runtime.session), `(${parameter})=>`];
+    const sortedRewrites = [...plan.environment.rewrites].sort(
+      (a, b) => a.start - b.start || b.end - a.end,
+    );
+    let rewriteVersion = -1;
+    let composedRewrites = sortedRewrites;
+    const sourceRewrites = (mode: 'compose' | 'snapshot') => {
+      if (mode === 'snapshot') return sortedRewrites;
+      const session = this.runtime.session;
+      if (rewriteVersion === session.extractionCopyVersion) return composedRewrites;
+      const boundaries = session.extractionCopyBoundaries(this.id);
+      const intervals = session.traversalIntervals();
+      composedRewrites = sortedRewrites.filter(rewrite => {
+        const enter = intervals[rewrite.nodeId * 2],
+          exit = intervals[rewrite.nodeId * 2 + 1];
+        let left = 0,
+          right = boundaries.length;
+        while (left < right) {
+          const mid = (left + right) >>> 1;
+          if (boundaries[mid].enter <= enter) left = mid + 1;
+          else right = mid;
+        }
+        const owner = boundaries[left - 1];
+        return !owner || exit > owner.exit;
+      });
+      rewriteVersion = session.extractionCopyVersion;
+      return composedRewrites;
+    };
+    const copy = (start: number, end: number) => {
+      if (end <= start) return;
+      parts.push(
+        makeStructuredCode(this.runtime.session, mode => {
+          const target: typeof parts = [];
+          const rewrites = sourceRewrites(mode);
+          let cursor = start;
+          let left = 0,
+            right = rewrites.length;
+          while (left < right) {
+            const mid = (left + right) >>> 1;
+            if (rewrites[mid].start < start) left = mid + 1;
+            else right = mid;
+          }
+          for (let index = left; index < rewrites.length && rewrites[index].start < end; index++) {
+            const rewrite = rewrites[index];
+            if (rewrite.start < cursor || rewrite.end > end) continue;
+            if (rewrite.start > cursor)
+              target.push(makeSourceFragment(this.runtime.session, cursor, rewrite.start));
+            for (const part of rewrite.parts) {
+              if (part.text != null) target.push(part.text);
+              else if (part.capture != null) target.push(`${parameter}[${part.capture}]`);
+              else if (part.start != null && part.end != null)
+                target.push(makeSourceFragment(this.runtime.session, part.start, part.end));
+              else throw this.buildCodeFrameError('invalid captured reference recipe');
+            }
+            cursor = rewrite.end;
+          }
+          if (cursor < end) target.push(makeSourceFragment(this.runtime.session, cursor, end));
+          return target;
+        }),
+      );
+    };
+    if (plan.strict) parts.push('(function(){"use strict";return ');
+    const inferredName = !plan.name ? plan.inferredName : undefined;
+    const nameParts: (string | BindingReferenceFragment)[] = plan.inferredNameBinding
+      ? [
+          '"',
+          makeBindingNameReference(
+            this.runtime.session,
+            plan.inferredNameBinding.scopeId,
+            plan.inferredNameBinding.name,
+          ),
+          '"',
+        ]
+      : [JSON.stringify(inferredName)];
+    if (inferredName != null) parts.push('({[', ...nameParts, ']:');
+    parts.push(
+      `${plan.async ? 'async ' : ''}${plan.arrow ? '' : `function${plan.generator ? '*' : ''}`}`,
+    );
+    if (plan.nameRange) {
+      parts.push(' ');
+      copy(plan.nameRange.start, plan.nameRange.end);
+    }
+    if (plan.typeParameters) copy(plan.typeParameters.start, plan.typeParameters.end);
+    parts.push('(');
+    copy(plan.params.start, plan.params.end);
+    parts.push(')');
+    if (plan.returnType) copy(plan.returnType.start, plan.returnType.end);
+    parts.push(plan.arrow ? '=>{' : '{');
+    let cursor = plan.body.start;
+    for (const directive of plan.directives) {
+      copy(cursor, directive.start);
+      if (!removeDirectives.includes(directive.value)) copy(directive.start, directive.end);
+      cursor = directive.end;
+    }
+    copy(cursor, plan.body.end);
+    parts.push('\n}');
+    if (inferredName != null) parts.push('})[', ...nameParts, ']');
+    if (plan.strict) parts.push(';})()');
+    const code: CompositeFragment = Object.freeze({
+      kind: 'composite',
+      parts: Object.freeze(parts),
+    });
+    const expectedCode = realizeContent(this.runtime.session, code);
+    let installed = false;
+    const claim = () => {
+      installed = true;
+    };
+    const handle: EnvironmentHandle = {
+      path: this,
+      phase: this.runtime.phaseToken,
+      plan,
+      expected: expectedCode,
+      claimed: () => installed,
+      claim,
+    };
+    ENVIRONMENT_FACTORY_HANDLES.set(code, handle);
+    ENVIRONMENT_FACTORY_MARKERS.set(parts[0] as CodeFragment, { handle, parts: code.parts });
+    type Operation = {
+      replacement: Code;
+      declaration: Code;
+      target?: NodePathView;
+      placement?: 'start' | 'end';
+    };
+    const validateOperation = (
+      operation: Pick<Operation, 'declaration' | 'placement' | 'target'>,
+    ) => {
+      this.runtime.session.assertActive(this.runtime.phaseToken);
+      if (
+        operation.placement != null &&
+        operation.placement !== 'start' &&
+        operation.placement !== 'end'
+      )
+        throw this.buildCodeFrameError('invalid extraction placement');
+      if (installed) throw this.buildCodeFrameError('extracted function was already hoisted');
+      const target = operation.target ?? this;
+      {
+        if (!(target instanceof NodePathImpl) || target.runtime.session !== this.runtime.session)
+          throw this.buildCodeFrameError('extraction target must be a path from the same phase');
+        this.runtime.session.assertActive(target.runtime.phaseToken);
+      }
+      const intervals = this.runtime.session.traversalIntervals();
+      if (
+        intervals[target.id * 2] > intervals[this.id * 2] ||
+        intervals[target.id * 2 + 1] < intervals[this.id * 2 + 1]
+      )
+        throw this.buildCodeFrameError('extraction target must contain the function');
+      if (plan.requiresContainer && target.id === this.id)
+        throw this.buildCodeFrameError(
+          'method extraction requires its enclosing property or method as the hoist target',
+        );
+      const realized = realizeContent(this.runtime.session, operation.declaration);
+
+      if (
+        !realizedContentText(realized, this.runtime.session.source).includes(
+          realizedContentText(expectedCode, this.runtime.session.source),
+        ) ||
+        !preservesCodeParts(expectedCode, realized)
+      )
+        throw this.buildCodeFrameError(
+          'hoisted declaration must preserve the extracted function fragments',
+        );
+      return target;
+    };
+    const commit = (operation: Operation) => {
+      const target = validateOperation(operation);
+      const replacement = realizeContent(this.runtime.session, operation.replacement);
+      const before = this.runtime.edits.length;
+      if (operation.placement === 'end')
+        this.runtime.context.appendToProgram(operation.declaration);
+      else this.runtime.context.prependToProgram(operation.declaration);
+      const insertion = this.runtime.edits[before];
+      if (!insertion) throw this.buildCodeFrameError('missing function extraction insertion');
+      const replacementEdit: OwnedEdit = {
+        kind: 'Replace',
+        start: target.start,
+        end: target.end,
+        ...replacement,
+        owner: this.runtime.owner,
+        order: insertion.order,
+        [EDIT_OWNER]: this.runtime.ownerIdentity,
+      };
+      this.runtime.edits.push(replacementEdit);
+      const grouped: OwnedEdit[] = [insertion as OwnedEdit, replacementEdit];
+      this.runtime.session.registerExtractionGroup(
+        target.id,
+        insertion.order!,
+        grouped,
+        undefined,
+        'extraction',
+        true,
+      );
+      installed = true;
+    };
+    const contexts = extractionContexts(this.runtime.session);
+    const entries = contexts.get(this.id) ?? [];
+    const captureIndices = new Map<number, Map<string, number>>();
+    plan.environmentCaptures.forEach((capture, index) => {
+      const names = captureIndices.get(capture.scopeId) ?? new Map<string, number>();
+      names.set(capture.name, index);
+      captureIndices.set(capture.scopeId, names);
+    });
+    entries.push({
+      id: this.id,
+      parameter,
+      environment: true,
+      captures: captureIndices,
+      claimed: () => installed,
+    });
+    contexts.set(this.id, entries);
+    const makeEnvironment = (captureCells?: readonly Code[]): CompositeFragment => {
+      this.runtime.session.assertActive(this.runtime.phaseToken);
+      if (captureCells && captureCells.length !== captures.length)
+        throw this.buildCodeFrameError(
+          'environment capture cells must match the extraction capture count',
+        );
+      for (const cell of captureCells ?? []) validateCodePhase(this.runtime.session, cell);
+      const deferred = makeStructuredCode(this.runtime.session, () => {
+        const result: typeof parts = [makePhaseAnchor(this.runtime.session), '['];
+        captures.forEach((capture, index) => {
+          if (index) result.push(',');
+          const value = captureCells?.[index] ?? capture.cell;
+          const fragment = this.runtime.context.code.template`(${value})`;
+          if (typeof fragment === 'string') result.push(fragment);
+          else if ('kind' in fragment && fragment.kind === 'composite')
+            result.push(...fragment.parts);
+          else result.push(fragment);
+        });
+        result.push(']');
+        return result;
+      });
+      return Object.freeze({ kind: 'composite', parts: Object.freeze([deferred]) });
+    };
+    const environment = makeEnvironment();
+    const instantiate = (factory: Code, options?: { captures?: readonly Code[] }): Code => {
+      this.runtime.session.assertActive(this.runtime.phaseToken);
+      validateCodePhase(this.runtime.session, factory);
+      const home = options?.captures ? makeEnvironment(options.captures) : environment;
+      return this.runtime.context.code.template`(${factory})(${home})`;
+    };
+    const session = this.runtime.session,
+      phase = this.runtime.phaseToken;
+    return Object.freeze({
+      mode: 'environment' as const,
+      get environment() {
+        session.assertActive(phase);
+        return environment;
+      },
+      instantiate,
+      code,
+      captures: Object.freeze(captures.map(capture => capture.name)),
+      hoist: commit,
+    });
   }
 
   private emitFunctionExtraction(
@@ -787,9 +1193,9 @@ export class NodePathImpl implements NativeNodePath {
    * of conflicting, and their source mappings stay exact. Fragments that cannot be
    * kept (other session, out of range or order) degrade to plain-text copies.
    */
-  #replaceStructured(fragment: Exclude<Code, string | CodeFragment>): void {
+  #replaceStructured(fragment: Exclude<Code, string>): void {
     validateCodePhase(this.runtime.session, fragment);
-    const parts = fragment.kind === 'composite' ? fragment.parts : [fragment];
+    const parts = 'kind' in fragment && fragment.kind === 'composite' ? fragment.parts : [fragment];
     const session = this.runtime.session;
     const end = this.event.end;
     let cursor = this.event.start;
@@ -849,6 +1255,14 @@ export class NodePathImpl implements NativeNodePath {
         }
         continue;
       }
+      validatePhaseAnchor(session, part);
+      if (isProvenanceCode(part)) {
+        const realized = realizeContent(session, part);
+        if (realized.contentParts) glue.push(...realized.contentParts);
+        else if (realized.content) glue.push(realized.content);
+        glueHasCopy = true;
+        continue;
+      }
       if (part.code) glue.push(part.code);
       const policy = mappingPolicy(part.mapping);
       if (policy !== 'Sourceless') glueMapping = policy;
@@ -858,17 +1272,90 @@ export class NodePathImpl implements NativeNodePath {
   }
 
   replaceWith(code: Code): void {
-    if (typeof code !== 'string' && isProvenanceCode(code)) this.#replaceStructured(code);
-    else this.#edit('Replace', code);
+    validateCodePhase(this.runtime.session, code);
+    let factory =
+      typeof code !== 'string' && 'kind' in code && code.kind === 'composite'
+        ? ENVIRONMENT_FACTORY_HANDLES.get(code)
+        : undefined;
+    if (!factory && typeof code !== 'string' && 'kind' in code && code.kind === 'composite') {
+      for (let at = 0; at < code.parts.length; at++) {
+        const part = code.parts[at];
+        const marker =
+          typeof part === 'object' && !('kind' in part)
+            ? ENVIRONMENT_FACTORY_MARKERS.get(part)
+            : undefined;
+        if (!marker) continue;
+        if (!marker.parts.every((expected, offset) => code.parts[at + offset] === expected))
+          throw this.buildCodeFrameError(
+            'factory replacement must preserve the complete extracted factory',
+          );
+        if (factory && factory !== marker.handle)
+          throw this.buildCodeFrameError(
+            'factory replacement cannot combine different extracted functions',
+          );
+        factory = marker.handle;
+        at += marker.parts.length - 1;
+      }
+    }
+    if (factory) {
+      const session = this.runtime.session;
+      if (
+        factory.path.runtime.session !== session ||
+        factory.phase !== session.phaseToken ||
+        factory.path.id !== this.id
+      )
+        throw this.buildCodeFrameError(
+          'extracted factory replacement requires its original function path',
+        );
+      if (factory.plan.requiresContainer)
+        throw this.buildCodeFrameError('method extraction requires owner-level installation');
+      if (factory.claimed())
+        throw this.buildCodeFrameError('extracted function is already installed');
+      const order = this.runtime.nextOrder();
+      const content = realizeContent(session, code);
+      const edit: OwnedEdit = {
+        kind: 'Replace',
+        start: this.start,
+        end: this.end,
+        ...content,
+        selfCopy: content.contentParts != null,
+        owner: this.runtime.owner,
+        order,
+        [EDIT_OWNER]: this.runtime.ownerIdentity,
+      };
+      const anchor: OwnedEdit = {
+        kind: 'AppendLeft',
+        start: this.start,
+        end: this.start,
+        content: '',
+        owner: this.runtime.owner,
+        order,
+        [EDIT_OWNER]: this.runtime.ownerIdentity,
+      };
+      session.registerExtractionGroup(
+        this.id,
+        order,
+        [edit, anchor],
+        undefined,
+        'extraction',
+        true,
+      );
+      this.runtime.edits.push(edit, anchor);
+      factory.claim();
+      return;
+    }
+    if (typeof code === 'string' || (!('kind' in code) && !isProvenanceCode(code)))
+      this.#edit('Replace', code);
+    else this.#replaceStructured(code);
   }
   replaceWithMultiple(code: readonly Code[]): void {
     if (code.some(value => typeof value !== 'string' && isProvenanceCode(value))) {
       const parts: CompositeFragment['parts'][number][] = [];
       code.forEach((value, index) => {
         if (index > 0) parts.push('\n');
-        if (typeof value === 'string' || !isProvenanceCode(value)) parts.push(value);
-        else if (value.kind !== 'composite') parts.push(value);
-        else parts.push(...value.parts);
+        if (typeof value !== 'string' && 'kind' in value && value.kind === 'composite')
+          parts.push(...value.parts);
+        else parts.push(value);
       });
       this.#replaceStructured({ kind: 'composite', parts });
       return;
@@ -987,7 +1474,11 @@ export class NodePathImpl implements NativeNodePath {
     suffix = '',
   ): void {
     this.runtime.session.assertActive(this.runtime.phaseToken);
-    if (typeof content === 'string' || (!isFragmentList(content) && !('kind' in content))) {
+    validateCodePhase(this.runtime.session, content);
+    if (
+      typeof content === 'string' ||
+      (!isFragmentList(content) && !('kind' in content) && !isProvenanceCode(content))
+    ) {
       const fragment = typeof content === 'string' ? undefined : content;
       this.runtime.edits.push({
         kind,
