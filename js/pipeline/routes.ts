@@ -662,6 +662,54 @@ function pluginPlan(plugin: NativePlugin<any, any>): PreparedPluginPlan {
     if (writes?.length) plan.metadataWrites = new Set(writes);
     plan.queries = [...(plan.queries ?? []), ...(plugin.contract.queries ?? [])];
   }
+  const inspection: Record<string, NativeFieldKey[]> = {};
+  for (const [route, requested] of Object.entries(plugin.contract?.inspection ?? {})) {
+    validateRouteSpec(plugin.name, 'inspection route', route);
+    for (const type of concreteRouteTypes(route)) {
+      for (const field of requested!) {
+        if (
+          !concreteRouteTypes(route).some(candidate => PREDICATE_FIELDS[candidate]?.includes(field))
+        )
+          throw new Error(`${plugin.name}: unknown inspection field ${route}.${field}`);
+      }
+      mergeFieldRequests(inspection, {
+        [type]: requested!.filter(field => PREDICATE_FIELDS[type]?.includes(field)),
+      });
+    }
+  }
+  plan.inspection = inspection;
+  const visible: Record<string, NativeFieldKey[]> = {};
+  mergeFieldRequests(visible, inspection);
+  const addVisible = (
+    route: string,
+    entry: {
+      fields?: readonly NativeFieldKey[];
+      children?: Readonly<Record<string, ChildContract>>;
+    },
+  ) => {
+    for (const type of concreteRouteTypes(route)) {
+      mergeFieldRequests(visible, {
+        [type]: (entry.fields ?? []).filter(field => PREDICATE_FIELDS[type]?.includes(field)),
+      });
+    }
+    for (const child of Object.values(entry.children ?? {})) addVisible(child.route, child);
+  };
+  const pending = plan.resolvedVisitors.map(visitor => visitor.definition);
+  for (let index = 0; index < pending.length; index++) {
+    const definition = pending[index];
+    pending.push(...definition.contract.nested);
+    addVisible(definition.route, definition.contract);
+    for (const [route, requirement] of Object.entries(definition.contract.ancestry?.routes ?? {}))
+      addVisible(route, requirement);
+  }
+  plan.inspectionCapabilities = new Map(
+    Object.entries(visible).map(([type, fields]) => [type, new Set(fields)]),
+  );
+  plan.inspectableFields = new Set(Object.values(visible).flat());
+  const fields: Record<string, NativeFieldKey[]> = {};
+  mergeFieldRequests(fields, plan.fields ?? {});
+  mergeFieldRequests(fields, inspection);
+  plan.fields = fields;
   let queryCapabilities: Set<string> | undefined;
   // Permissions and native retention describe the same fixed definition.
   for (const request of plan.queries ?? []) {
@@ -774,6 +822,7 @@ export function preparePhase(phase: PipelinePhase): PreparedPhase {
     if (plan.ancestryChildren && Object.keys(plan.ancestryChildren).length > 0)
       retentionCapabilities |= RETAIN_CHILDREN;
     if (
+      Object.keys(plan.inspection ?? {}).length > 0 ||
       plan.controlFlow?.includes('nested-traverse') ||
       plan.controlFlow?.includes('dynamic-subscriptions')
     )

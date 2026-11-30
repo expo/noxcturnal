@@ -216,7 +216,9 @@ export class NodePathImpl implements NativeNodePath {
         : runtime.capabilities.rootTypes?.includes(event.type)
           ? runtime.capabilities.declaredFields
           : (runtime.capabilities.childFields?.[event.type] ?? []),
-  ) {}
+  ) {
+    if (deliveredRoute) runtime.session.rememberDeliveredEvent(event);
+  }
   get id(): number {
     return this.event.id;
   }
@@ -315,13 +317,10 @@ export class NodePathImpl implements NativeNodePath {
     if (fields) {
       for (const field of fields)
         if (!FIELD_KEY_IDS.has(field)) throw new Error(`unknown snapshot field ${field}`);
-      const missing = fields.filter(field => !(field in source));
-      if (missing.length > 0) {
-        const inspected = this.runtime.session.inspect([
-          { nodeId: this.event.id, fields: fields as NativeFieldKey[] },
-        ])[0];
-        if (inspected) Object.assign(source, inspected);
-      }
+      const inspected = this.runtime.context.inspect([
+        { nodeId: this.event.id, fields: fields as NativeFieldKey[] },
+      ])[0];
+      if (inspected) Object.assign(source, inspected);
     }
     const snapshot: Record<string, unknown> = {
       id: source.id,
@@ -331,7 +330,12 @@ export class NodePathImpl implements NativeNodePath {
       scopeId: source.scopeId,
     };
     if (source.scopeParentId != null) snapshot.scopeParentId = source.scopeParentId;
-    for (const field of fields ?? Object.keys(source)) {
+    for (const field of fields ??
+      Object.keys(source).filter(
+        key =>
+          key !== 'fields' &&
+          (!FIELD_KEY_IDS.has(key) || this.declaredFields.includes(key as NativeFieldKey)),
+      )) {
       if (!(field in snapshot) && field in source) snapshot[field] = source[field];
     }
     if (options.ancestry === 'none') {

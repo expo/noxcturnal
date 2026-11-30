@@ -1230,6 +1230,8 @@ export interface PluginContract {
    * for dynamically chosen selectors; true enables imports/exports. A sibling's
    * declarations never authorize this plugin's queries. */
   queries?: readonly QueryRequest[];
+  /** Retain fields for context.inspect without subscribing to those nodes. */
+  inspection?: Readonly<{ [Route in NativeVisitorRoute]?: readonly DeclaredFieldKey<Route>[] }>;
 }
 
 type ContractMetadataWrites<Contract> = Contract extends {

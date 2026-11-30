@@ -45,6 +45,18 @@ export function defineNativePlugin<
         ? undefined
         : Object.freeze({
             ...plugin.contract,
+            ...(plugin.contract.inspection == null
+              ? {}
+              : {
+                  inspection: Object.freeze(
+                    Object.fromEntries(
+                      Object.entries(plugin.contract.inspection).map(([route, fields]) => [
+                        route,
+                        Object.freeze([...fields!]),
+                      ]),
+                    ),
+                  ),
+                }),
             ...(plugin.contract.syntax == null
               ? {}
               : {

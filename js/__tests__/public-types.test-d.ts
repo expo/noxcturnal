@@ -890,3 +890,13 @@ defineVisitorTop(
       .node.value.toUpperCase();
   },
 );
+
+defineNativePlugin({
+  name: 'typed-inspection',
+  contract: { inspection: { ImportDeclaration: ['importKind'] } },
+});
+defineNativePlugin({
+  name: 'invalid-inspection',
+  // @ts-expect-error ImportDeclaration cannot emit async.
+  contract: { inspection: { ImportDeclaration: ['async'] } },
+});
