@@ -24,6 +24,6 @@ for (const computed of [false, true])
     expect(result.status).toBe('complete');
     if (result.status !== 'complete') throw new Error('unexpected bailout');
     expect(result.code).toContain('renamed');
-    const expected = computed ? [true, true, null] : [false, false, 3];
-    expect(run(result.code)).toEqual(expected);
+    expect(run(source)).toEqual([true, true, null]);
+    expect(run(result.code)).toEqual(run(source));
   });
