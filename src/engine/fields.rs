@@ -61,6 +61,20 @@ fn class_kind(kind: ClassType) -> &'static str {
     }
 }
 
+pub(crate) fn declaration_modifier(kind: AstKind<'_>) -> Option<bool> {
+    Some(match kind {
+        AstKind::VariableDeclaration(node) => node.declare,
+        AstKind::Function(node) => node.declare,
+        AstKind::Class(node) => node.declare,
+        AstKind::TSEnumDeclaration(node) => node.declare,
+        AstKind::TSNamespaceDeclaration(node) => node.declare,
+        AstKind::TSExternalModuleDeclaration(node) => node.declare,
+        AstKind::TSInterfaceDeclaration(node) => node.declare,
+        AstKind::TSTypeAliasDeclaration(node) => node.declare,
+        _ => return None,
+    })
+}
+
 fn import_export_kind(kind: ImportOrExportKind) -> &'static str {
     match kind {
         ImportOrExportKind::Value => "value",
@@ -164,6 +178,9 @@ pub(crate) fn packed_fields_direct(
         let anchor = utf16.map_or(anchor, |index| index[anchor as usize]);
         push(field_ids::DECLARATION_NAME_ANCHOR, 0x4000_0000 | anchor);
         push(field_ids::DECLARATION_NAME_PREFIX, 0x8000_0001);
+    }
+    if let Some(declare) = declaration_modifier(kind) {
+        push(field_ids::DECLARE, 0x8000_0000 | u32::from(declare));
     }
     match kind {
         AstKind::IdentifierReference(identifier) => {
@@ -703,7 +720,12 @@ pub(crate) fn packed_fields_direct(
         AstKind::NullLiteral(_)
         | AstKind::ConditionalExpression(_)
         | AstKind::SequenceExpression(_)
-        | AstKind::ParenthesizedExpression(_) => {}
+        | AstKind::ParenthesizedExpression(_)
+        | AstKind::TSEnumDeclaration(_)
+        | AstKind::TSNamespaceDeclaration(_)
+        | AstKind::TSExternalModuleDeclaration(_)
+        | AstKind::TSInterfaceDeclaration(_)
+        | AstKind::TSTypeAliasDeclaration(_) => {}
         _ => return None,
     }
     // Tagged constant payloads allocate. Build them only when requested.
@@ -839,6 +861,9 @@ pub(crate) fn fields(
                 });
             }
         };
+    }
+    if let Some(declare) = declaration_modifier(kind) {
+        push!(field_ids::DECLARE, "declare", declare.to_string());
     }
     match kind {
         AstKind::IdentifierReference(identifier) => {
