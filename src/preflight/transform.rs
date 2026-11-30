@@ -440,6 +440,14 @@ fn transform_with_function_map(
     {
         active_source_type = active_source_type.with_module(true);
     }
+    if options.injected_dependencies.as_deref() == Some("import")
+        && active_source_type.is_commonjs()
+    {
+        return Err(Error::new(
+            Status::InvalidArg,
+            "injectedDependencies import is incompatible with a CommonJS script dialect",
+        ));
+    }
     let mut output_normalized_javascript = normalized_javascript;
     if normalized_javascript {
         active_source_type = active_source_type
@@ -508,6 +516,7 @@ fn transform_with_function_map(
                     }
                     let mut language_options = TransformOptions {
                         cwd: transform_options.cwd.clone(),
+                        injected_dependencies: transform_options.injected_dependencies,
                         assumptions: CompilerAssumptions {
                             // Oxc's TypeScript pass owns class fields when this is
                             // set and the class-properties plugin is not, lowering
@@ -1268,6 +1277,7 @@ fn transform_with_function_map(
             .then(|| {
                 let mut deferred = TransformOptions {
                     cwd: transform_options.cwd.clone(),
+                    injected_dependencies: transform_options.injected_dependencies,
                     assumptions: transform_options.assumptions,
                     jsx: JsxOptions::disable(),
                     ..TransformOptions::default()
@@ -1316,6 +1326,7 @@ fn transform_with_function_map(
             transformed.helpers_used.extend(async_pass.helpers_used);
             transformed.external_helper_references.extend(async_pass.external_helper_references);
             transformed.runtime_helper_bindings.extend(async_pass.runtime_helper_bindings);
+            transformed.injected_requires |= async_pass.injected_requires;
         }
         if !transformed.generated_async_iterators.is_empty() && transformed.diagnostics.is_empty() {
             let requests = validate_generated_async_iterator_results(
@@ -1505,7 +1516,7 @@ fn transform_with_function_map(
         } else {
             None
         };
-        let output_is_module = program.source_type.is_module();
+        let inject_imports = transform_options.injected_dependencies.unwrap_or(program.source_type.is_module());
         let mut custom_helper_requests = Vec::new();
         let mut custom_helper_fragments = Vec::new();
         let compact = options.compact.unwrap_or(false);
@@ -1581,9 +1592,15 @@ fn transform_with_function_map(
                 .as_ref()
                 .is_some_and(RuntimeHelperPolicy::all_generated_available);
         let mut inline_prefix = None;
-        if (!oxc_runtime_loader && !helper_requests.is_empty())
-            || !custom_helper_fragments.is_empty()
-        {
+        let materializes_helpers = (!oxc_runtime_loader && !helper_requests.is_empty())
+            || !custom_helper_fragments.is_empty();
+        let protect_require = options.injected_dependencies.as_deref() == Some("require")
+            && !inject_imports
+            && (transformed.injected_requires || (helper_mode == "runtime" && materializes_helpers));
+        if protect_require {
+            helper_globals.insert("require");
+        }
+        if materializes_helpers {
             let mut reservations = SourceNameReservations::new(source);
             reservations.include(helper_scope_names);
             let unavailable_names = unavailable_helpers
@@ -1600,7 +1617,7 @@ fn transform_with_function_map(
             // Keep them opaque, as with Oxc's inline bundle. Runtime module
             // fragments still need parsing to convert requires into imports.
             let custom_inline_prefix = (!compact
-                && (helper_mode == "inline" || !output_is_module)
+                && (helper_mode == "inline" || !inject_imports)
                 && helper_requests.is_empty()
                 && insertion == 0)
             .then(|| custom_helper_fragments.concat());
@@ -1617,7 +1634,7 @@ fn transform_with_function_map(
                     .expect("reachable Oxc helper has compatibility metadata");
                 if unavailable_names.contains(helper.name()) {
                     replacements.push((spec.oxc_name, None));
-                } else if output_is_module {
+                } else if inject_imports {
                     let binding = reservations.reserve(&format!(
                         "_{}",
                         helper.name().strip_suffix('2').unwrap_or(helper.name())
@@ -1667,6 +1684,7 @@ fn transform_with_function_map(
                 &helper_globals,
                 &mut reservations,
                 &transformed.scoping,
+                &transformed.injected_dependency_references,
             );
             if !declarations.is_empty() {
                 let bridge_source = allocator.alloc_str(&declarations);
@@ -1678,7 +1696,7 @@ fn transform_with_function_map(
                         parsed_bridge.diagnostics,
                     ));
                 }
-                if output_is_module {
+                if inject_imports {
                     let mut imports = HelperImportRewriter {
                         allocator,
                         reservations: &mut reservations,
@@ -1726,6 +1744,10 @@ fn transform_with_function_map(
                 }
                 .visit_program(&mut program);
             }
+        } else if protect_require {
+            let mut reservations = SourceNameReservations::new(source);
+            reservations.include(helper_scope_names);
+            protect_helper_globals(allocator, &mut program, &helper_globals, &mut reservations, &transformed.scoping, &transformed.injected_dependency_references);
         }
         let (generated_code, codegen_layer) = render_program(
             &program,
@@ -2080,6 +2102,17 @@ fn compile_options(
         jsx: JsxOptions::disable(),
         ..TransformOptions::default()
     };
+    compiled.injected_dependencies = match options.injected_dependencies.as_deref() {
+        None => None,
+        Some("import") => Some(true),
+        Some("require") => Some(false),
+        Some(value) => {
+            return Err(Error::new(
+                Status::InvalidArg,
+                format!("Invalid injectedDependencies: {value}"),
+            ));
+        }
+    };
     if options.react_refresh == Some(true) {
         compiled.jsx.refresh = Some(ReactRefreshOptions {
             refresh_reg: options
@@ -2136,6 +2169,7 @@ fn compile_options(
             ..oxc_react_compiler::EnvironmentConfig::default()
         };
         compiled.react_compiler = Some(ReactCompilerOptions {
+            injected_dependencies: compiled.injected_dependencies,
             compilation_mode,
             panic_threshold,
             target,
@@ -2603,6 +2637,20 @@ impl<'a> VisitMut<'a> for HelperImportRewriter<'a, '_> {
     }
 }
 
+fn declaration_modifier(kind: AstKind<'_>) -> Option<bool> {
+    Some(match kind {
+        AstKind::VariableDeclaration(node) => node.declare,
+        AstKind::Function(node) => node.declare,
+        AstKind::Class(node) => node.declare,
+        AstKind::TSEnumDeclaration(node) => node.declare,
+        AstKind::TSNamespaceDeclaration(node) => node.declare,
+        AstKind::TSExternalModuleDeclaration(node) => node.declare,
+        AstKind::TSInterfaceDeclaration(node) => node.declare,
+        AstKind::TSTypeAliasDeclaration(node) => node.declare,
+        _ => return None,
+    })
+}
+
 /// Keep Babel's free globals free when embedding its module bodies in the source
 /// program. Rename only colliding program bindings, preserving reference identity
 /// and public export names. Nested source bindings cannot capture root helpers.
@@ -2612,11 +2660,67 @@ fn protect_helper_globals<'a>(
     globals: &rustc_hash::FxHashSet<&str>,
     reservations: &mut SourceNameReservations,
     scoping: &Scoping,
+    generated_references: &[ReferenceId],
 ) {
     let mut renames = FxHashMap::default();
     let bindings = scoping.get_bindings(scoping.root_scope_id());
+    if !globals.iter().any(|name| bindings.contains_key(*name)) {
+        return;
+    }
+    // Scoping still describes the input when type erasure removed declarations.
+    // Only surviving runtime bindings can capture an injected free global.
+    struct RuntimeBindings<'s> {
+        scoping: &'s Scoping,
+        symbols: FxHashSet<oxc_semantic::SymbolId>,
+        ambient_depth: u32,
+    }
+    impl<'a> Visit<'a> for RuntimeBindings<'_> {
+        fn enter_node(&mut self, kind: AstKind<'a>) {
+            if declaration_modifier(kind) == Some(true)
+                || matches!(
+                    kind,
+                    AstKind::TSGlobalDeclaration(_)
+                        | AstKind::TSTypeAliasDeclaration(_)
+                        | AstKind::TSInterfaceDeclaration(_)
+                )
+                || matches!(kind, AstKind::Function(node) if node.body.is_none())
+            {
+                self.ambient_depth += 1;
+            }
+            if self.ambient_depth == 0
+                && let AstKind::BindingIdentifier(id) = kind
+                && let Some(symbol) = id.symbol_id.get()
+            {
+                let flags = self.scoping.symbol_flags(symbol);
+                if flags.is_value() || (flags.is_import() && !flags.is_type_import()) {
+                    self.symbols.insert(symbol);
+                }
+            }
+        }
+        fn leave_node(&mut self, kind: AstKind<'a>) {
+            if declaration_modifier(kind) == Some(true)
+                || matches!(
+                    kind,
+                    AstKind::TSGlobalDeclaration(_)
+                        | AstKind::TSTypeAliasDeclaration(_)
+                        | AstKind::TSInterfaceDeclaration(_)
+                )
+                || matches!(kind, AstKind::Function(node) if node.body.is_none())
+            {
+                self.ambient_depth -= 1;
+            }
+        }
+    }
+    let mut runtime = RuntimeBindings {
+        scoping,
+        symbols: FxHashSet::default(),
+        ambient_depth: 0,
+    };
+    runtime.visit_program(program);
     for name in globals {
-        if let Some(symbol) = bindings.get(*name) {
+        if let Some(symbol) = bindings.get(*name)
+            && runtime.symbols.contains(symbol)
+        {
             renames.insert(*symbol, reservations.reserve(&format!("_{name}")));
         }
     }
@@ -2649,6 +2753,7 @@ fn protect_helper_globals<'a>(
         allocator: &'a Allocator,
         scoping: &'s Scoping,
         renames: &'s FxHashMap<oxc_semantic::SymbolId, String>,
+        generated_references: &'s FxHashSet<ReferenceId>,
     }
     impl<'a> VisitMut<'a> for Renamer<'a, '_> {
         fn visit_binding_identifier(&mut self, id: &mut oxc_ast::ast::BindingIdentifier<'a>) {
@@ -2660,6 +2765,7 @@ fn protect_helper_globals<'a>(
         }
         fn visit_identifier_reference(&mut self, id: &mut IdentifierReference<'a>) {
             if let Some(reference) = id.reference_id.get()
+                && !self.generated_references.contains(&reference)
                 && let Some(symbol) = self.scoping.get_reference(reference).symbol_id()
                 && let Some(name) = self.renames.get(&symbol)
             {
@@ -2667,10 +2773,15 @@ fn protect_helper_globals<'a>(
             }
         }
     }
+    let generated_references = generated_references
+        .iter()
+        .copied()
+        .collect::<FxHashSet<_>>();
     Renamer {
         allocator,
         scoping,
         renames: &renames,
+        generated_references: &generated_references,
     }
     .visit_program(program);
     if !exports.is_empty() {
@@ -2985,6 +3096,46 @@ fn identity_result(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn injected_dependency_policy_is_validated_at_the_native_boundary() {
+        for (mode, expected) in [
+            (None, None),
+            (Some("import"), Some(true)),
+            (Some("require"), Some(false)),
+        ] {
+            let options = NativePreflightOptions {
+                injected_dependencies: mode.map(str::to_owned),
+                ..Default::default()
+            };
+            assert_eq!(
+                compile_options(&options, None)
+                    .unwrap()
+                    .injected_dependencies,
+                expected
+            );
+        }
+        let invalid = NativePreflightOptions {
+            injected_dependencies: Some("auto".into()),
+            ..Default::default()
+        };
+        assert!(compile_options(&invalid, None).is_err());
+        let compiler = NativePreflightOptions {
+            injected_dependencies: Some("require".into()),
+            react_compiler: Some(true),
+            ..Default::default()
+        };
+        assert!(validate_option_ownership(&compiler).is_ok());
+        #[cfg(feature = "react_compiler")]
+        assert_eq!(
+            compile_options(&compiler, None)
+                .unwrap()
+                .react_compiler
+                .unwrap()
+                .injected_dependencies,
+            Some(false)
+        );
+    }
     use crate::{
         edit::{EditCommand, EditKind, MappingPolicy, build},
         sourcemap::{compose, compose_layer_chain, render},

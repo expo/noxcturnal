@@ -39,6 +39,9 @@ pub use oxc_syntax::es_target::ESTarget;
 /// `jsx`, and `env` (newest edition to oldest, then RegExp).
 #[derive(Debug, Default, Clone)]
 pub struct TransformOptions {
+    /// Override only compiler-introduced dependency emission: true imports, false requires.
+    /// Authored module syntax and source-type semantics remain unchanged.
+    pub injected_dependencies: Option<bool>,
     //
     // Primary Options
     //
@@ -96,6 +99,7 @@ impl TransformOptions {
     #[doc(hidden)]
     pub fn enable_all() -> Self {
         Self {
+            injected_dependencies: None,
             cwd: PathBuf::new(),
             assumptions: CompilerAssumptions::default(),
             #[cfg(feature = "react_compiler")]
@@ -305,6 +309,7 @@ impl TryFrom<&BabelOptions> for TransformOptions {
         plugins.tagged_template_transform = options.plugins.tagged_template_escape;
 
         Ok(Self {
+            injected_dependencies: None,
             cwd: options.cwd.clone().unwrap_or_default(),
             assumptions: options.assumptions,
             #[cfg(feature = "react_compiler")]

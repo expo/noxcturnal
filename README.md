@@ -79,6 +79,15 @@ Every plugin in a phase observes the same immutable input. Its edits become visi
 phase boundary, after validation and an optional reparse. Split dependent transforms into separate
 phases when a later transform must observe an earlier transform's output.
 
+A native language phase can set `injectedDependencies: 'import' | 'require'` to choose the
+dependency form used by its helpers and automatic JSX runtime. Omission keeps the current
+module-output behavior. This does not convert authored ESM declarations or affect inline helpers.
+Generated requires are protected from authored `require` bindings. Forced imports reject explicit
+CommonJS `.cjs`/`.cts` dialects. React Compiler runtime dependencies use the same policy, including
+when an authored import names the same runtime module. Generated loader references retain native
+ownership through semantic rebuilds. Custom helper module compatibility and runtime-version
+requirements are unchanged.
+
 ### Visitors
 
 `defineVisitor(route, contract, handler)` subscribes a handler to one node type. The contract

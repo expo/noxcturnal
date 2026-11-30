@@ -93,3 +93,15 @@ runtime directives without implementing a second directive parser.
 Runtime helper loading exposes the generated binding IDs alongside external helper
 reference IDs, so host loose-rest completion can select imports and requires without
 matching source anchors or user-written module strings.
+
+Compiler-introduced dependency emission has an optional import/require policy on
+`TransformOptions`, shared by the JSX bindings, helper loader and module import
+store. It does not change the authored program's module syntax or parser mode.
+The transformer reports actual generated require emission, and forced loader
+references stay unbound so the host can protect them from authored root bindings
+using semantic symbol identities. Default dependency emission is unchanged.
+
+React Compiler dependency overrides share the native generated-loader ownership channel: compiler
+output reports loader arena identities, resolved to ReferenceIds at its immediate semantic rebuild.
+The host excludes these generated references when renaming authored root `require` bindings; authored
+imports and ambient-only declarations keep their existing behavior.

@@ -39,3 +39,8 @@ Local patches:
   a change detector, not a security hash. Disabled mode emits no additional code.
 
 The native fingerprint and the Nix source fileset include all of `vendor/`.
+
+- Generated dependency emission accepts an explicit import/require policy independently of source
+  module kind. Require mode does not merge pending runtime specifiers into authored ESM imports.
+  Generated loader identifiers are reported by arena identity for the immediate semantic rebuild,
+  allowing the host to protect their resulting ReferenceIds during authored-binding renames.

@@ -94,6 +94,9 @@ export interface PreflightPlan {
   reactCompiler?: PreflightReactCompiler;
   reactRefresh?: PreflightReactRefresh;
   typescript?: PreflightTypeScriptMode;
+  /** Dependency form for generated helpers, automatic JSX runtimes, and React Compiler imports.
+   * Authored imports are preserved; import rejects .cjs/.cts input. */
+  injectedDependencies?: 'import' | 'require';
   jsx?: PreflightJsxMode;
   /** Emit pure annotations for generated JSX calls. Defaults to false for development modes. */
   jsxPure?: boolean;

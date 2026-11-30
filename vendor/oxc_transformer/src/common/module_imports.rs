@@ -59,13 +59,19 @@ pub enum Import<'a> {
 /// Substitute `FxHashMap` once we don't need to match Babel's output exactly.
 pub struct ModuleImportsStore<'a> {
     pub(crate) imports: IndexMap<Str<'a>, Vec<Import<'a>>>,
+    pub(crate) injected_dependencies: Option<bool>,
+    pub(crate) emitted_requires: bool,
 }
 
 // Public methods
 impl<'a> ModuleImportsStore<'a> {
     /// Create new `ModuleImportsStore`.
-    pub fn new() -> Self {
-        Self { imports: IndexMap::default() }
+    pub fn new(injected_dependencies: Option<bool>) -> Self {
+        Self { imports: IndexMap::default(), injected_dependencies, emitted_requires: false }
+    }
+
+    pub fn uses_imports(&self, source_type: oxc_span::SourceType) -> bool {
+        self.injected_dependencies.unwrap_or(source_type.is_module())
     }
 
     /// Add default `import` or `require` to top of program.

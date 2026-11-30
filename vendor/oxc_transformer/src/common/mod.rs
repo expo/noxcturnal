@@ -37,14 +37,22 @@ impl<'a> Traverse<'a, TransformState<'a>> for Common<'a> {
         let source_type = ctx.state.source_type;
         let imports: Vec<_> = ctx.state.module_imports.imports.drain(..).collect();
         if !imports.is_empty() {
-            if source_type.is_module() {
+            if ctx.state.module_imports.uses_imports(source_type) {
                 let stmts: Vec<_> = imports
                     .into_iter()
                     .map(|(source, names)| ModuleImportsStore::get_import(source, names, ctx))
                     .collect();
                 ctx.state.top_level_statements.insert_statements(stmts);
             } else {
-                let require_symbol_id = ctx.scoping().get_root_binding(static_ident!("require"));
+                ctx.state.module_imports.emitted_requires = true;
+                // The host protects authored bindings after transformation. Forced
+                // runtime dependencies refer to the ambient loader, not a local.
+                let require_symbol_id =
+                    if ctx.state.module_imports.injected_dependencies == Some(false) {
+                        None
+                    } else {
+                        ctx.scoping().get_root_binding(static_ident!("require"))
+                    };
                 let stmts: Vec<_> = imports
                     .into_iter()
                     .map(|(source, names)| {

@@ -19,6 +19,7 @@ interface NativePreflightOptionsInput {
   reactRefreshSig?: string;
   reactRefreshEmitFullSignatures?: boolean;
   typescript?: string;
+  injectedDependencies?: string;
   jsx?: string;
   jsxPure?: boolean;
   jsxThrowIfNamespace?: boolean;
@@ -446,6 +447,7 @@ export function nativePreflightOptions(plan: PreflightPlan): NativePreflightOpti
     reactRefreshSig: plan.reactRefresh?.refreshSig,
     reactRefreshEmitFullSignatures: plan.reactRefresh?.emitFullSignatures,
     typescript: plan.typescript,
+    injectedDependencies: plan.injectedDependencies,
     jsx: plan.jsx,
     jsxPure: plan.jsxPure,
     jsxThrowIfNamespace: plan.jsxThrowIfNamespace,

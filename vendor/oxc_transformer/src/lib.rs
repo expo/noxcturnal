@@ -89,6 +89,10 @@ pub use crate::{
 /// Result of running [`Transformer::build_with_scoping`].
 #[non_exhaustive]
 pub struct TransformerReturn {
+    /// Whether compiler-introduced dependencies emitted require calls.
+    pub injected_requires: bool,
+    /// Compiler-owned loader references, excluded from authored binding renames.
+    pub injected_dependency_references: Vec<oxc_semantic::ReferenceId>,
     /// Runtime helper bindings, owned by the returned semantic snapshot.
     pub runtime_helper_bindings: Vec<(Helper, oxc_semantic::SymbolId)>,
     /// External helper object references, owned by the returned semantic snapshot.
@@ -182,6 +186,8 @@ impl<'a> Transformer<'a> {
             diagnostics.extend(option_errors);
             #[expect(deprecated)]
             return TransformerReturn {
+                injected_requires: false,
+                injected_dependency_references: Vec::new(),
                 generated_async_iterators: Vec::new(),
                 diagnostics,
                 jsx_runtime: self.jsx.runtime,
@@ -193,14 +199,18 @@ impl<'a> Transformer<'a> {
         }
 
         #[cfg(feature = "react_compiler")]
-        let (scoping, react_compiler_diagnostics) = self.run_react_compiler(scoping, program);
+        let (scoping, react_compiler_diagnostics, compiler_requires) =
+            self.run_react_compiler(scoping, program);
         #[cfg(not(feature = "react_compiler"))]
-        let react_compiler_diagnostics = Diagnostics::new();
+        let (react_compiler_diagnostics, compiler_requires) =
+            (Diagnostics::new(), Vec::<oxc_semantic::ReferenceId>::new());
 
         // A React Compiler error is fatal: stop before the rest of the transform runs.
         if !react_compiler_diagnostics.is_empty() {
             #[expect(deprecated)]
             return TransformerReturn {
+                injected_requires: false,
+                injected_dependency_references: Vec::new(),
                 generated_async_iterators: Vec::new(),
                 diagnostics: react_compiler_diagnostics,
                 jsx_runtime: self.jsx.runtime,
@@ -224,7 +234,11 @@ impl<'a> Transformer<'a> {
                 self.jsx,
                 self.env.es2018.object_rest_spread,
                 &ast_builder,
-                program.source_type,
+                if self.state.module_imports.uses_imports(program.source_type) {
+                    program.source_type.with_module(true)
+                } else {
+                    program.source_type.with_script(true)
+                },
             ),
             x2_es2026: ES2026::new(self.env.es2026),
             x2_es2022: ES2022::new(
@@ -249,6 +263,9 @@ impl<'a> Transformer<'a> {
         let diagnostics = state.take_errors().into();
         #[expect(deprecated)]
         TransformerReturn {
+            injected_requires: state.module_imports.emitted_requires
+                || !compiler_requires.is_empty(),
+            injected_dependency_references: compiler_requires,
             diagnostics,
             scoping,
             helpers_used,
@@ -269,9 +286,9 @@ impl<'a> Transformer<'a> {
         &mut self,
         scoping: Scoping,
         program: &mut Program<'a>,
-    ) -> (Scoping, Diagnostics) {
+    ) -> (Scoping, Diagnostics, Vec<oxc_semantic::ReferenceId>) {
         let Some(options) = self.react_compiler.take() else {
-            return (scoping, Diagnostics::new());
+            return (scoping, Diagnostics::new(), Vec::new());
         };
         let result = {
             let semantic = SemanticBuilder::new().with_build_nodes(true).build(program).semantic;
@@ -279,15 +296,43 @@ impl<'a> Transformer<'a> {
         };
         let output = match result {
             CompileResult::Success { output, .. } => output,
-            CompileResult::Fatal { diagnostics } => return (scoping, diagnostics),
+            CompileResult::Fatal { diagnostics } => return (scoping, diagnostics, Vec::new()),
         };
         let Some(output) = output else {
-            return (scoping, Diagnostics::new());
+            return (scoping, Diagnostics::new(), Vec::new());
         };
-        output.transform(program);
-        let scoping =
-            SemanticBuilder::new().with_enum_eval(true).build(program).semantic.into_scoping();
-        (scoping, Diagnostics::new())
+        use oxc_allocator::GetAddress;
+        let requires: rustc_hash::FxHashSet<_> =
+            output.transform_with_dependency_references(program).into_iter().collect();
+        let semantic = SemanticBuilder::new()
+            .with_build_nodes(!requires.is_empty())
+            .with_enum_eval(true)
+            .build(program)
+            .semantic;
+        if requires.is_empty() {
+            return (semantic.into_scoping(), Diagnostics::new(), Vec::new());
+        }
+        let references: Vec<_> = semantic
+            .nodes()
+            .iter()
+            .filter_map(|node| {
+                if requires.contains(&node.kind().address())
+                    && let oxc_ast::AstKind::IdentifierReference(reference) = node.kind()
+                {
+                    reference.reference_id.get()
+                } else {
+                    None
+                }
+            })
+            .collect();
+        if references.len() != requires.len() {
+            let mut diagnostics = Diagnostics::new();
+            diagnostics.push(oxc_diagnostics::OxcDiagnostic::error(
+                "internal transform error: generated loader references did not survive semantic rebuilding"
+            ));
+            return (semantic.into_scoping(), diagnostics, Vec::new());
+        }
+        (semantic.into_scoping(), Diagnostics::new(), references)
     }
 }
 

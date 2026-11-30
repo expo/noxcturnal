@@ -26,6 +26,7 @@ pub struct NativePreflightOptions {
     pub react_refresh_sig: Option<String>,
     pub react_refresh_emit_full_signatures: Option<bool>,
     pub typescript: Option<String>,
+    pub injected_dependencies: Option<String>,
     pub jsx: Option<String>,
     pub jsx_pure: Option<bool>,
     pub jsx_throw_if_namespace: Option<bool>,

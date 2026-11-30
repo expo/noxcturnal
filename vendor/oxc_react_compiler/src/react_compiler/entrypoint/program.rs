@@ -25,7 +25,7 @@ use crate::react_compiler_hir::ReactFunctionType;
 use crate::react_compiler_hir::environment_config::EnvironmentConfig;
 use crate::react_compiler_lowering::FunctionNode;
 use crate::scope::ScopeResolver;
-use oxc_allocator::{Allocator, ArenaBox, ArenaVec, CloneIn, GetAddress, GetAllocator};
+use oxc_allocator::{Address, Allocator, ArenaBox, ArenaVec, CloneIn, GetAddress, GetAllocator};
 use oxc_semantic::{AstNodes, NodeId, Scoping, Semantic, SemanticBuilder};
 use oxc_syntax::identifier::is_identifier_name;
 use oxc_syntax::keyword::is_reserved_keyword;
@@ -2252,13 +2252,21 @@ impl<'a> CompileOutput<'a> {
     /// `program` must be the same, unmodified program [`compile`](crate::compile)
     /// saw. Afterwards any previously computed `Semantic`/`Scoping` is stale.
     pub fn transform(self, program: &mut Program<'a>) {
+        let _ = self.transform_with_dependency_references(program);
+    }
+
+    /// Apply the output and retain the arena identities of generated loader
+    /// references. Resolve these against the immediate semantic rebuild before
+    /// performing further rewrites; addresses never survive a reparse.
+    pub fn transform_with_dependency_references(self, program: &mut Program<'a>) -> Vec<Address> {
         let CompileOutput { replacements, mut context } = self;
         let ast = AstBuilder::new(context.allocator());
-        ox_transform_program(&ast, program, replacements, &mut context);
+        let requires = ox_transform_program(&ast, program, replacements, &mut context);
         // Diagnostics were extracted at the end of compilation; nothing in the
         // transform phase may add more.
         debug_assert!(context.diagnostics.is_empty());
         prune_inner_comments(program);
+        requires
     }
 }
 
@@ -2830,7 +2838,7 @@ fn ox_transform_program<'a>(
     program: &mut Program<'a>,
     replacements: Vec<OxcReplacement<'a>>,
     context: &mut ProgramContext,
-) {
+) -> Vec<Address> {
     // Anchor generated top-level imports immediately before the first source
     // statement. Keep the span empty so the imports remain unmapped. The
     // preceding offset also keeps them distinct from comments attached to the
@@ -2923,7 +2931,7 @@ fn ox_transform_program<'a>(
         context.add_memo_cache_import();
     }
 
-    ox_add_imports_to_program(ast, program, context, import_span);
+    ox_add_imports_to_program(ast, program, context, import_span)
 }
 
 fn codegen_uses_memo_cache(codegen_fn: &CodegenFunction<'_>) -> bool {
@@ -2985,11 +2993,12 @@ fn ox_add_imports_to_program<'a>(
     program: &mut Program<'a>,
     context: &ProgramContext,
     import_span: Span,
-) {
+) -> Vec<Address> {
     if !context.has_pending_imports() {
-        return;
+        return Vec::new();
     }
     let imports = context.imports();
+    let mut requires = Vec::new();
 
     // Existing non-namespaced value imports, by module name.
     let mut existing_import_indices: FxHashMap<&str, usize> = FxHashMap::default();
@@ -3004,7 +3013,7 @@ fn ox_add_imports_to_program<'a>(
     let mut sorted_modules: Vec<_> = imports.iter().collect();
     sorted_modules.sort_unstable_by_key(|(a, _)| a.cow_to_lowercase());
 
-    let is_module = matches!(program.source_type.module_kind(), oxc_span::ModuleKind::Module);
+    let is_module = context.opts.injected_dependencies.unwrap_or(program.source_type.is_module());
 
     let mut new_stmts: Vec<Statement<'a>> = Vec::new();
 
@@ -3012,7 +3021,9 @@ fn ox_add_imports_to_program<'a>(
         let mut sorted_imports: Vec<_> = imports_map.values().collect();
         sorted_imports.sort_unstable_by(|a, b| a.imported.as_str().cmp(b.imported.as_str()));
 
-        if let Some(&idx) = existing_import_indices.get(module_name.as_str()) {
+        if let Some(&idx) = existing_import_indices.get(module_name.as_str())
+            && (context.opts.injected_dependencies != Some(false))
+        {
             // Merge into the existing import declaration.
             if let Statement::ImportDeclaration(import) = &mut program.body[idx] {
                 let specifier_span = Span::empty(import.span.start);
@@ -3055,9 +3066,11 @@ fn ox_add_imports_to_program<'a>(
                 props.push(BindingProperty::new(import_span, key, value, false, false, ast));
             }
             let object_pattern = BindingPattern::new_object_pattern(import_span, props, None, ast);
+            let require = Expression::new_identifier(import_span, "require", ast);
+            requires.push(require.address());
             let require_call = Expression::new_call_expression(
                 import_span,
-                Expression::new_identifier(import_span, "require", ast),
+                require,
                 None,
                 [Argument::new_string_literal(import_span, ox_atom(ast, module_name), None, ast)],
                 false,
@@ -3087,6 +3100,7 @@ fn ox_add_imports_to_program<'a>(
         program.body.extend(new_stmts);
         program.body.extend(old_body);
     }
+    requires
 }
 
 /// Build an oxc named import specifier `imported as local`. Mirrors `make_import_specifier`.
