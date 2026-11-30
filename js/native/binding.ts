@@ -174,6 +174,10 @@ interface NativeBinding {
     ): {
       parts: { start?: number; end?: number; text?: string; substitution?: number }[];
     };
+    removeDeclaratorsPlan(
+      declarationId: number,
+      declaratorIds: number[],
+    ): { start: number; end: number; replacement?: string }[];
     queryDeclarationBindings(
       declarationId: number,
       reads?: boolean,

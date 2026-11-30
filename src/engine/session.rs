@@ -451,6 +451,18 @@ impl NativeIndexedSession {
     }
 
     #[napi]
+    pub fn remove_declarators_plan(
+        &self,
+        declaration_id: u32,
+        declarator_ids: Vec<u32>,
+    ) -> Result<Vec<crate::semantic::declarator_editing::DeclaratorRemovalRange>> {
+        self.ensure_open()?;
+        self.retained_index
+            .declarator_editing
+            .removal_ranges(declaration_id, &declarator_ids)
+    }
+
+    #[napi]
     pub fn query_declaration_bindings(
         &self,
         declaration_id: u32,

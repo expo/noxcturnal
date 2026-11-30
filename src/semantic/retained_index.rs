@@ -44,6 +44,7 @@ pub struct RetainedIndex {
     copy_reference_names: FxHashMap<u32, u32>,
     copy_reference_index: OnceCell<CopyReferenceIndex>,
     copy_comment_index: OnceCell<FxHashMap<u32, Vec<usize>>>,
+    pub(crate) declarator_editing: super::declarator_editing::DeclaratorEditingIndex,
     type_ids: Vec<u32>,
     node_type_index: OnceCell<FxHashMap<u32, Vec<u32>>>,
     call_name_index: OnceCell<FxHashMap<u32, Vec<u32>>>,
@@ -465,6 +466,7 @@ impl RetainedIndex {
             copy_reference_names: FxHashMap::default(),
             copy_reference_index: OnceCell::new(),
             copy_comment_index: OnceCell::new(),
+            declarator_editing: super::declarator_editing::DeclaratorEditingIndex::default(),
             type_ids: vec![ABSENT_ID; node_count],
             node_type_index: OnceCell::new(),
             call_name_index: OnceCell::new(),
@@ -2094,6 +2096,7 @@ impl RetainedIndex {
                         .map(|v| v.capacity() * size_of::<usize>())
                         .sum::<usize>()
             })
+            + self.declarator_editing.memory_usage()
             + self.ambient_declarations.capacity() * size_of::<u32>()
             + self
                 .declaration_bindings_index

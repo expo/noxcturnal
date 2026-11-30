@@ -25,12 +25,14 @@ use super::member::{MemberPathInterner, MemberWriteStack, tracks_member_writes};
 use super::retained::routed_buffer_from_index;
 use super::{
     MaterializedSessionParts, RETAIN_CALLS, RETAIN_CHILDREN, RETAIN_CONSTANTS, RETAIN_COPY,
-    RETAIN_IDENTIFIERS, RETAIN_INSPECTION, RETAIN_MODULE_FACTS, declaration_modifier,
+    RETAIN_DECLARATOR_EDITING, RETAIN_IDENTIFIERS, RETAIN_INSPECTION, RETAIN_MODULE_FACTS,
+    declaration_modifier,
 };
 
 struct EventCollector<'a> {
     ambient_depth: u32,
     source: &'a str,
+    comments: &'a [Comment],
     nodes: &'a AstNodes<'a>,
     scoping: &'a Scoping,
     utf16: Option<&'a [u32]>,
@@ -45,6 +47,7 @@ struct EventCollector<'a> {
 
 struct SyntaxIndexCollector<'a> {
     source: &'a str,
+    comments: &'a [Comment],
     utf16: Option<&'a [u32]>,
     retained_index: RetainedIndex,
     retention_routes: Option<&'a CompiledManifest>,
@@ -151,6 +154,17 @@ impl<'a> Visit<'a> for SyntaxIndexCollector<'a> {
             .parent_stack
             .pop()
             .expect("syntax traversal enter/leave balance");
+        if self.retention_capabilities & RETAIN_DECLARATOR_EDITING != 0
+            && let AstKind::VariableDeclaration(declaration) = kind
+        {
+            self.retained_index.declarator_editing.record(
+                declaration,
+                self.parent_stack.last().map(|(_, _, parent)| *parent),
+                self.comments,
+                self.source,
+                self.utf16,
+            );
+        }
         self.member_writes.leave();
         if self.retains_traversal_kind(kind) {
             self.retained_index.collect_exit(id);
@@ -300,6 +314,18 @@ impl<'a> Visit<'a> for EventCollector<'a> {
     }
     fn leave_node(&mut self, kind: AstKind<'a>) {
         self.member_writes.leave();
+        if self.retention_capabilities & RETAIN_DECLARATOR_EDITING != 0
+            && let AstKind::VariableDeclaration(declaration) = kind
+        {
+            self.retained_index.declarator_editing.record(
+                declaration,
+                Some(self.nodes.parent_kind(kind.node_id())),
+                self.comments,
+                self.source,
+                self.utf16,
+            );
+        }
+
         if declaration_modifier(kind) == Some(true)
             || matches!(kind, AstKind::TSGlobalDeclaration(_))
         {
@@ -381,6 +407,7 @@ pub(crate) fn materialize_program<'a>(
     if !needs_semantics {
         let mut collector = SyntaxIndexCollector {
             source,
+            comments: &program.comments,
             utf16: utf16.as_deref().map(|offsets| &**offsets),
             retained_index: RetainedIndex::with_node_count(
                 0,
@@ -468,6 +495,7 @@ pub(crate) fn materialize_program<'a>(
     let mut collector = EventCollector {
         ambient_depth: u32::from(program.source_type.is_typescript_definition()),
         source,
+        comments: &program.comments,
         nodes: semantic_return.semantic.nodes(),
         scoping: semantic_return.semantic.scoping(),
         utf16: utf16.as_deref().map(|offsets| &**offsets),
