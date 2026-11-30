@@ -46,6 +46,7 @@ function visitorDescriptor(visitor: DefinedVisitor<any>): unknown {
     where: contract.where ?? null,
     selector: visitor.selector ?? null,
     scope: contract.scope,
+    copy: contract.copy,
     ancestry: contract.ancestry ?? null,
     children: contract.children ?? null,
     controlFlow: contract.controlFlow,

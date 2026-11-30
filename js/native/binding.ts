@@ -166,6 +166,14 @@ interface NativeBinding {
     queryGlobalsBuffer(names: string[]): Buffer;
     hasGlobal(name: string): boolean;
     globalBindingReferencesBuffer(name: string): Buffer;
+    expressionCopyPlan(
+      nodeId: number,
+      substitutions: { nodeId?: number; scopeId?: number; name?: string; replacement: number }[],
+      renames: { scopeId: number; name: string; replacement: string }[],
+      replacements: string[],
+    ): {
+      parts: { start?: number; end?: number; text?: string; substitution?: number }[];
+    };
     queryDeclarationBindings(
       declarationId: number,
       reads?: boolean,

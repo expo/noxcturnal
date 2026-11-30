@@ -141,6 +141,13 @@ or call `.text()` to copy plain text. Binding handles expose `binding.reference`
 semantic renames even when composed before the rename. Binding references cannot
 cross transform or phase boundaries; `.text()` snapshots the current spelling.
 
+Declare `copy: true` to use `path.copyExpression({ substitutions, renames })`.
+The opaque recipe copies immutable input with explicit changes selected by node or
+binding identity; same-phase edits to the original do not alter the copy. Substitute
+an expression path, a `context.copyTarget(nodeId)` handle, or a binding handle.
+Renames apply only inside the copied subtree. Interpolate recipes with `code.template`
+or pass them to an edit. Recipes, targets and binding handles belong to one phase.
+
 ### Visitors
 
 `defineVisitor(route, contract, handler)` subscribes a handler to one node type. The contract

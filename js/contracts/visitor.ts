@@ -144,6 +144,8 @@ export interface PluginContext {
   readonly metadata: MetadataWriter;
   query(request: QueryRequest): QueryResult;
   inspect(requests: readonly InspectRequest[]): NodeView[];
+  /** Make a phase-owned recipe target from a current-phase node ID. */
+  copyTarget(nodeId: number): ExpressionCopyTarget;
   /** A validated UTF-16 slice of this phase's immutable source, retaining provenance. */
   sourceFragment(start: number, end: number): SourceFragment;
   diagnostic(diagnostic: Omit<Diagnostic, 'plugin' | 'phase'>): void;
@@ -261,10 +263,34 @@ export interface BindingReferenceFragment {
   /** Snapshot the current spelling, deliberately discarding binding identity. */
   text(): string;
 }
+/** An opaque, phase-bound expression snapshot with an explicit native recipe. */
+declare const expressionCopyBrand: unique symbol;
+declare const expressionCopyTargetBrand: unique symbol;
+export interface CopiedExpression {
+  readonly kind: 'expression-copy';
+  readonly [expressionCopyBrand]: true;
+}
+export interface ExpressionCopyTarget {
+  readonly kind: 'expression-copy-target';
+  readonly [expressionCopyTargetBrand]: true;
+}
+export interface ExpressionCopyOptions {
+  substitutions?: readonly (
+    | { target: NodePathView | ExpressionCopyTarget; replacement: Code }
+    | { binding: NativeBinding; replacement: Code }
+  )[];
+  renames?: readonly { binding: NativeBinding; name: string }[];
+}
 /** Template output mixing literal text, code fragments, and source fragments. */
 export interface CompositeFragment {
   readonly kind: 'composite';
-  readonly parts: readonly (string | CodeFragment | SourceFragment | BindingReferenceFragment)[];
+  readonly parts: readonly (
+    | string
+    | CodeFragment
+    | SourceFragment
+    | BindingReferenceFragment
+    | CopiedExpression
+  )[];
 }
 /** Any value accepted where replacement content is expected. */
 export type Code =
@@ -272,6 +298,7 @@ export type Code =
   | CodeFragment
   | SourceFragment
   | BindingReferenceFragment
+  | CopiedExpression
   | CompositeFragment;
 export interface BindingIdentifierOptions {
   /** Binding production to validate; defaults to a formal parameter. */
@@ -325,6 +352,7 @@ export interface ChildAccessOptions {
 }
 
 export interface NativeNodePath<T extends NodeView = NodeView> extends NodePathView<T> {
+  copyExpression(options?: ExpressionCopyOptions): CopiedExpression;
   readonly id: number;
   readonly type: string;
   readonly start: number;
@@ -675,6 +703,7 @@ export interface VisitorContract<
   /** Native match predicates. Match-only fields are not callback-visible. */
   where?: RouteWhere<Route>;
   scope?: boolean;
+  copy?: boolean;
   ancestry?: AncestryContract<Routes>;
   children?: Readonly<Partial<Record<RouteChildRoleNames<Route> | '*', ChildContract>>>;
   controlFlow?: readonly ControlFlowCapability[];
@@ -856,6 +885,7 @@ type AncestorNode<Owner> = [DeclaredAncestorNode<Owner>] extends [never]
 
 export type DerivedNodePath<Owner> = ContractPathBase<AncestorNode<Owner>> &
   ScopePart<Owner> &
+  CopyPart<Owner> &
   DerivedAncestryPart<Owner> &
   AncestorChildrenPart<Owner> &
   ControlPart<Owner>;
@@ -973,6 +1003,9 @@ type ControlPart<Contract> = Contract extends { controlFlow: readonly (infer C e
       ('nested-traverse' extends C ? NestedTraverseAccess : {}) &
       ('dynamic-subscriptions' extends C ? SubscribeAccess : {})
   : {};
+type CopyPart<Contract> = Contract extends { copy: true }
+  ? { copyExpression(options?: ExpressionCopyOptions): CopiedExpression }
+  : {};
 type CommentsPart<Contract> = Contract extends { comments: 'inner' }
   ? { getComments(relation: 'inner'): readonly NativeComment[] }
   : {};
@@ -983,6 +1016,7 @@ type ChildPathOf<C extends ChildContract, Owner> = ContractPathBase<
   ContractNode<C['route'], ChildFieldsOf<C>>
 > &
   ScopePart<Owner> &
+  CopyPart<Owner> &
   AncestryPart<Owner> &
   ControlPart<Owner> &
   ChildrenPart<C['route'], C, Owner>;
@@ -1060,6 +1094,7 @@ export type ContractPath<
   Contract extends VisitorContract<Route>,
 > = ContractPathBase<ContractNode<Route, ContractFieldsOf<Contract>>> &
   ScopePart<Contract> &
+  CopyPart<Contract> &
   AncestryPart<Contract> &
   ChildrenPart<Route, Contract, Contract> &
   CommentsPart<Contract> &
@@ -1092,6 +1127,7 @@ export interface StoredVisitorContract {
   readonly where: Readonly<Partial<Record<string, ScalarPredicate>>> | undefined;
 
   readonly scope: boolean;
+  readonly copy?: boolean;
   readonly ancestry:
     | Readonly<{
         mode: AncestryCapability;
@@ -1218,6 +1254,7 @@ export function defineVisitor<
     comments: contract.comments,
     where: contract.where == null ? undefined : Object.freeze({ ...contract.where }),
     scope: contract.scope === true,
+    copy: contract.copy === true,
     ancestry: freezeAncestry(contract.ancestry as AncestryContract<AncestorRouteMap> | undefined),
     children: freezeChildContracts(contract.children),
     controlFlow: Object.freeze([...(contract.controlFlow ?? [])]),

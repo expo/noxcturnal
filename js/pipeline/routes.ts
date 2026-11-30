@@ -224,6 +224,7 @@ function synthesizeVisitorPlan(
   const selectorChildren: Record<string, string[]> = {};
   const controlFlow = new Set<ControlFlowCapability>();
   let scope = false;
+  let copy = false;
   let retainComments = false;
   let ancestry: PreparedPluginPlan['ancestry'];
   const ancestryFields: Record<string, NativeFieldKey[]> = {};
@@ -236,7 +237,7 @@ function synthesizeVisitorPlan(
     pending.push(...definition.contract.nested);
     const contract = definition.contract;
     if (index < resolved.length) subscriptions.push(definition.route);
-    retainComments ||= contract.comments === 'inner';
+    retainComments ||= contract.comments === 'inner' || contract.copy === true;
     for (const { nodeType, predicates } of typedRouteExpansion(definition, contract.where))
       mergeFieldRequests(fields, { [nodeType]: Object.keys(predicates) as NativeFieldKey[] });
     for (const concrete of concreteRouteTypes(definition.route)) {
@@ -265,7 +266,8 @@ function synthesizeVisitorPlan(
     )
       for (const type of ['Function', 'ArrowFunctionExpression'])
         mergeFieldRequests(fields, { [type]: bodyEditFields(type, []) });
-    scope ||= contract.scope;
+    scope ||= contract.scope || contract.copy === true;
+    copy ||= contract.copy === true;
     if (contract.ancestry != null) {
       ancestry = mergeAncestry(ancestry, contract.ancestry);
       for (const [route, requirement] of Object.entries(contract.ancestry.routes)) {
@@ -295,6 +297,7 @@ function synthesizeVisitorPlan(
     children: Object.keys(children).length > 0 ? children : undefined,
     controlFlow: controlFlow.size > 0 ? [...controlFlow] : undefined,
     scope: scope || undefined,
+    copy,
     ancestry,
     ancestryFields:
       Object.keys(ancestryFields).length > 0
@@ -530,6 +533,7 @@ function typedCapabilities(defined: DefinedVisitor<any>): RouteCapabilities {
     capabilities = {
       rootTypes: concreteRouteTypes(defined.route),
       scope: contract.scope,
+      copy: contract.copy,
       ancestry: contract.ancestry,
       ancestorFields,
       ancestorChildRules,
@@ -603,6 +607,7 @@ const RETAIN_CHILDREN = 1 << 3;
 const RETAIN_INSPECTION = 1 << 4;
 const RETAIN_MODULE_FACTS = 1 << 5;
 const RETAIN_COMMENTS = 1 << 6;
+const RETAIN_COPY = 1 << 8;
 
 export function mergeFieldRequests(
   target: Record<string, string[]>,
@@ -862,6 +867,7 @@ export function preparePhase(phase: PipelinePhase): PreparedPhase {
       retentionCapabilities |= RETAIN_CALLS;
     if (plan.queries?.some(query => query.imports === true || query.exports === true))
       retentionCapabilities |= RETAIN_MODULE_FACTS;
+    if (plan.copy) retentionCapabilities |= RETAIN_COPY;
     if (plan.retainComments) retentionCapabilities |= RETAIN_COMMENTS;
     if (plan.children && Object.keys(plan.children).length > 0)
       retentionCapabilities |= RETAIN_CHILDREN;
@@ -900,7 +906,7 @@ export function preparePhase(phase: PipelinePhase): PreparedPhase {
     retentionCapabilities,
     requiresIndexBase:
       requiresNativeQueries ||
-      (retentionCapabilities & (RETAIN_CHILDREN | RETAIN_INSPECTION)) !== 0 ||
+      (retentionCapabilities & (RETAIN_CHILDREN | RETAIN_INSPECTION | RETAIN_COPY)) !== 0 ||
       activePlugins.some(plugin => Object.keys(plans.get(plugin)?.ancestryFields ?? {}).length > 0),
     structuralParentTypes,
     runtimeEditEffect:

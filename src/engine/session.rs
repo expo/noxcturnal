@@ -423,6 +423,34 @@ impl NativeIndexedSession {
     }
 
     #[napi]
+    pub fn expression_copy_plan(
+        &self,
+        node_id: u32,
+        substitutions: Vec<crate::semantic::retained_index::NativeExpressionCopySubstitution>,
+        renames: Vec<crate::semantic::retained_index::NativeExpressionCopyRename>,
+        replacements: Vec<String>,
+    ) -> Result<crate::semantic::retained_index::NativeExpressionCopyPlan> {
+        self.ensure_open()?;
+        let source_type = crate::syntax::classification::source_type(&self.filename, &self.source)?;
+        let mode = match (source_type.is_typescript(), source_type.is_jsx()) {
+            (true, true) => "tsx",
+            (true, false) => "ts",
+            (false, true) => "jsx",
+            (false, false) => "js",
+        };
+        for replacement in &replacements {
+            crate::syntax::fragments::validate_expression(replacement, Some(mode))?;
+        }
+        self.retained_index.expression_copy_plan(
+            &self.source,
+            &self.scope_parents,
+            node_id,
+            substitutions,
+            renames,
+        )
+    }
+
+    #[napi]
     pub fn query_declaration_bindings(
         &self,
         declaration_id: u32,

@@ -20,6 +20,13 @@ use crate::protocol::manifest::ChildRoleMask;
 mod declaration_index;
 use declaration_index::DeclarationBindingIndex;
 
+type CopyReferenceIndex = FxHashMap<(u32, u32), Vec<SemanticReference>>;
+#[path = "expression_copy.rs"]
+mod expression_copy;
+pub use expression_copy::{
+    NativeExpressionCopyPlan, NativeExpressionCopyRename, NativeExpressionCopySubstitution,
+};
+
 pub const ABSENT_ID: u32 = u32::MAX;
 
 #[cfg(test)]
@@ -33,6 +40,10 @@ thread_local! {
 /// derived through `type_ids[parent_id]`; neither fact is duplicated per node.
 #[derive(Default)]
 pub struct RetainedIndex {
+    copy_expressions: Option<FxHashMap<u32, u8>>,
+    copy_reference_names: FxHashMap<u32, u32>,
+    copy_reference_index: OnceCell<CopyReferenceIndex>,
+    copy_comment_index: OnceCell<FxHashMap<u32, Vec<usize>>>,
     type_ids: Vec<u32>,
     node_type_index: OnceCell<FxHashMap<u32, Vec<u32>>>,
     call_name_index: OnceCell<FxHashMap<u32, Vec<u32>>>,
@@ -168,6 +179,9 @@ pub(crate) struct RetainedComment {
     pub(crate) value: String,
     pub(crate) start: u32,
     pub(crate) end: u32,
+    pub(crate) leading: bool,
+    pub(crate) attached_to: u32,
+    pub(crate) pure: bool,
 }
 
 #[derive(Clone)]
@@ -421,6 +435,7 @@ pub struct NativeCallFact {
 impl RetainedIndex {
     pub(crate) fn set_comments(&mut self, comments: Vec<RetainedComment>) {
         self.comments = Some(comments);
+        self.copy_comment_index.take();
     }
 
     pub(crate) fn inner_comments(
@@ -446,6 +461,10 @@ impl RetainedIndex {
         retain_scalar_fields: bool,
     ) -> Self {
         Self {
+            copy_expressions: None,
+            copy_reference_names: FxHashMap::default(),
+            copy_reference_index: OnceCell::new(),
+            copy_comment_index: OnceCell::new(),
             type_ids: vec![ABSENT_ID; node_count],
             node_type_index: OnceCell::new(),
             call_name_index: OnceCell::new(),
@@ -1350,6 +1369,7 @@ impl RetainedIndex {
         self.traversal_sequences.take();
         self.subtree_ranges.take();
         self.node_type_index.take();
+        self.copy_reference_index.take();
         self.declaration_bindings_index.take();
         self.collect_node(node_id, type_id, start, end, parent_id, scope_id);
     }
@@ -1482,6 +1502,7 @@ impl RetainedIndex {
         self.traversal_ranges.take();
         self.traversal_sequences.take();
         self.subtree_ranges.take();
+        self.copy_reference_index.take();
         self.collect_enter(node_id);
     }
 
@@ -1497,6 +1518,7 @@ impl RetainedIndex {
         self.traversal_ranges.take();
         self.traversal_sequences.take();
         self.subtree_ranges.take();
+        self.copy_reference_index.take();
         self.collect_exit(node_id);
     }
 
@@ -2055,6 +2077,23 @@ impl RetainedIndex {
             + self.names.iter().map(|name| name.len()).sum::<usize>()
             + self.name_ids.capacity() * size_of::<(Rc<str>, u32)>()
             + self.bindings.capacity() * size_of::<((u32, u32), BindingRecord)>()
+            + self
+                .copy_expressions
+                .as_ref()
+                .map_or(0, |x| x.capacity() * size_of::<(u32, u8)>())
+            + self.copy_reference_names.capacity() * size_of::<(u32, u32)>()
+            + self.copy_reference_index.get().map_or(0, |x| {
+                x.capacity() * size_of::<((u32, u32), Vec<SemanticReference>)>()
+                    + x.values()
+                        .map(|v| v.capacity() * size_of::<SemanticReference>())
+                        .sum::<usize>()
+            })
+            + self.copy_comment_index.get().map_or(0, |x| {
+                x.capacity() * size_of::<(u32, Vec<usize>)>()
+                    + x.values()
+                        .map(|v| v.capacity() * size_of::<usize>())
+                        .sum::<usize>()
+            })
             + self.ambient_declarations.capacity() * size_of::<u32>()
             + self
                 .declaration_bindings_index

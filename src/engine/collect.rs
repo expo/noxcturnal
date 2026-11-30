@@ -24,8 +24,8 @@ use super::fields::{packed_fields_direct, utf16_index};
 use super::member::{MemberPathInterner, MemberWriteStack, tracks_member_writes};
 use super::retained::routed_buffer_from_index;
 use super::{
-    MaterializedSessionParts, RETAIN_CALLS, RETAIN_CHILDREN, RETAIN_CONSTANTS, RETAIN_IDENTIFIERS,
-    RETAIN_INSPECTION, RETAIN_MODULE_FACTS, declaration_modifier,
+    MaterializedSessionParts, RETAIN_CALLS, RETAIN_CHILDREN, RETAIN_CONSTANTS, RETAIN_COPY,
+    RETAIN_IDENTIFIERS, RETAIN_INSPECTION, RETAIN_MODULE_FACTS, declaration_modifier,
 };
 
 struct EventCollector<'a> {
@@ -59,7 +59,7 @@ struct SyntaxIndexCollector<'a> {
 
 impl SyntaxIndexCollector<'_> {
     fn retains_traversal_kind(&self, kind: AstKind<'_>) -> bool {
-        self.retention_capabilities & RETAIN_INSPECTION != 0
+        self.retention_capabilities & (RETAIN_INSPECTION | RETAIN_COPY) != 0
             || self.retention_routes.is_some_and(|manifest| {
                 !manifest.routes_by_type[ast_kind_protocol_id(kind) as usize].is_empty()
             })
@@ -164,7 +164,7 @@ impl<'a> Visit<'a> for SyntaxIndexCollector<'a> {
 
 impl<'a> EventCollector<'a> {
     fn retains_traversal_kind(&self, kind: AstKind<'a>) -> bool {
-        self.retention_capabilities & RETAIN_INSPECTION != 0
+        self.retention_capabilities & (RETAIN_INSPECTION | RETAIN_COPY) != 0
             || self.retention_routes.is_some_and(|manifest| {
                 !manifest.routes_by_type[ast_kind_protocol_id(kind) as usize].is_empty()
             })
@@ -281,6 +281,13 @@ impl<'a> EventCollector<'a> {
 
 impl<'a> Visit<'a> for EventCollector<'a> {
     fn enter_node(&mut self, kind: AstKind<'a>) {
+        if self.retention_capabilities & RETAIN_COPY != 0 {
+            self.retained_index.record_copy_expression(
+                kind,
+                (kind.node_id().index() != 0).then(|| self.nodes.parent_kind(kind.node_id())),
+            );
+        }
+
         if declaration_modifier(kind) == Some(true)
             || matches!(kind, AstKind::TSGlobalDeclaration(_))
         {
@@ -537,6 +544,11 @@ fn retain_comments(
                 let content = comment.content_span();
                 RetainedComment {
                     block: comment.is_block(),
+                    leading: comment.is_leading(),
+                    attached_to: utf16.map_or(comment.attached_to, |offsets| {
+                        offsets[comment.attached_to as usize]
+                    }),
+                    pure: comment.is_pure(),
                     value: source[content.start as usize..content.end as usize].to_owned(),
                     start: utf16.map_or(comment.span.start, |offsets| {
                         offsets[comment.span.start as usize]

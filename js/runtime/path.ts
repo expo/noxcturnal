@@ -11,6 +11,10 @@ import {
   realizeContent,
   makeBindingReference,
   validateCodePhase,
+  makeCopiedExpression,
+  expressionCopyTargetId,
+  snapshotCopyCode,
+  realizedContentText,
   type RealizedContent,
   sourceFragmentBelongsTo,
 } from './fragments';
@@ -41,6 +45,8 @@ import {
   type SnapshotOptions,
   type SourceFragment,
   type BindingReferenceFragment,
+  type ExpressionCopyOptions,
+  type CopiedExpression,
 } from '../contracts/visitor';
 import type { NativeTransformSession } from './session';
 import type { RouteCapabilities } from '../pipeline/types';
@@ -268,6 +274,51 @@ export class NodePathImpl implements NativeNodePath {
     if (this.lazyScope) return this.lazyScope;
     const id = this.runtime.session.ownedScopeId(this.event.id) ?? this.event.scopeId;
     return (this.lazyScope = makeScope(this.runtime, id, this.runtime.session.scopeParentId(id)));
+  }
+
+  copyExpression(options: ExpressionCopyOptions = {}): CopiedExpression {
+    const session = this.runtime.session;
+    session.assertActive(this.runtime.phaseToken);
+    if (!this.runtime.capabilities.copy)
+      throw this.buildCodeFrameError('undeclared expression copy capability');
+    const substitutions = options.substitutions ?? [];
+    const ids = substitutions.map((entry, replacement) => {
+      if ('binding' in entry) {
+        const identity = bindingIdentity(entry.binding);
+        if (identity.session !== session)
+          throw this.buildCodeFrameError('copy substitution binding belongs to a different phase');
+        return { scopeId: identity.scopeId, name: identity.name, replacement };
+      }
+      const target = entry.target;
+      if ('kind' in target && target.kind === 'expression-copy-target')
+        return { nodeId: expressionCopyTargetId(session, target), replacement };
+      if (!(target instanceof NodePathImpl) || target.runtime.session !== session)
+        throw this.buildCodeFrameError('copy substitution target belongs to a different phase');
+      session.assertActive(target.runtime.phaseToken);
+      return { nodeId: target.id, replacement };
+    });
+    const renames = (options.renames ?? []).map(({ binding, name }) => {
+      const identity = bindingIdentity(binding);
+      if (identity.session !== session)
+        throw this.buildCodeFrameError('copy rename binding belongs to a different phase');
+      return { scopeId: identity.scopeId, name: identity.name, replacement: name };
+    });
+    const replacements = substitutions.map(({ replacement }) =>
+      snapshotCopyCode(session, replacement),
+    );
+    const plan = session.expressionCopyPlan(
+      this.id,
+      ids,
+      renames,
+      replacements.map(contentParts => realizedContentText({ contentParts }, session.source)),
+    );
+    const parts: EditContentPart[] = [];
+    for (const part of plan.parts) {
+      if (part.substitution != null) parts.push(...replacements[part.substitution]);
+      else if (part.text != null) parts.push(part.text);
+      else parts.push(Object.freeze({ kind: 'snapshot', start: part.start!, end: part.end! }));
+    }
+    return makeCopiedExpression(session, parts);
   }
 
   getSource(): SourceFragment {
@@ -559,7 +610,7 @@ export class NodePathImpl implements NativeNodePath {
         continue;
       }
       if ('kind' in part) {
-        if (part.kind === 'binding-reference') {
+        if (part.kind === 'binding-reference' || part.kind === 'expression-copy') {
           const realized = realizeContent(session, part);
           if (realized.contentParts) glue.push(...realized.contentParts);
           else if (realized.content) glue.push(realized.content);

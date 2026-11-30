@@ -9,6 +9,7 @@ import {
   codeFactory,
   identicalRealizedContent,
   makeSourceFragment,
+  makeExpressionCopyTarget,
   realizeContent,
   realizedContentText,
   type IntentRegistration,
@@ -417,6 +418,12 @@ export function createDispatcher(
               throw new Error(`${plugin.name}: undeclared inspection field ${node.type}.${field}`);
         }
         return nodes;
+      },
+      copyTarget: nodeId => {
+        session.assertActive(phaseToken);
+        if (!plans.get(plugin)?.copy)
+          throw new Error(`${plugin.name}: undeclared expression copy capability`);
+        return makeExpressionCopyTarget(session, nodeId);
       },
       sourceFragment: (start, end) => {
         session.assertActive(phaseToken);

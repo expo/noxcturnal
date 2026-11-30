@@ -44,6 +44,10 @@ fn decode_packed_words(data: &[u8], strings: Vec<&str>) -> Result<Vec<edit::Edit
                     start: word(base + 1),
                     end: word(base + 2),
                 },
+                2 => edit::RawContentPart::Snapshot {
+                    start: word(base + 1),
+                    end: word(base + 2),
+                },
                 _ => return Err(Error::new(Status::InvalidArg, "invalid packed part tag")),
             });
         }
