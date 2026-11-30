@@ -77,6 +77,19 @@ export class NativeTransformSession {
     this.#assertOpen();
     if (token != null && token !== this.#phaseToken) throw new Error('phase-ended');
   }
+  expressionCopyPlan(
+    nodeId: number,
+    substitutions: { nodeId?: number; scopeId?: number; name?: string; replacement: number }[],
+    renames: { scopeId: number; name: string; replacement: string }[],
+    replacements: string[],
+  ) {
+    return this.#binding('expression.copy').expressionCopyPlan(
+      nodeId,
+      substitutions,
+      renames,
+      replacements,
+    );
+  }
   bindingSpelling(scopeId: number, name: string): string {
     this.#assertOpen();
     return this.#bindingSpellings.get(scopeId)?.get(name) ?? name;

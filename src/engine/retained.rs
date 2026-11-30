@@ -543,12 +543,18 @@ mod tests {
         index.record_packed_fields(1, &[field_ids::NAME, 0, field_ids::BINDING, 0x8000_0001]);
         index.set_comments(vec![
             crate::semantic::retained_index::RetainedComment {
+                leading: true,
+                attached_to: 3,
+                pure: false,
                 block: true,
                 value: "x".into(),
                 start: 2,
                 end: 3,
             },
             crate::semantic::retained_index::RetainedComment {
+                leading: true,
+                attached_to: 3,
+                pure: false,
                 block: false,
                 value: "雪😀".into(),
                 start: 2,

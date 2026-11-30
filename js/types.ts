@@ -69,7 +69,16 @@ export interface DeferredIdentifierPart {
   readonly name: string;
   readonly text: string;
 }
-export type EditContentPart = string | { start: number; end: number } | DeferredIdentifierPart;
+export interface SnapshotSourcePart {
+  readonly kind: 'snapshot';
+  readonly start: number;
+  readonly end: number;
+}
+export type EditContentPart =
+  | string
+  | { start: number; end: number }
+  | DeferredIdentifierPart
+  | SnapshotSourcePart;
 
 export interface EditCommand {
   kind: EditKind;

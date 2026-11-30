@@ -79,11 +79,12 @@ export function packEdits(edits: readonly EditCommand[]): Buffer {
         partsData.push(edit.contentParts.length);
         for (const part of edit.contentParts) {
           if (typeof part === 'string') partsData.push(0, addString(part), 0);
-          else if ('kind' in part) partsData.push(0, addString(part.text), 0);
+          else if ('kind' in part && part.kind === 'binding-reference')
+            partsData.push(0, addString(part.text), 0);
           else {
             validateOffset(part.start);
             validateOffset(part.end);
-            partsData.push(1, part.start, part.end);
+            partsData.push('kind' in part ? 2 : 1, part.start, part.end);
           }
         }
       }

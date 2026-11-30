@@ -108,6 +108,9 @@ pub(crate) fn commit(
             let (kind, start, end, content, destination) = match content {
                 RawContentPart::Text(text) => (EditKind::PrependLeft, at, at, Some(text), None),
                 RawContentPart::Copy { start, end } => (EditKind::Move, start, end, None, Some(at)),
+                RawContentPart::Snapshot { .. } => {
+                    unreachable!("output assembly receives expanded pieces")
+                }
             };
             EditCommand {
                 kind,

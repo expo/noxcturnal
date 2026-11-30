@@ -6,6 +6,8 @@ import type {
   NativeNodePath,
   SourceFragment,
   BindingReferenceFragment,
+  CopiedExpression,
+  ExpressionCopyTarget,
 } from '../contracts/visitor';
 import type { EditContentPart, DeferredIdentifierPart } from '../types';
 import { native } from '../native/binding';
@@ -53,7 +55,12 @@ export function validateCodePhase(
     if (visiting.has(part)) throw new Error('cyclic code fragment');
     visiting.add(part);
     if (part.kind === 'composite') for (const child of part.parts) visit(child);
-    else if (part.kind === 'binding-reference') {
+    else if (part.kind === 'expression-copy') {
+      const owner = EXPRESSION_COPIES.get(part);
+      if (!owner || owner.session !== session)
+        throw new Error('expression copy belongs to a different phase');
+      session.assertActive(owner.phase);
+    } else if (part.kind === 'binding-reference') {
       if (BINDING_FRAGMENT_SESSIONS.get(part) !== session)
         throw new Error('binding reference belongs to a different phase');
       session.assertActive(BINDING_FRAGMENT_PHASES.get(part));
@@ -66,6 +73,34 @@ export function validateCodePhase(
 }
 
 const SOURCE_FRAGMENT_SESSIONS = new WeakMap<SourceFragment, NativeTransformSession>();
+
+const EXPRESSION_COPIES = new WeakMap<
+  CopiedExpression,
+  { session: NativeTransformSession; phase: object; parts: readonly EditContentPart[] }
+>();
+const COPY_TARGETS = new WeakMap<
+  ExpressionCopyTarget,
+  { session: NativeTransformSession; phase: object; nodeId: number }
+>();
+export function makeExpressionCopyTarget(
+  session: NativeTransformSession,
+  nodeId: number,
+): ExpressionCopyTarget {
+  if (!Number.isInteger(nodeId) || nodeId < 0 || nodeId > 0xffffffff)
+    throw new Error('invalid expression-copy node ID');
+  const target = Object.freeze({ kind: 'expression-copy-target' as const }) as ExpressionCopyTarget;
+  COPY_TARGETS.set(target, { session, phase: session.phaseToken, nodeId });
+  return target;
+}
+export function expressionCopyTargetId(
+  session: NativeTransformSession,
+  target: ExpressionCopyTarget,
+): number {
+  const value = COPY_TARGETS.get(target);
+  if (!value || value.session !== session) throw new Error('foreign expression-copy target');
+  session.assertActive(value.phase);
+  return value.nodeId;
+}
 
 export type RealizedContent =
   | { content: string; contentParts?: undefined }
@@ -104,7 +139,7 @@ export function realizedContentText(value: RealizedContent, source: string): str
     .map(part =>
       typeof part === 'string'
         ? part
-        : 'kind' in part
+        : 'kind' in part && part.kind === 'binding-reference'
           ? part.text
           : source.slice(part.start, part.end),
     )
@@ -148,6 +183,59 @@ export function sourceFragmentBelongsTo(
   return SOURCE_FRAGMENT_SESSIONS.get(fragment) === session;
 }
 
+export function makeCopiedExpression(
+  session: NativeTransformSession,
+  parts: EditContentPart[],
+): CopiedExpression {
+  const reject = (): never => {
+    throw new Error('expression copy is opaque; interpolate it with code.template');
+  };
+  const value = Object.freeze({
+    kind: 'expression-copy' as const,
+    toString: reject,
+    [Symbol.toPrimitive]: reject,
+  }) as unknown as CopiedExpression;
+  EXPRESSION_COPIES.set(value, { session, phase: session.phaseToken, parts: Object.freeze(parts) });
+  return value;
+}
+
+/** Freeze replacements against input provenance, never the phase's queued edits/aliases. */
+export function snapshotCopyCode(session: NativeTransformSession, value: Code): EditContentPart[] {
+  const parts: EditContentPart[] = [];
+  const visiting = new Set<object>();
+  const append = (value: Code): void => {
+    if (typeof value === 'string') {
+      parts.push(value);
+      return;
+    }
+    if (visiting.has(value)) throw new Error('cyclic expression-copy replacement');
+    visiting.add(value);
+    if (!('kind' in value)) {
+      parts.push(value.code);
+    } else if (value.kind === 'composite') {
+      for (const part of value.parts) append(part);
+    } else if (value.kind === 'expression-copy') {
+      const copy = EXPRESSION_COPIES.get(value);
+      if (!copy || copy.session !== session) throw new Error('foreign expression-copy replacement');
+      session.assertActive(copy.phase);
+      parts.push(...copy.parts);
+    } else if (value.kind === 'source') {
+      if (SOURCE_FRAGMENT_SESSIONS.get(value) !== session)
+        throw new Error('foreign source replacement');
+      session.assertActive(SOURCE_FRAGMENT_PHASES.get(value));
+      parts.push(Object.freeze({ kind: 'snapshot', start: value.start, end: value.end }));
+    } else {
+      if (BINDING_FRAGMENT_SESSIONS.get(value) !== session)
+        throw new Error('foreign binding replacement');
+      session.assertActive(BINDING_FRAGMENT_PHASES.get(value));
+      parts.push(value.binding.name);
+    }
+    visiting.delete(value);
+  };
+  append(value);
+  return parts;
+}
+
 export function realizeContent(
   session: NativeTransformSession,
   value: Code | readonly Code[],
@@ -166,6 +254,12 @@ export function realizeContent(
     if ('kind' in part) {
       if (part.kind === 'composite') {
         for (const inner of part.parts) push(inner);
+        return;
+      }
+      if (part.kind === 'expression-copy') {
+        const copy = EXPRESSION_COPIES.get(part)!;
+        parts.push(...copy.parts);
+        hasCopy = true;
         return;
       }
       if (part.kind === 'binding-reference') {
@@ -232,7 +326,7 @@ export function realizeContent(
 
 export function isProvenanceCode(
   value: Code,
-): value is SourceFragment | BindingReferenceFragment | CompositeFragment {
+): value is SourceFragment | BindingReferenceFragment | CopiedExpression | CompositeFragment {
   return typeof value !== 'string' && 'kind' in value;
 }
 
@@ -335,7 +429,16 @@ export function identicalContentParts(
     a.every((part, index) => {
       const other = b[index];
       if (typeof part === 'string' || typeof other === 'string') return part === other;
-      if ('kind' in part || 'kind' in other) return part === other;
+      if ('kind' in part || 'kind' in other) {
+        if (
+          'kind' in part &&
+          part.kind === 'snapshot' &&
+          'kind' in other &&
+          other.kind === 'snapshot'
+        )
+          return part.start === other.start && part.end === other.end;
+        return part === other;
+      }
       return part.start === other.start && part.end === other.end;
     })
   );

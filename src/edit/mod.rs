@@ -48,6 +48,7 @@ pub enum MappingPolicy {
 pub enum RawContentPart {
     Text(String),
     Copy { start: u32, end: u32 },
+    Snapshot { start: u32, end: u32 },
 }
 
 #[derive(Debug, Clone)]
@@ -72,6 +73,7 @@ pub struct EditCommand {
 enum ContentPart {
     Text(String),
     Copy { start: usize, end: usize },
+    Snapshot { start: usize, end: usize },
 }
 
 /// One piece of the output document. The piece sequence is the single internal
@@ -535,6 +537,18 @@ pub(crate) fn build_with_roots(
             for part in parts_raw {
                 parts.push(match part {
                     RawContentPart::Text(text) => ContentPart::Text(text),
+                    RawContentPart::Snapshot { start, end } => {
+                        if start > end {
+                            return Err(Error::new(
+                                Status::InvalidArg,
+                                "invalid snapshot source range",
+                            ));
+                        }
+                        ContentPart::Snapshot {
+                            start: resolve(start)?,
+                            end: resolve(end)?,
+                        }
+                    }
                     RawContentPart::Copy { start, end } => ContentPart::Copy {
                         start: resolve(start)?,
                         end: resolve(end)?,
@@ -802,6 +816,21 @@ fn expand_copies(
             for part in root.parts {
                 match part {
                     RawContentPart::Text(text) => pieces.push(glue(text, origin)),
+                    RawContentPart::Snapshot { start, end } => {
+                        if start > end {
+                            return Err(Error::new(
+                                Status::InvalidArg,
+                                "invalid snapshot source range",
+                            ));
+                        }
+                        let start = resolve(start)?;
+                        let end = resolve(end)?;
+                        pieces.push(Piece::Anchor {
+                            origin: start,
+                            name: None,
+                        });
+                        push_original(&mut pieces, start, end);
+                    }
                     RawContentPart::Copy { start, end } => {
                         let range = (resolve(start)?, resolve(end)?);
                         if let Some(cached) = root_ranges.get(&range) {
@@ -925,6 +954,13 @@ impl Expander<'_> {
             for part in parts {
                 match part {
                     ContentPart::Text(text) => out.push(glue(text, origin)),
+                    ContentPart::Snapshot { start, end } => {
+                        out.push(Piece::Anchor {
+                            origin: start,
+                            name: None,
+                        });
+                        push_original(&mut out, start, end);
+                    }
                     ContentPart::Copy { start, end } => {
                         if let Some(cached) = self.cache.get(&(start, end)) {
                             out.push(Piece::Splice(Rc::clone(cached)));
@@ -1102,6 +1138,33 @@ impl Expander<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn snapshots_in_body_and_output_roots_ignore_edits_and_keep_original_anchors() {
+        let mut body = command(EditKind::Replace, 0, 1, "", 0);
+        body.parts = vec![RawContentPart::Snapshot { start: 2, end: 3 }];
+        let mut root = command(EditKind::ProgramEnd, 0, 3, "", 2);
+        root.parts = vec![RawContentPart::Snapshot { start: 0, end: 3 }];
+        let (body, roots) = build_with_roots(
+            "abc",
+            vec![body, command(EditKind::Replace, 2, 3, "C", 1)],
+            vec![root],
+        )
+        .unwrap();
+        assert_eq!(crate::sourcemap::render_code("abc", &body), "cbC");
+        assert_eq!(crate::sourcemap::render_code("abc", &roots[0]), "abc");
+        assert!(matches!(roots[0][0], Piece::Anchor { origin: 0, .. }));
+        assert!(matches!(roots[0][1], Piece::Original { start: 0, end: 3 }));
+    }
+
+    #[test]
+    fn output_root_snapshots_validate_ranges_and_utf16_boundaries() {
+        for (start, end) in [(2, 1), (0, 9), (1, 2)] {
+            let mut root = command(EditKind::ProgramEnd, 0, 3, "", 0);
+            root.parts = vec![RawContentPart::Snapshot { start, end }];
+            assert!(build_with_roots("😀x", vec![], vec![root]).is_err());
+        }
+    }
 
     fn command(kind: EditKind, start: u32, end: u32, content: &str, order: u32) -> EditCommand {
         EditCommand {
