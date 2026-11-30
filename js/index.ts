@@ -10,6 +10,7 @@ export type {
 export type {
   AncestryCapability,
   ChildContract,
+  ChildAccessOptions,
   VisitorSelector,
   ChildSelector,
   StoredVisitorSelector,
