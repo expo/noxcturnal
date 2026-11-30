@@ -1,3 +1,14 @@
+import {
+  createClassContextualKey,
+  createClassFieldContextualKey,
+} from './extraction-class-context';
+import {
+  renameExtractionBinding,
+  markFunctionExtractionName,
+  functionExtractionNameWrapper,
+} from './extraction-hygiene';
+import { makeCodeDependency } from './fragments';
+import type { NativeExtractionContextualKey } from '../native/binding';
 import type {
   FunctionEnvironmentOptions,
   EnvironmentExtractedFunction,
@@ -234,10 +245,50 @@ const ENVIRONMENT_FACTORY_MARKERS = new WeakMap<
   CodeFragment,
   { handle: EnvironmentHandle; parts: CompositeFragment['parts'] }
 >();
+const EXTRACTION_SUPER_PROBES = new WeakMap<
+  NativeTransformSession,
+  { phase: object; name: string; reference?: string; edit?: OwnedEdit; referenceActive?: boolean }
+>();
+const EXTRACTION_CONTEXT_KEYS = new WeakMap<
+  NativeTransformSession,
+  { phase: object; names: Map<number, Code> }
+>();
+const EXTRACTION_ADDITION_ARRAYS = new WeakMap<OwnedEdit, OwnedEdit[]>();
+const PENDING_EXTRACTION_CLASS_CONTENTS = new WeakMap<OwnedEdit, Code>();
+const PENDING_EXTRACTION_CLASS_EDITS = new WeakMap<
+  NativeTransformSession,
+  { phase: object; edits: Map<number, OwnedEdit[]> }
+>();
+const ENVIRONMENT_HANDLES = new WeakMap<EnvironmentExtractedFunction, EnvironmentHandle>();
+const EXTRACTION_NAME_PROLOGUES = new WeakMap<
+  NativeTransformSession,
+  { phase: object; owners: Map<number, { insert: OwnedEdit; parts: Code[] }> }
+>();
+const EXTRACTION_NAME_PRODUCTS = new WeakMap<
+  CompositeFragment,
+  { path: NodePathImpl; claim(): void }
+>();
+type NativeExtractionHome = NonNullable<
+  ReturnType<NativeTransformSession['functionExtractionPlan']>['environment']['home']
+>;
+const ANONYMOUS_EXTRACTION_CLASSES = new WeakMap<
+  NativeTransformSession,
+  { phase: object; names: Map<number, string>; installed: Set<number> }
+>();
+function anonymousExtractionClassNames(session: NativeTransformSession) {
+  let state = ANONYMOUS_EXTRACTION_CLASSES.get(session);
+  if (!state || state.phase !== session.phaseToken) {
+    state = { phase: session.phaseToken, names: new Map(), installed: new Set() };
+    ANONYMOUS_EXTRACTION_CLASSES.set(session, state);
+  }
+  return state;
+}
 type InstalledExtractionContext = {
   id: number;
   parameter: string;
   environment: boolean;
+  plan: EnvironmentHandle['plan'];
+  bridges: Map<number, Map<string, number>>;
   captures: Map<number, Map<string, number>>;
   claimed(): boolean;
 };
@@ -432,6 +483,11 @@ export class NodePathImpl implements NativeNodePath {
       ),
     );
     const removeDirectives = Object.freeze([...(options.removeDirectives ?? [])]);
+    const environmentCaptures = Object.freeze(
+      plan.environmentCaptures.map(capture =>
+        functionCapture(this.runtime.session, this.id, this.event.scopeId, capture),
+      ),
+    );
     return Object.freeze({
       captures,
       binding: plan.nameBinding
@@ -447,32 +503,375 @@ export class NodePathImpl implements NativeNodePath {
         ),
       ),
       unsupportedWithEnvironment: plan.environmentUnsupported ?? null,
+      environmentRequirements: Object.freeze({
+        homeObject: plan.environment.needsHomeObject && !plan.environment.home,
+        evaluatedName: plan.dynamicName,
+      }),
       unsupported: plan.unsupported ?? null,
       unsupportedWithClosure: plan.closureUnsupported ?? null,
       emit: (
         configuration: Pick<FunctionExtractionOptions, 'closure'> | FunctionEnvironmentOptions = {},
       ) =>
         'mode' in configuration
-          ? this.emitEnvironmentExtraction(plan, removeDirectives, configuration)
+          ? this.emitEnvironmentExtraction(
+              plan,
+              environmentCaptures,
+              removeDirectives,
+              configuration,
+            )
           : this.emitFunctionExtraction(plan, captures, removeDirectives, configuration),
     }) as FunctionExtractionPlan;
   }
 
+  private extractionHostDeclaration(host: { id: number } | undefined, code: Code): void {
+    if (!host)
+      throw this.buildCodeFrameError('extraction environment requires a native declaration host');
+    const session = this.runtime.session;
+    const scope = session.ownedScopeId(host.id);
+    if (scope == null) throw this.buildCodeFrameError('missing extraction declaration host');
+    makeScope(this.runtime, scope, session.scopeParentId(scope)).push(code);
+  }
+  private extractionNamePrologue(
+    scopeId: number,
+    content: Code,
+    entry?: ReturnType<NativeTransformSession['bindingRenameNamePlan']>['scopeEntry'],
+  ): void {
+    const session = this.runtime.session;
+    const metadata = session.scopeMetadata(scopeId),
+      scope = makeScope(this.runtime, scopeId, session.scopeParentId(scopeId)),
+      owner = entry
+        ? { id: entry.ownerId, type: 'SwitchStatement', start: entry.start, end: entry.end }
+        : scope.path;
+    if (!metadata || !owner || (!entry && metadata.kind !== 0 && metadata.kind !== 6))
+      throw this.buildCodeFrameError('function name preservation requires a native scope entry');
+    let state = EXTRACTION_NAME_PROLOGUES.get(session);
+    if (!state || state.phase !== session.phaseToken) {
+      state = { phase: session.phaseToken, owners: new Map() };
+      EXTRACTION_NAME_PROLOGUES.set(session, state);
+    }
+    let transaction = state.owners.get(owner.id);
+    if (!transaction) {
+      const order = this.runtime.nextOrder();
+      const start = entry?.insertion ?? metadata.start;
+      const insert: OwnedEdit = {
+        kind: 'AppendLeft',
+        copyAtStart: owner.type !== 'Program',
+        start,
+        end: start,
+        contentParts: [],
+        owner: this.runtime.owner,
+        order,
+        [EDIT_OWNER]: this.runtime.ownerIdentity,
+      };
+      const anchor: OwnedEdit = {
+        kind: 'AppendLeft',
+        start: owner.end,
+        end: owner.end,
+        content: '',
+        owner: this.runtime.owner,
+        order,
+        [EDIT_OWNER]: this.runtime.ownerIdentity,
+      };
+      transaction = { insert, parts: [] };
+      state.owners.set(owner.id, transaction);
+      this.runtime.edits.push(insert, anchor);
+      session.registerExtractionGroup(
+        owner.id,
+        order,
+        [insert, anchor],
+        { start: owner.start, end: owner.end },
+        'scope-prologue',
+      );
+    }
+    transaction.parts.push(content);
+    transaction.insert.content = undefined;
+    transaction.insert.contentParts = undefined;
+    Object.assign(
+      transaction.insert,
+      realizeContent(
+        session,
+        transaction.parts,
+        entry ? '\ncase (()=>{\n' : '\n;',
+        entry ? '\nreturn {};})():\n' : '\n',
+      ),
+    );
+  }
+  private renameForExtraction(scope: NativeScope, name: string): string {
+    return renameExtractionBinding(
+      {
+        session: this.runtime.session,
+        code: this.runtime.context.code,
+        edits: this.runtime.edits,
+        owner: this.runtime.owner,
+        ownerIdentity: this.runtime.ownerIdentity,
+        nextOrder: this.runtime.nextOrder,
+        protectReflect: scopeId =>
+          this.protectExtractionGlobal(
+            'Reflect',
+            makeScope(this.runtime, scopeId, this.runtime.session.scopeParentId(scopeId)),
+          ),
+        prologue: (scopeId, content, entry) => this.extractionNamePrologue(scopeId, content, entry),
+        restoreClass: (home, expectedName, displayName) => {
+          this.enqueueClassNameRestore(home, expectedName, displayName);
+        },
+      },
+      scope,
+      name,
+    );
+  }
+  private protectExtractionGlobal(global: string, start: NativeScope | null): void {
+    const session = this.runtime.session,
+      seen = new Set<string>();
+    for (let scope = start; scope; scope = scope.parent) {
+      const names = new Set([global, ...session.bindingNamesWithSpelling(scope.id, global)]);
+      for (const name of names) {
+        const binding = scope.getBinding(name);
+        if (!binding?.scope || binding.ambient || !binding.spaces.includes('value')) continue;
+        if (name !== global && binding.scope.id !== scope.id) continue;
+        const identity = `${binding.scope.id}:${binding.name}`;
+        if (seen.has(identity)) continue;
+        seen.add(identity);
+        if (session.bindingSpelling(binding.scope.id, binding.name) === global)
+          this.renameForExtraction(binding.scope, binding.name);
+      }
+    }
+    session.reserveInternalUid(global);
+  }
+
+  private extractionContextName(
+    context: NativeExtractionContextualKey,
+    allocationId = this.id,
+  ): Code {
+    const session = this.runtime.session;
+    this.validateExtractionContext(context);
+    let state = EXTRACTION_CONTEXT_KEYS.get(session);
+    if (!state || state.phase !== session.phaseToken) {
+      state = { phase: session.phaseToken, names: new Map() };
+      EXTRACTION_CONTEXT_KEYS.set(session, state);
+    }
+    const existing = state.names.get(context.ownerId);
+    if (existing) return existing;
+    const code = this.runtime.context.code;
+    const base = { code, generateUid: (name: string) => session.generateInternalUid(name) };
+    const key = makeSourceFragment(session, context.keyRange.start, context.keyRange.end);
+    let recipe:
+      | ReturnType<typeof createClassContextualKey>
+      | ReturnType<typeof createClassFieldContextualKey>;
+    let extra: OwnedEdit | undefined;
+    const order = this.runtime.nextOrder();
+    if (context.ownerKind === 'class-field') {
+      if (context.outerClassId == null)
+        throw this.buildCodeFrameError('class-field name requires native enclosing class identity');
+      const outer = session.classExtractionHomePlan(context.outerClassId);
+      if (!outer.home) throw this.buildCodeFrameError('missing enclosing class home');
+      const reference = this.extractionClassReference(outer.home, allocationId);
+      recipe = createClassFieldContextualKey(key, 'Reflect', {
+        ...base,
+        classReference: reference,
+        generatePrivateUid: name => {
+          const uid = session.generateExtractionPrivateUid(allocationId, name);
+          session.reserveInternalUid(uid);
+          return uid;
+        },
+      });
+      extra = {
+        kind: 'AppendLeft',
+        copyAtStart: true,
+        start: outer.insertion,
+        end: outer.insertion,
+        ...realizeContent(session, recipe.initialization),
+        owner: this.runtime.owner,
+        order,
+        [EDIT_OWNER]: this.runtime.ownerIdentity,
+      };
+      PENDING_EXTRACTION_CLASS_CONTENTS.set(extra, recipe.initialization);
+      EXTRACTION_ADDITION_ARRAYS.set(extra, this.runtime.edits);
+      let pending = PENDING_EXTRACTION_CLASS_EDITS.get(session);
+      if (!pending || pending.phase !== session.phaseToken) {
+        pending = { phase: session.phaseToken, edits: new Map() };
+        PENDING_EXTRACTION_CLASS_EDITS.set(session, pending);
+      }
+      const additions = pending.edits.get(outer.id) ?? [];
+      additions.push(extra);
+      pending.edits.set(outer.id, additions);
+    } else recipe = createClassContextualKey(key, 'Reflect', base);
+    this.extractionHostDeclaration(context.host, recipe.declaration);
+    const edit: OwnedEdit = {
+      kind: 'Replace',
+      start: context.keyRange.start,
+      end: context.keyRange.end,
+      selfCopy: true,
+      ...realizeContent(session, context.computed ? recipe.key : code.template`[${recipe.key}]`),
+      owner: this.runtime.owner,
+      order,
+      [EDIT_OWNER]: this.runtime.ownerIdentity,
+    };
+    const anchor: OwnedEdit = {
+      kind: 'AppendLeft',
+      start: context.ownerEnd,
+      end: context.ownerEnd,
+      content: '',
+      owner: this.runtime.owner,
+      order,
+      [EDIT_OWNER]: this.runtime.ownerIdentity,
+    };
+    const group = [edit, anchor, ...(extra ? [extra] : [])];
+    this.runtime.edits.push(...group);
+    session.registerExtractionGroup(context.ownerId, order, group, {
+      start: context.ownerStart,
+      end: context.ownerEnd,
+    });
+    state.names.set(context.ownerId, recipe.name);
+    return recipe.name;
+  }
+
+  private extractionClassReference(home: NativeExtractionHome, allocationId = this.id): Code {
+    this.validateExtractionHome(home);
+    const session = this.runtime.session;
+    const code = this.runtime.context.code;
+    if (home.classNameBinding) {
+      const binding = home.classNameBinding;
+      const name = session.bindingSpelling(binding.scopeId, binding.name);
+      const owned = session.ownedScopeId(this.id) ?? this.event.scopeId;
+      const access = this.type === 'Class' ? owned : (session.scopeParentId(owned) ?? owned);
+      let scope: NativeScope | null =
+        home.classId === this.id
+          ? null
+          : makeScope(this.runtime, access, session.scopeParentId(access));
+      const seen = new Set<number>();
+      for (; scope; scope = scope.parent) {
+        const shadow = scope.getBinding(name);
+        if (!shadow?.scope || shadow.scope.id === binding.scopeId || seen.has(shadow.scope.id))
+          continue;
+        seen.add(shadow.scope.id);
+        if (session.bindingSpelling(shadow.scope.id, shadow.name) !== name) continue;
+        this.renameForExtraction(shadow.scope, shadow.name);
+      }
+      return makeBindingReference(session, binding.scopeId, binding.name);
+    }
+    if (home.classNameInsertion == null)
+      throw this.buildCodeFrameError('anonymous class requires native name insertion metadata');
+    const state = anonymousExtractionClassNames(session);
+    const existing = state.names.get(home.classId);
+    if (existing && state.installed.has(home.classId)) return existing;
+    const name = existing ?? session.generateInternalUid('extractedClass');
+    state.names.set(home.classId, name);
+    state.installed.add(home.classId);
+    const header: OwnedEdit = {
+      kind: 'AppendLeft',
+      copyAtStart: true,
+      start: home.classNameInsertion,
+      end: home.classNameInsertion,
+      content: ` ${name}`,
+      owner: this.runtime.owner,
+      order: this.runtime.nextOrder(),
+      [EDIT_OWNER]: this.runtime.ownerIdentity,
+    };
+    this.runtime.edits.push(header);
+    EXTRACTION_ADDITION_ARRAYS.set(header, this.runtime.edits);
+    const finalName = home.inferredClassNameDynamic
+      ? home.classContextualKey
+        ? this.extractionContextName(home.classContextualKey, allocationId)
+        : (() => {
+            throw this.buildCodeFrameError(
+              'anonymous class requires its evaluated contextual name',
+            );
+          })()
+      : home.inferredClassNameBinding
+        ? code.template`"${makeBindingNameReference(session, home.inferredClassNameBinding.scopeId, home.inferredClassNameBinding.name)}"`
+        : code.stringLiteral(home.inferredClassName ?? '');
+    this.enqueueClassNameRestore(home, name, finalName);
+    let pending = PENDING_EXTRACTION_CLASS_EDITS.get(session);
+    if (!pending || pending.phase !== session.phaseToken) {
+      pending = { phase: session.phaseToken, edits: new Map() };
+      PENDING_EXTRACTION_CLASS_EDITS.set(session, pending);
+    }
+    pending.edits.set(home.classId, [...(pending.edits.get(home.classId) ?? []), header]);
+    return name;
+  }
+
+  private validateExtractionContext(
+    context: NativeExtractionContextualKey,
+    seen = new Set<number>(),
+  ): void {
+    const session = this.runtime.session;
+    if (!context.host || session.ownedScopeId(context.host.id) == null)
+      throw this.buildCodeFrameError('extraction environment requires a native declaration host');
+    if (context.ownerKind === 'class-field') {
+      if (context.outerClassId == null)
+        throw this.buildCodeFrameError('class-field name requires native enclosing class identity');
+      const home = session.classExtractionHomePlan(context.outerClassId).home;
+      if (!home) throw this.buildCodeFrameError('missing enclosing class home');
+      this.validateExtractionHome(home, seen);
+    }
+  }
+  private validateExtractionHome(home: NativeExtractionHome, seen = new Set<number>()): void {
+    if (seen.has(home.classId)) throw this.buildCodeFrameError('cyclic native class home');
+    seen.add(home.classId);
+    if (!home.classNameBinding) {
+      if (home.classNameInsertion == null)
+        throw this.buildCodeFrameError('anonymous class requires native name insertion metadata');
+      if (home.inferredClassNameDynamic) {
+        if (!home.classContextualKey)
+          throw this.buildCodeFrameError('anonymous class requires its evaluated contextual name');
+        this.validateExtractionContext(home.classContextualKey, seen);
+      }
+    }
+    seen.delete(home.classId);
+  }
+
+  private enqueueClassNameRestore(
+    home: NativeExtractionHome,
+    name: string,
+    finalName: Code,
+  ): OwnedEdit {
+    const session = this.runtime.session,
+      code = this.runtime.context.code;
+    const descriptor = session.generateInternalUid('classNameDescriptor');
+    const ownValue = session.generateInternalUid('classNameValue');
+    const value = code.template`static {const ${descriptor}=Reflect.getOwnPropertyDescriptor(this,'name'),${ownValue}=${descriptor}&&Reflect.getOwnPropertyDescriptor(${descriptor},'value');if(${ownValue}&&${ownValue}.value===${code.stringLiteral(name)}&&!${descriptor}.writable&&!${descriptor}.enumerable&&${descriptor}.configurable)Reflect.defineProperty(this,'name',{__proto__:null,value:${finalName},configurable:true});}`;
+    const edit: OwnedEdit = {
+      kind: 'AppendLeft',
+      copyAtStart: true,
+      start: home.classInsertion,
+      end: home.classInsertion,
+      ...realizeContent(session, value),
+      owner: this.runtime.owner,
+      order: this.runtime.nextOrder(),
+      [EDIT_OWNER]: this.runtime.ownerIdentity,
+    };
+    PENDING_EXTRACTION_CLASS_CONTENTS.set(edit, value);
+    EXTRACTION_ADDITION_ARRAYS.set(edit, this.runtime.edits);
+    let pending = PENDING_EXTRACTION_CLASS_EDITS.get(session);
+    if (!pending || pending.phase !== session.phaseToken) {
+      pending = { phase: session.phaseToken, edits: new Map() };
+      PENDING_EXTRACTION_CLASS_EDITS.set(session, pending);
+    }
+    const additions = pending.edits.get(home.classId) ?? [];
+    additions.push(edit);
+    pending.edits.set(home.classId, additions);
+    this.runtime.edits.push(edit);
+    return edit;
+  }
+
   private emitEnvironmentExtraction(
     plan: ReturnType<NativeTransformSession['functionExtractionPlan']>,
+    captures: readonly FunctionCapture[],
     removeDirectives: readonly string[],
     options: FunctionEnvironmentOptions,
   ): EnvironmentExtractedFunction {
     this.runtime.session.assertActive(this.runtime.phaseToken);
-    if (options.mode !== 'environment') throw this.buildCodeFrameError('invalid extraction mode');
-    if (plan.environmentUnsupported) throw this.buildCodeFrameError(plan.environmentUnsupported);
-    this.runtime.session.validateExtractionClosure(this.id, options.environment.parameter);
-    this.runtime.session.reserveInternalUid(options.environment.parameter);
-    const parameter = options.environment.parameter;
-    const captures = Object.freeze(
-      plan.environmentCaptures.map(capture =>
-        functionCapture(this.runtime.session, this.id, this.event.scopeId, capture),
-      ),
+    const failure = plan.environmentUnsupported;
+    if (failure) throw this.buildCodeFrameError(failure);
+    {
+      if (options.mode !== 'environment') throw this.buildCodeFrameError('invalid extraction mode');
+      this.runtime.session.validateExtractionClosure(this.id, options.environment.parameter);
+      this.runtime.session.reserveInternalUid(options.environment.parameter);
+    }
+    const nameWrapper = functionExtractionNameWrapper(
+      this.runtime.session,
+      this.id,
+      plan.nameBinding ?? plan.inferredNameBinding,
     );
     const parts: (
       | string
@@ -480,7 +879,69 @@ export class NodePathImpl implements NativeNodePath {
       | SourceFragment
       | BindingReferenceFragment
       | CopiedExpression
-    )[] = [makePhaseAnchor(this.runtime.session), `(${parameter})=>`];
+    )[] = [makePhaseAnchor(this.runtime.session)];
+    const parameter = options.environment.parameter;
+    const nameParameter =
+      plan.dynamicName || plan.methodKind != null
+        ? this.runtime.session.generateInternalUid('functionName')
+        : undefined;
+    const defaultMethodName =
+      plan.methodKind === 'get' || plan.methodKind === 'set'
+        ? `${plan.methodKind} ${plan.inferredName ?? ''}`
+        : (plan.inferredName ?? '');
+    const temporaries = new Map<string, string>();
+    const temporary = (identity: string) => {
+      let name = temporaries.get(identity);
+      if (!name) {
+        name = this.runtime.session.generateInternalUid('chain');
+        temporaries.set(identity, name);
+      }
+      return name;
+    };
+    const requiredIntrinsics = new Set(
+      plan.environment.bridges
+        .flatMap(bridge => [...bridge.parts, ...(bridge.homeParts ?? [])])
+        .concat(plan.environment.rewrites.flatMap(rewrite => rewrite.parts))
+        .flatMap(part => (part.intrinsic ? [part.intrinsic] : [])),
+    );
+    const intrinsicNames = [
+      'apply',
+      'keys',
+      'prototype',
+      'get',
+      'set',
+      'typeError',
+      'referenceError',
+      'superSemantics',
+      'superReference',
+    ].filter(name => requiredIntrinsics.has(name));
+    const intrinsicBase = captures.length + plan.environment.bridges.length;
+    const needsReferenceError = requiredIntrinsics.has('referenceError');
+    const needsProtection =
+      plan.environment.needsApply ||
+      plan.environment.needsKeys ||
+      plan.environment.needsHomeObject ||
+      intrinsicNames.length > 0;
+    let activateProbe = () => {};
+    const commonDependency = needsProtection
+      ? makeCodeDependency(this.runtime.session, () => {
+          const owned = this.runtime.session.ownedScopeId(this.id) ?? this.event.scopeId;
+          const home = this.runtime.session.scopeParentId(owned);
+          for (const global of [
+            ...(plan.environment.needsHomeObject ? ['Reflect', 'TypeError'] : ['Reflect']),
+            ...(needsReferenceError ? ['ReferenceError'] : []),
+          ]) {
+            const scope =
+              home == null
+                ? null
+                : makeScope(this.runtime, home, this.runtime.session.scopeParentId(home));
+            this.protectExtractionGlobal(global, scope);
+          }
+          activateProbe();
+        })
+      : undefined;
+    if (commonDependency) parts.push(commonDependency);
+    type NativePart = (typeof plan.environment.rewrites)[number]['parts'][number];
     const sortedRewrites = [...plan.environment.rewrites].sort(
       (a, b) => a.start - b.start || b.end - a.end,
     );
@@ -490,8 +951,8 @@ export class NodePathImpl implements NativeNodePath {
       if (mode === 'snapshot') return sortedRewrites;
       const session = this.runtime.session;
       if (rewriteVersion === session.extractionCopyVersion) return composedRewrites;
-      const boundaries = session.extractionCopyBoundaries(this.id);
-      const intervals = session.traversalIntervals();
+      const boundaries = session.extractionCopyBoundaries(this.id),
+        intervals = session.traversalIntervals();
       composedRewrites = sortedRewrites.filter(rewrite => {
         const enter = intervals[rewrite.nodeId * 2],
           exit = intervals[rewrite.nodeId * 2 + 1];
@@ -508,57 +969,90 @@ export class NodePathImpl implements NativeNodePath {
       rewriteVersion = session.extractionCopyVersion;
       return composedRewrites;
     };
-    const copy = (start: number, end: number) => {
-      if (end <= start) return;
-      parts.push(
-        makeStructuredCode(this.runtime.session, mode => {
-          const target: typeof parts = [];
-          const rewrites = sourceRewrites(mode);
-          let cursor = start;
-          let left = 0,
-            right = rewrites.length;
-          while (left < right) {
-            const mid = (left + right) >>> 1;
-            if (rewrites[mid].start < start) left = mid + 1;
-            else right = mid;
-          }
-          for (let index = left; index < rewrites.length && rewrites[index].start < end; index++) {
-            const rewrite = rewrites[index];
-            if (rewrite.start < cursor || rewrite.end > end) continue;
-            if (rewrite.start > cursor)
-              target.push(makeSourceFragment(this.runtime.session, cursor, rewrite.start));
-            for (const part of rewrite.parts) {
-              if (part.text != null) target.push(part.text);
-              else if (part.capture != null) target.push(`${parameter}[${part.capture}]`);
-              else if (part.start != null && part.end != null)
-                target.push(makeSourceFragment(this.runtime.session, part.start, part.end));
-              else throw this.buildCodeFrameError('invalid captured reference recipe');
-            }
-            cursor = rewrite.end;
-          }
-          if (cursor < end) target.push(makeSourceFragment(this.runtime.session, cursor, end));
-          return target;
-        }),
-      );
+    const renderSection = (
+      start: number,
+      end: number,
+      mode: 'compose' | 'snapshot',
+    ): typeof parts => {
+      const target: typeof parts = [];
+      const rewrites = sourceRewrites(mode);
+      const renderParts = (
+        target: typeof parts,
+        recipe: readonly NativePart[],
+        excluded?: object,
+      ) => {
+        for (const part of recipe) {
+          if (part.text != null) target.push(part.text);
+          else if (part.temporary != null) target.push(temporary(part.temporary));
+          else if (part.capture != null) target.push(`${parameter}[${part.capture}]`);
+          else if (part.bridge != null)
+            target.push(`${parameter}[${captures.length + part.bridge}]`);
+          else if (part.intrinsic && intrinsicNames.includes(part.intrinsic))
+            target.push(`${parameter}[${intrinsicBase + intrinsicNames.indexOf(part.intrinsic)}]`);
+          else if (part.start != null && part.end != null)
+            copyInto(target, part.start, part.end, excluded);
+        }
+      };
+      const copyInto = (target: typeof parts, start: number, end: number, excluded?: object) => {
+        let cursor = start;
+        let left = 0,
+          right = rewrites.length;
+        while (left < right) {
+          const mid = (left + right) >>> 1;
+          if (rewrites[mid].start < start) left = mid + 1;
+          else right = mid;
+        }
+        for (let at = left; at < rewrites.length && rewrites[at].start <= end; at++) {
+          const rewrite = rewrites[at];
+          if (rewrite === excluded || rewrite.end > end || rewrite.start < cursor) continue;
+          if (rewrite.start > cursor)
+            target.push(makeSourceFragment(this.runtime.session, cursor, rewrite.start));
+          renderParts(target, rewrite.parts, rewrite);
+          cursor = rewrite.end;
+        }
+        if (end > cursor) target.push(makeSourceFragment(this.runtime.session, cursor, end));
+      };
+      copyInto(target, start, end);
+      return target;
     };
+    const copy = (start: number, end: number) => {
+      parts.push(makeStructuredCode(this.runtime.session, mode => renderSection(start, end, mode)));
+    };
+    parts.push(
+      `(${parameter}${nameParameter ? `,${nameParameter}${!plan.dynamicName && plan.methodKind != null ? `=${JSON.stringify(defaultMethodName)}` : ''}` : ''})=>`,
+    );
     if (plan.strict) parts.push('(function(){"use strict";return ');
+    if (plan.nameBinding && nameWrapper) parts.push(nameWrapper.prefix);
+    const method = plan.methodKind != null;
     const inferredName = !plan.name ? plan.inferredName : undefined;
-    const nameParts: (string | BindingReferenceFragment)[] = plan.inferredNameBinding
-      ? [
-          '"',
-          makeBindingNameReference(
+    const inferredReference =
+      inferredName != null && plan.inferredNameBinding
+        ? makeBindingNameReference(
             this.runtime.session,
             plan.inferredNameBinding.scopeId,
             plan.inferredNameBinding.name,
-          ),
-          '"',
-        ]
-      : [JSON.stringify(inferredName)];
-    if (inferredName != null) parts.push('({[', ...nameParts, ']:');
-    parts.push(
-      `${plan.async ? 'async ' : ''}${plan.arrow ? '' : `function${plan.generator ? '*' : ''}`}`,
-    );
-    if (plan.nameRange) {
+          )
+        : undefined;
+    const inferredKey = () =>
+      nameParameter
+        ? [nameParameter]
+        : inferredReference
+          ? ['"', inferredReference, '"']
+          : [JSON.stringify(inferredName)];
+    const methodName =
+      plan.methodKind === 'get' || plan.methodKind === 'set'
+        ? `${plan.methodKind} ${plan.inferredName ?? ''}`
+        : (plan.inferredName ?? '');
+    const methodKey = nameParameter ?? JSON.stringify(methodName);
+    if (method)
+      parts.push(`({${plan.async ? 'async ' : ''}${plan.generator ? '*' : ''}[${methodKey}]`);
+    else {
+      if (inferredName != null || nameParameter) parts.push('({[', ...inferredKey(), ']:');
+      parts.push(
+        `${plan.async ? 'async ' : ''}${plan.arrow ? '' : `function${plan.generator ? '*' : ''}`}`,
+      );
+    }
+    if (!method && plan.nameRange) {
       parts.push(' ');
       copy(plan.nameRange.start, plan.nameRange.end);
     }
@@ -574,29 +1068,202 @@ export class NodePathImpl implements NativeNodePath {
       if (!removeDirectives.includes(directive.value)) copy(directive.start, directive.end);
       cursor = directive.end;
     }
+    if (plan.environment.temporaries.length)
+      parts.push(`\n;let ${plan.environment.temporaries.map(temporary).join(',')};\n`);
     copy(cursor, plan.body.end);
     parts.push('\n}');
-    if (inferredName != null) parts.push('})[', ...nameParts, ']');
+    if (method) parts.push(`})[${methodKey}]`);
+    else if (inferredName != null || nameParameter) parts.push('})[', ...inferredKey(), ']');
+    if (plan.nameBinding && nameWrapper) parts.push(nameWrapper.suffix);
     if (plan.strict) parts.push(';})()');
     const code: CompositeFragment = Object.freeze({
       kind: 'composite',
       parts: Object.freeze(parts),
     });
     const expectedCode = realizeContent(this.runtime.session, code);
+    let probe = EXTRACTION_SUPER_PROBES.get(this.runtime.session);
+    if (requiredIntrinsics.has('superSemantics') || requiredIntrinsics.has('superReference')) {
+      if (!plan.environment.superSemanticsProbe)
+        throw this.buildCodeFrameError('missing native super semantics helper');
+      if (!probe || probe.phase !== this.runtime.session.phaseToken) {
+        probe = {
+          phase: this.runtime.session.phaseToken,
+          name: this.runtime.session.generateInternalUid('superSemantics'),
+        };
+        EXTRACTION_SUPER_PROBES.set(this.runtime.session, probe);
+      }
+      if (requiredIntrinsics.has('superReference') && !probe.reference) {
+        if (!plan.environment.superReferenceFactory)
+          throw this.buildCodeFrameError('missing native super reference helper');
+        probe.reference = this.runtime.session.generateInternalUid('superReference');
+      }
+      const sharedProbe = probe;
+      activateProbe = () => {
+        if (!sharedProbe.edit) {
+          const before = this.runtime.edits.length;
+          this.runtime.context.prependToProgram(
+            this.runtime.context.code
+              .template`const ${sharedProbe.name}=(${plan.environment.superSemanticsProbe!})(Reflect.getPrototypeOf,Reflect.setPrototypeOf);`,
+          );
+          sharedProbe.edit = this.runtime.edits[before] as OwnedEdit;
+        }
+        if (requiredIntrinsics.has('superReference') && !sharedProbe.referenceActive) {
+          if (
+            !plan.environment.superReferenceFactory ||
+            !sharedProbe.edit ||
+            sharedProbe.edit.content == null
+          )
+            throw this.buildCodeFrameError('missing native super reference helper');
+          sharedProbe.edit.content += `const ${sharedProbe.reference}=(${plan.environment.superReferenceFactory})(${sharedProbe.name},Reflect.getPrototypeOf,Reflect.get,Reflect.set,Reflect.ownKeys,Reflect.apply,TypeError);`;
+          sharedProbe.referenceActive = true;
+        }
+      };
+    }
+    const intrinsicValues: Record<string, string> = {
+      apply: 'Reflect.apply',
+      keys: 'Reflect.ownKeys',
+      prototype: 'Reflect.getPrototypeOf',
+      get: 'Reflect.get',
+      set: 'Reflect.set',
+      typeError: 'TypeError',
+      referenceError: 'ReferenceError',
+      superSemantics: probe?.name ?? '',
+      superReference: probe?.reference ?? '',
+    };
+    const intrinsicLocals = new Map(
+      intrinsicNames.map(name => [name, this.runtime.session.generateInternalUid(name)]),
+    );
+    const makeEnvironment = (
+      captureCells?: readonly Code[],
+      homeObject?: Code,
+      explicitHome = false,
+    ): CompositeFragment => {
+      if (captureCells && captureCells.length !== captures.length)
+        throw this.buildCodeFrameError(
+          'environment capture cells must match the extraction capture count',
+        );
+      const helpers = [...intrinsicLocals.values()];
+      const homeName =
+        homeObject == null ? undefined : this.runtime.session.generateInternalUid('home');
+      if (homeName) helpers.push(homeName);
+      const deferred = makeStructuredCode(this.runtime.session, mode => {
+        const parent =
+          mode === 'compose'
+            ? parentExtraction(this.runtime.session, this.id, this.event.scopeId)
+            : undefined;
+        const parentPlan = parent?.environment ? parent.plan : undefined;
+        const parentBridges = plan.environment.bridges.map(bridge =>
+          !explicitHome && parentPlan
+            ? (parent!.bridges.get(bridge.sourceId)?.get(bridge.sourceRole) ?? -1)
+            : -1,
+        );
+        const environmentParts: typeof parts = [
+          makePhaseAnchor(this.runtime.session),
+          ...(commonDependency ? [commonDependency] : []),
+          ...(helpers.length ? [`((${helpers.join(',')})=>[`] : ['[']),
+        ];
+        const append = (value: Code) => {
+          const code = this.runtime.context.code.template`${value}`;
+          if (typeof code === 'string') environmentParts.push(code);
+          else if ('kind' in code && code.kind === 'composite')
+            environmentParts.push(...code.parts);
+          else environmentParts.push(code);
+        };
+        {
+          captures.forEach((capture, index) => {
+            if (index) environmentParts.push(',');
+            if (captureCells) {
+              environmentParts.push('(');
+              append(captureCells[index]!);
+              environmentParts.push(')');
+              return;
+            }
+            append(capture.cell);
+          });
+          plan.environment.bridges.forEach((bridge, index) => {
+            if (captures.length || index) environmentParts.push(',');
+            if (parentBridges[index]! >= 0) {
+              environmentParts.push(
+                `${parent!.parameter}[${parentPlan!.environmentCaptures.length + parentBridges[index]!}]`,
+              );
+              return;
+            }
+            const recipe = homeObject != null && bridge.homeParts ? bridge.homeParts : bridge.parts;
+            for (const part of recipe) {
+              if (part.text != null) environmentParts.push(part.text);
+              else if (part.intrinsic === 'home' && homeName) environmentParts.push(homeName);
+              else if (part.intrinsic && intrinsicLocals.has(part.intrinsic))
+                environmentParts.push(intrinsicLocals.get(part.intrinsic)!);
+              else if (part.start != null && part.end != null)
+                environmentParts.push(
+                  makeSourceFragment(this.runtime.session, part.start, part.end),
+                );
+              else throw this.buildCodeFrameError('invalid home environment bridge');
+            }
+          });
+        }
+        for (const [index, name] of intrinsicNames.entries()) {
+          if (captures.length || plan.environment.bridges.length || index)
+            environmentParts.push(',');
+          environmentParts.push(intrinsicLocals.get(name)!);
+        }
+        if (helpers.length) {
+          environmentParts.push('])(');
+          intrinsicNames.forEach((name, index) => {
+            if (index) environmentParts.push(',');
+            environmentParts.push(intrinsicValues[name]!);
+          });
+          if (homeObject != null) {
+            if (intrinsicNames.length) environmentParts.push(',');
+            environmentParts.push('(');
+            if (
+              !explicitHome &&
+              plan.environment.bridges.every(
+                (bridge, index) => !bridge.homeParts || parentBridges[index]! >= 0,
+              )
+            )
+              environmentParts.push('void 0');
+            else append(homeObject);
+            environmentParts.push(')');
+          }
+          environmentParts.push(')');
+        } else environmentParts.push(']');
+        return environmentParts;
+      });
+      return Object.freeze({ kind: 'composite' as const, parts: Object.freeze([deferred]) });
+    };
+    const homeFact = !plan.requiresContainer ? plan.environment.home : undefined;
+    let inferredHomeObject: Code | undefined;
+    if (homeFact) {
+      const state = homeFact.classNameBinding
+        ? undefined
+        : anonymousExtractionClassNames(this.runtime.session);
+      const snapshotReference = homeFact.classNameBinding
+        ? makeBindingReference(
+            this.runtime.session,
+            homeFact.classNameBinding.scopeId,
+            homeFact.classNameBinding.name,
+          )
+        : (state!.names.get(homeFact.classId) ??
+          this.runtime.session.generateInternalUid('extractedClass'));
+      if (state) state.names.set(homeFact.classId, snapshotReference as string);
+      let activeReference: Code | undefined;
+      const dependency = makeCodeDependency(this.runtime.session, () => {
+        activeReference = this.extractionClassReference(homeFact);
+      });
+      const reference = makeStructuredCode(this.runtime.session, mode => [
+        mode === 'compose' ? (activeReference ?? snapshotReference) : snapshotReference,
+      ]);
+      inferredHomeObject = this.runtime.context.code
+        .template`${dependency}${reference}${homeFact.static ? '' : '.prototype'}`;
+    }
+    const environment = makeEnvironment(undefined, inferredHomeObject);
     let installed = false;
     const claim = () => {
+      markFunctionExtractionName(this.runtime.session, this.id);
       installed = true;
     };
-    const handle: EnvironmentHandle = {
-      path: this,
-      phase: this.runtime.phaseToken,
-      plan,
-      expected: expectedCode,
-      claimed: () => installed,
-      claim,
-    };
-    ENVIRONMENT_FACTORY_HANDLES.set(code, handle);
-    ENVIRONMENT_FACTORY_MARKERS.set(parts[0] as CodeFragment, { handle, parts: code.parts });
+    EXTRACTION_NAME_PRODUCTS.set(code, { path: this, claim });
     type Operation = {
       replacement: Code;
       declaration: Code;
@@ -605,6 +1272,11 @@ export class NodePathImpl implements NativeNodePath {
     };
     const validateOperation = (
       operation: Pick<Operation, 'declaration' | 'placement' | 'target'>,
+      internalTarget?: {
+        id: number;
+        start: number;
+        end: number;
+      },
     ) => {
       this.runtime.session.assertActive(this.runtime.phaseToken);
       if (
@@ -614,8 +1286,8 @@ export class NodePathImpl implements NativeNodePath {
       )
         throw this.buildCodeFrameError('invalid extraction placement');
       if (installed) throw this.buildCodeFrameError('extracted function was already hoisted');
-      const target = operation.target ?? this;
-      {
+      const target = internalTarget ?? operation.target ?? this;
+      if (!internalTarget) {
         if (!(target instanceof NodePathImpl) || target.runtime.session !== this.runtime.session)
           throw this.buildCodeFrameError('extraction target must be a path from the same phase');
         this.runtime.session.assertActive(target.runtime.phaseToken);
@@ -631,7 +1303,6 @@ export class NodePathImpl implements NativeNodePath {
           'method extraction requires its enclosing property or method as the hoist target',
         );
       const realized = realizeContent(this.runtime.session, operation.declaration);
-
       if (
         !realizedContentText(realized, this.runtime.session.source).includes(
           realizedContentText(expectedCode, this.runtime.session.source),
@@ -643,8 +1314,25 @@ export class NodePathImpl implements NativeNodePath {
         );
       return target;
     };
-    const commit = (operation: Operation) => {
-      const target = validateOperation(operation);
+    const commit = (
+      operation: Operation,
+      internal?: {
+        target: {
+          id: number;
+          start: number;
+          end: number;
+        };
+        initialization?: {
+          start: number;
+          code: Code;
+        };
+        header?: {
+          start: number;
+          code: Code;
+        };
+      },
+    ) => {
+      const target = validateOperation(operation, internal?.target);
       const replacement = realizeContent(this.runtime.session, operation.replacement);
       const before = this.runtime.edits.length;
       if (operation.placement === 'end')
@@ -663,6 +1351,22 @@ export class NodePathImpl implements NativeNodePath {
       };
       this.runtime.edits.push(replacementEdit);
       const grouped: OwnedEdit[] = [insertion as OwnedEdit, replacementEdit];
+      for (const addition of [internal?.header, internal?.initialization]) {
+        if (!addition) continue;
+        const edit: OwnedEdit = {
+          kind: 'AppendLeft',
+          copyAtStart: true,
+          start: addition.start,
+          end: addition.start,
+          ...realizeContent(this.runtime.session, addition.code),
+          owner: this.runtime.owner,
+          order: insertion.order,
+          [EDIT_OWNER]: this.runtime.ownerIdentity,
+        };
+        this.runtime.edits.push(edit);
+        grouped.push(edit);
+      }
+      markFunctionExtractionName(this.runtime.session, this.id);
       this.runtime.session.registerExtractionGroup(
         target.id,
         insertion.order!,
@@ -673,65 +1377,95 @@ export class NodePathImpl implements NativeNodePath {
       );
       installed = true;
     };
+    const instantiate = (
+      factory: Code,
+      configuration?: {
+        captures?: readonly Code[];
+        homeObject?: Code;
+        name?: Code;
+      },
+    ): Code => {
+      this.runtime.session.assertActive(this.runtime.phaseToken);
+      if (
+        plan.environment.needsHomeObject &&
+        !inferredHomeObject &&
+        configuration?.homeObject == null
+      )
+        throw this.buildCodeFrameError(
+          'method environments with super require owner-level installation',
+        );
+      if (plan.dynamicName && configuration?.name == null)
+        throw this.buildCodeFrameError(
+          'computed function extraction requires its evaluated function name',
+        );
+      const home = configuration
+        ? makeEnvironment(
+            configuration.captures,
+            configuration.homeObject ?? inferredHomeObject,
+            configuration.homeObject != null,
+          )
+        : environment;
+      return configuration?.name == null
+        ? this.runtime.context.code.template`(${factory})(${home})`
+        : this.runtime.context.code.template`(${factory})(${home},(${configuration.name}))`;
+    };
+    const extracted = {
+      ...{
+        mode: 'environment' as const,
+        environment,
+        instantiate,
+      },
+      code,
+      captures: Object.freeze(captures.map(capture => capture.name)),
+      hoist: commit,
+    };
+    Object.defineProperty(extracted, 'environment', {
+      get: () => {
+        this.runtime.session.assertActive(this.runtime.phaseToken);
+        if (plan.environment.needsHomeObject && !inferredHomeObject)
+          throw this.buildCodeFrameError('supply homeObject through instantiate');
+        return environment;
+      },
+    });
+    Object.freeze(extracted);
     const contexts = extractionContexts(this.runtime.session);
-    const entries = contexts.get(this.id) ?? [];
+    const sameNode = contexts.get(this.id) ?? [];
     const captureIndices = new Map<number, Map<string, number>>();
     plan.environmentCaptures.forEach((capture, index) => {
       const names = captureIndices.get(capture.scopeId) ?? new Map<string, number>();
       names.set(capture.name, index);
       captureIndices.set(capture.scopeId, names);
     });
-    entries.push({
+    const bridgeIndices = new Map<number, Map<string, number>>();
+    plan.environment.bridges.forEach((bridge, index) => {
+      const roles = bridgeIndices.get(bridge.sourceId) ?? new Map<string, number>();
+      roles.set(bridge.sourceRole, index);
+      bridgeIndices.set(bridge.sourceId, roles);
+    });
+    sameNode.push({
       id: this.id,
       parameter,
       environment: true,
+      plan,
       captures: captureIndices,
+      bridges: bridgeIndices,
       claimed: () => installed,
     });
-    contexts.set(this.id, entries);
-    const makeEnvironment = (captureCells?: readonly Code[]): CompositeFragment => {
-      this.runtime.session.assertActive(this.runtime.phaseToken);
-      if (captureCells && captureCells.length !== captures.length)
-        throw this.buildCodeFrameError(
-          'environment capture cells must match the extraction capture count',
-        );
-      for (const cell of captureCells ?? []) validateCodePhase(this.runtime.session, cell);
-      const deferred = makeStructuredCode(this.runtime.session, () => {
-        const result: typeof parts = [makePhaseAnchor(this.runtime.session), '['];
-        captures.forEach((capture, index) => {
-          if (index) result.push(',');
-          const value = captureCells?.[index] ?? capture.cell;
-          const fragment = this.runtime.context.code.template`(${value})`;
-          if (typeof fragment === 'string') result.push(fragment);
-          else if ('kind' in fragment && fragment.kind === 'composite')
-            result.push(...fragment.parts);
-          else result.push(fragment);
-        });
-        result.push(']');
-        return result;
-      });
-      return Object.freeze({ kind: 'composite', parts: Object.freeze([deferred]) });
-    };
-    const environment = makeEnvironment();
-    const instantiate = (factory: Code, options?: { captures?: readonly Code[] }): Code => {
-      this.runtime.session.assertActive(this.runtime.phaseToken);
-      validateCodePhase(this.runtime.session, factory);
-      const home = options?.captures ? makeEnvironment(options.captures) : environment;
-      return this.runtime.context.code.template`(${factory})(${home})`;
-    };
-    const session = this.runtime.session,
-      phase = this.runtime.phaseToken;
-    return Object.freeze({
-      mode: 'environment' as const,
-      get environment() {
-        session.assertActive(phase);
-        return environment;
-      },
-      instantiate,
-      code,
-      captures: Object.freeze(captures.map(capture => capture.name)),
-      hoist: commit,
-    });
+    contexts.set(this.id, sameNode);
+    {
+      const handle: EnvironmentHandle = {
+        path: this,
+        phase: this.runtime.phaseToken,
+        plan,
+        expected: expectedCode,
+        claimed: () => installed,
+        claim,
+      };
+      ENVIRONMENT_HANDLES.set(extracted as EnvironmentExtractedFunction, handle);
+      ENVIRONMENT_FACTORY_HANDLES.set(code, handle);
+      ENVIRONMENT_FACTORY_MARKERS.set(parts[0] as CodeFragment, { handle, parts: code.parts });
+    }
+    return extracted;
   }
 
   private emitFunctionExtraction(
@@ -761,6 +1495,12 @@ export class NodePathImpl implements NativeNodePath {
     const copy = (start: number, end: number) => {
       if (end > start) parts.push(makeSourceFragment(this.runtime.session, start, end));
     };
+    const nameWrapper = functionExtractionNameWrapper(
+      this.runtime.session,
+      this.id,
+      plan.nameBinding ?? plan.inferredNameBinding,
+    );
+    if (nameWrapper) parts.push(nameWrapper.prefix);
     if (plan.strict) parts.push('(function(){"use strict";return ');
     parts.push(
       `${plan.async ? 'async ' : ''}${plan.arrow ? '' : `function${plan.generator ? '*' : ''}`}`,
@@ -810,12 +1550,18 @@ export class NodePathImpl implements NativeNodePath {
     copy(cursor, plan.body.end);
     parts.push('\n}');
     if (plan.strict) parts.push(';})()');
+    if (nameWrapper) parts.push(nameWrapper.suffix);
     const code: CompositeFragment = Object.freeze({
       kind: 'composite',
       parts: Object.freeze(parts),
     });
     const expectedCode = realizeContent(this.runtime.session, code);
     let installed = false;
+    const claim = () => {
+      installed = true;
+      markFunctionExtractionName(this.runtime.session, this.id);
+    };
+    EXTRACTION_NAME_PRODUCTS.set(code, { path: this, claim });
 
     type Operation = {
       replacement: Code;
@@ -891,7 +1637,7 @@ export class NodePathImpl implements NativeNodePath {
         'extraction',
         true,
       );
-      installed = true;
+      claim();
     };
     return Object.freeze({
       code,
@@ -1172,6 +1918,8 @@ export class NodePathImpl implements NativeNodePath {
       );
   }
   #edit(kind: EditKind, content?: string | CodeFragment): void {
+    if (kind === 'Replace' || kind === 'Remove')
+      markFunctionExtractionName(this.runtime.session, this.id);
     this.runtime.session.assertActive(this.runtime.phaseToken);
     this.runtime.edits.push({
       kind,
@@ -1341,12 +2089,21 @@ export class NodePathImpl implements NativeNodePath {
         true,
       );
       this.runtime.edits.push(edit, anchor);
+      markFunctionExtractionName(session, this.id);
       factory.claim();
       return;
     }
+    const product =
+      typeof code !== 'string' && 'kind' in code && code.kind === 'composite'
+        ? EXTRACTION_NAME_PRODUCTS.get(code)
+        : undefined;
+    const originalProduct =
+      product?.path.runtime.session === this.runtime.session && product.path.id === this.id;
+    if (originalProduct) markFunctionExtractionName(this.runtime.session, this.id);
     if (typeof code === 'string' || (!('kind' in code) && !isProvenanceCode(code)))
       this.#edit('Replace', code);
     else this.#replaceStructured(code);
+    if (originalProduct) product!.claim();
   }
   replaceWithMultiple(code: readonly Code[]): void {
     if (code.some(value => typeof value !== 'string' && isProvenanceCode(value))) {
@@ -1825,7 +2582,10 @@ class ScopeImpl implements NativeScope {
     const bindingScopeId = session.resolveBindingScope(name, id);
     if (bindingScopeId == null) throw new Error(`Cannot rename unbound identifier ${name}`);
     native.validateIdentifier(replacement);
+    session.assertRenameTarget(replacement);
     const plan = session.bindingRenamePlan(name, bindingScopeId);
+    session.replaceCompilerRenameTargets(bindingScopeId, name);
+    const renameTargets: OwnedEdit[] = [];
     session.recordBindingRename(bindingScopeId, name, replacement);
     for (const target of plan.targets) {
       const content =
@@ -1836,7 +2596,7 @@ class ScopeImpl implements NativeScope {
             : target.kind === 3
               ? `${replacement} as ${name}`
               : replacement;
-      runtime.edits.push({
+      const edit: OwnedEdit = {
         kind: 'Replace',
         start: target.start,
         end: target.end,
@@ -1846,8 +2606,11 @@ class ScopeImpl implements NativeScope {
         owner: runtime.owner,
         order: runtime.nextOrder(),
         [EDIT_OWNER]: runtime.ownerIdentity,
-      });
+      };
+      runtime.edits.push(edit);
+      renameTargets.push(edit);
     }
+    session.recordCompilerRenameTargets(bindingScopeId, name, renameTargets, runtime.edits);
     const exportEdits = scopeEdits(runtime, bindingScopeId).exports;
     for (const declaration of plan.exports) {
       let entry = exportEdits.get(declaration.start);

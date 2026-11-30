@@ -20,6 +20,18 @@ use crate::protocol::manifest::ChildRoleMask;
 mod declaration_index;
 use declaration_index::DeclarationBindingIndex;
 
+struct RenameNameCandidate {
+    id: u32,
+    class: bool,
+    explicit: bool,
+}
+type RenameNameIndex = FxHashMap<(u32, u32), Vec<RenameNameCandidate>>;
+
+// RetainedIndex member:
+// rename_name_index: OnceCell<RenameNameIndex>,
+// Initialize once; take() on record semantics, binding/global changes and reset.
+// Include indexed candidate capacities in memory_usage, as in validated reference.
+
 type CopyReferenceIndex = FxHashMap<(u32, u32), Vec<SemanticReference>>;
 #[path = "expression_copy.rs"]
 mod expression_copy;
@@ -40,6 +52,7 @@ thread_local! {
 /// derived through `type_ids[parent_id]`; neither fact is duplicated per node.
 #[derive(Default)]
 pub struct RetainedIndex {
+    rename_name_index: OnceCell<RenameNameIndex>,
     extraction_reference_roles: FxHashMap<u32, (u8, u32)>,
     pub extraction: super::function_extraction::ExtractionCollector,
     copy_expressions: Option<FxHashMap<u32, u8>>,
@@ -464,6 +477,7 @@ impl RetainedIndex {
         retain_scalar_fields: bool,
     ) -> Self {
         Self {
+            rename_name_index: OnceCell::new(),
             extraction: Default::default(),
             extraction_reference_roles: Default::default(),
             copy_expressions: None,
@@ -1036,6 +1050,137 @@ impl RetainedIndex {
         words.into_bytes().into()
     }
 
+    pub fn binding_rename_name_plan(
+        &self,
+        scope_id: u32,
+        name: &str,
+    ) -> Option<super::function_extraction::NativeBindingRenameNamePlan> {
+        use super::function_extraction::{
+            BindingRenameClassName, BindingRenameFunctionName, NativeBindingRenameNamePlan,
+        };
+        let name_id = *self.name_ids.get(name)?;
+        if !self.extraction.enabled || !self.bindings.contains_key(&(scope_id, name_id)) {
+            return None;
+        }
+        let index = self.rename_name_index.get_or_init(|| {
+            let mut index: RenameNameIndex = FxHashMap::default();
+            let mut add = |scope, name: &str, candidate| {
+                if let Some(&name) = self.name_ids.get(name) {
+                    index.entry((scope, name)).or_default().push(candidate);
+                }
+            };
+            for (&id, shape) in &self.extraction.shapes {
+                if !shape.has_body {
+                    continue;
+                }
+                if let (Some(scope), Some(name)) = (shape.self_scope, shape.plan.name.as_deref()) {
+                    add(
+                        scope,
+                        name,
+                        RenameNameCandidate {
+                            id,
+                            class: false,
+                            explicit: true,
+                        },
+                    );
+                } else if shape.plan.name.is_none()
+                    && let Some(binding) = &shape.plan.inferred_name_binding
+                {
+                    add(
+                        binding.scope_id,
+                        &binding.name,
+                        RenameNameCandidate {
+                            id,
+                            class: false,
+                            explicit: false,
+                        },
+                    );
+                }
+            }
+            for (&id, home) in &self.extraction.class_homes {
+                if let Some(binding) = &home.class_name_binding {
+                    add(
+                        binding.scope_id,
+                        &binding.name,
+                        RenameNameCandidate {
+                            id,
+                            class: true,
+                            explicit: true,
+                        },
+                    );
+                }
+                if home.class_name.is_none()
+                    && let Some(binding) = &home.inferred_class_name_binding
+                {
+                    add(
+                        binding.scope_id,
+                        &binding.name,
+                        RenameNameCandidate {
+                            id,
+                            class: true,
+                            explicit: false,
+                        },
+                    );
+                }
+            }
+            for candidates in index.values_mut() {
+                candidates.sort_unstable_by_key(|candidate| {
+                    (candidate.class, candidate.id, !candidate.explicit)
+                });
+                candidates.dedup_by_key(|candidate| (candidate.class, candidate.id));
+            }
+            index
+        });
+        let mut functions = Vec::new();
+        let mut classes = Vec::new();
+        for candidate in index.get(&(scope_id, name_id)).into_iter().flatten() {
+            let id = candidate.id;
+            if candidate.class {
+                let home = &self.extraction.class_homes[&id];
+                classes.push(BindingRenameClassName {
+                    id,
+                    start: self.starts[id as usize],
+                    end: self.ends[id as usize],
+                    name: if candidate.explicit {
+                        home.class_name.clone().unwrap_or_default()
+                    } else {
+                        home.inferred_class_name.clone().unwrap_or_default()
+                    },
+                    home: home.clone(),
+                });
+            } else {
+                let shape = &self.extraction.shapes[&id];
+                let declaration =
+                    candidate.explicit && shape.self_scope != Some(self.scope_ids[id as usize]);
+                functions.push(BindingRenameFunctionName {
+                    id,
+                    kind: if declaration {
+                        "declaration"
+                    } else {
+                        "expression"
+                    }
+                    .into(),
+                    start: self.starts[id as usize],
+                    end: self.ends[id as usize],
+                    scope_id: self.scope_ids[id as usize],
+                    declaration_scope_id: scope_id,
+                    arrow: shape.plan.arrow,
+                    name: if candidate.explicit {
+                        shape.plan.name.clone().unwrap()
+                    } else {
+                        shape.plan.inferred_name.clone().unwrap_or_default()
+                    },
+                });
+            }
+        }
+        functions.sort_unstable_by_key(|function| function.id);
+        classes.sort_unstable_by_key(|class| class.id);
+        Some(NativeBindingRenameNamePlan {
+            functions,
+            classes,
+            scope_entry: self.extraction.scope_name_entries.get(&scope_id).cloned(),
+        })
+    }
     pub fn function_extraction(
         &self,
         id: u32,
@@ -1066,7 +1211,6 @@ impl RetainedIndex {
                     let reason = "extraction cannot preserve a direct eval environment".to_owned();
                     plan.unsupported = Some(reason.clone());
                     plan.environment_unsupported = Some(reason);
-
                     break;
                 }
                 ancestor = self.parent_ids[ancestor as usize];
@@ -1074,6 +1218,33 @@ impl RetainedIndex {
                     break;
                 }
             }
+        }
+        plan.environment = self.extraction.lexical.plan(id);
+        if plan.environment.needs_home_object {
+            let mut current = id;
+            loop {
+                if let Some(home) = self.extraction.home_boundaries.get(&current) {
+                    plan.environment.home = Some(home.clone());
+                    break;
+                }
+                if current != id
+                    && self
+                        .extraction
+                        .shapes
+                        .get(&current)
+                        .is_some_and(|shape| !shape.plan.arrow)
+                {
+                    break;
+                }
+                let parent = self.parent_ids[current as usize];
+                if parent == ABSENT_ID {
+                    break;
+                }
+                current = parent;
+            }
+        }
+        if plan.environment.unsupported.is_some() {
+            plan.environment_unsupported = plan.environment.unsupported.clone();
         }
         let mut environment_references = Vec::new();
         for reference in &references {
@@ -1267,6 +1438,7 @@ impl RetainedIndex {
             plan.closure_unsupported =
                 Some("adding a closure parameter would change arguments".into());
         }
+        self.extraction.lexical.finalize(id, &mut plan.environment);
         Some(plan)
     }
 
@@ -1645,6 +1817,7 @@ impl RetainedIndex {
         self.subtree_ranges.take();
         self.node_type_index.take();
         self.copy_reference_index.take();
+        self.rename_name_index.take();
         self.declaration_bindings_index.take();
         self.collect_node(node_id, type_id, start, end, parent_id, scope_id);
     }
@@ -1778,6 +1951,7 @@ impl RetainedIndex {
         self.traversal_sequences.take();
         self.subtree_ranges.take();
         self.copy_reference_index.take();
+        self.rename_name_index.take();
         self.collect_enter(node_id);
     }
 
@@ -1794,6 +1968,7 @@ impl RetainedIndex {
         self.traversal_sequences.take();
         self.subtree_ranges.take();
         self.copy_reference_index.take();
+        self.rename_name_index.take();
         self.collect_exit(node_id);
     }
 
@@ -2358,6 +2533,13 @@ impl RetainedIndex {
                 .copy_expressions
                 .as_ref()
                 .map_or(0, |x| x.capacity() * size_of::<(u32, u8)>())
+            + self.rename_name_index.get().map_or(0, |index| {
+                index.capacity() * size_of::<((u32, u32), Vec<RenameNameCandidate>)>()
+                    + index
+                        .values()
+                        .map(|items| items.capacity() * size_of::<RenameNameCandidate>())
+                        .sum::<usize>()
+            })
             + self.copy_reference_names.capacity() * size_of::<(u32, u32)>()
             + self.copy_reference_index.get().map_or(0, |x| {
                 x.capacity() * size_of::<((u32, u32), Vec<SemanticReference>)>()
@@ -2507,6 +2689,115 @@ use std::rc::Rc;
 mod tests {
     use super::*;
     use crate::syntax::source_text::UidAllocator;
+
+    #[test]
+    fn lexical_capture_ownership_ignores_shared_identifier_spans_and_program_order() {
+        use oxc_ast_visit::{Visit, VisitMut};
+        use oxc_span::{SourceType, Span};
+        struct SharedSpans;
+        impl<'a> VisitMut<'a> for SharedSpans {
+            fn visit_binding_identifier(&mut self, node: &mut oxc_ast::ast::BindingIdentifier<'a>) {
+                node.span = Span::new(0, 0);
+            }
+            fn visit_identifier_reference(
+                &mut self,
+                node: &mut oxc_ast::ast::IdentifierReference<'a>,
+            ) {
+                node.span = Span::new(0, 0);
+            }
+        }
+        struct Collect<'a> {
+            index: RetainedIndex,
+            nodes: &'a AstNodes<'a>,
+            scoping: &'a Scoping,
+            source: &'a str,
+        }
+        impl<'a> Visit<'a> for Collect<'a> {
+            fn enter_node(&mut self, kind: AstKind<'a>) {
+                let id = kind.node_id();
+                let scope = match kind {
+                    AstKind::Function(node) => node.scope_id.get().unwrap(),
+                    AstKind::ArrowFunctionExpression(node) => node.scope_id.get().unwrap(),
+                    _ => self.nodes.get_node(id).scope_id(),
+                }
+                .index() as u32;
+                self.index.record(
+                    id.index() as u32,
+                    crate::generated::event_schema::ast_kind_protocol_id(kind),
+                    kind.span().start,
+                    kind.span().end,
+                    (id.index() != 0).then(|| self.nodes.parent_id(id).index() as u32),
+                    scope,
+                );
+                self.index.collect_enter(id.index() as u32);
+                self.index.record_semantics(
+                    kind,
+                    self.scoping,
+                    id.index() as u32,
+                    scope,
+                    true,
+                    false,
+                );
+                self.index.extraction.enter(
+                    kind,
+                    (id.index() != 0).then(|| self.nodes.parent_kind(id)),
+                    self.scoping,
+                    self.source,
+                    None,
+                );
+            }
+            fn leave_node(&mut self, kind: AstKind<'a>) {
+                self.index.extraction.leave(kind);
+            }
+        }
+        let source = "function first(x){return ()=>{return x;};} function second(y){return ()=>{return y;};}";
+        for shared in [false, true] {
+            let allocator = oxc_allocator::Allocator::default();
+            let mut parsed = oxc_parser::Parser::new(&allocator, source, SourceType::mjs()).parse();
+            if shared {
+                SharedSpans.visit_program(&mut parsed.program);
+                parsed.program.body.reverse();
+            }
+            let built = oxc_semantic::SemanticBuilder::new()
+                .with_build_nodes(true)
+                .build(&parsed.program);
+            assert!(built.diagnostics.is_empty());
+            let semantic = built.semantic;
+            let mut collector = Collect {
+                index: RetainedIndex::with_node_count(semantic.nodes().len(), None, false, false),
+                nodes: semantic.nodes(),
+                scoping: semantic.scoping(),
+                source,
+            };
+            collector.visit_program(&parsed.program);
+            let parents = semantic
+                .scoping()
+                .scope_descendants_from_root()
+                .map(|id| {
+                    semantic
+                        .scoping()
+                        .scope_parent_id(id)
+                        .map_or(ABSENT_ID, |id| id.index() as u32)
+                })
+                .collect::<Vec<_>>();
+            let mut captures = collector
+                .index
+                .extraction
+                .shapes
+                .iter()
+                .filter(|(_, shape)| shape.plan.arrow)
+                .map(|(&id, _)| {
+                    collector
+                        .index
+                        .function_extraction(id, &parents)
+                        .unwrap()
+                        .captures
+                })
+                .collect::<Vec<_>>();
+            captures.sort();
+            assert_eq!(captures, [vec!["x".to_owned()], vec!["y".to_owned()]]);
+        }
+    }
 
     #[test]
     fn declared_bindings_follow_pattern_identity_and_ast_order_with_shared_spans() {

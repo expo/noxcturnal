@@ -1,3 +1,20 @@
+export interface NativeExtractionContextualKey {
+  ownerStart: number;
+  ownerEnd: number;
+  ownerId: number;
+  ownerKind: 'object' | 'class-field';
+  objectId?: number;
+  outerClassId?: number;
+  keyRange: { start: number; end: number };
+  computed: boolean;
+  host?: {
+    id: number;
+    body: { start: number; end: number };
+    insertion: number;
+    expression: boolean;
+  };
+}
+
 import { basename, join } from 'node:path';
 
 import type { FunctionMap, NativeVlqMap, ParseClassification } from '../types';
@@ -176,6 +193,7 @@ interface NativeBinding {
       nameBinding?: { name: string; scopeId: number };
       inferredName?: string;
       inferredNameBinding?: { name: string; scopeId: number };
+      methodKind?: string;
       dynamicName: boolean;
       nameRange?: { start: number; end: number };
       requiresContainer: boolean;
@@ -187,16 +205,107 @@ interface NativeBinding {
       captureBindings: { name: string; scopeId: number; read: boolean; write: boolean }[];
       unsupported?: string;
       closureUnsupported?: string;
-      environmentUnsupported?: string;
       environmentCaptures: { name: string; scopeId: number; read: boolean; write: boolean }[];
+      environmentUnsupported?: string;
       environment: {
+        home?: {
+          classId: number;
+          static: boolean;
+          classInsertion: number;
+          className?: string;
+          classNameBinding?: { name: string; scopeId: number };
+          classNameInsertion?: number;
+          inferredClassName?: string;
+          inferredClassNameBinding?: { name: string; scopeId: number };
+          inferredClassNameDynamic: boolean;
+          classContextualKey?: NativeExtractionContextualKey;
+        };
+        temporaries: string[];
         rewrites: {
           nodeId: number;
           start: number;
           end: number;
-          parts: { text?: string; start?: number; end?: number; capture?: number }[];
+          parts: {
+            text?: string;
+            start?: number;
+            end?: number;
+            capture?: number;
+            bridge?: number;
+            intrinsic?: string;
+            temporary?: string;
+            receiver?: boolean;
+          }[];
         }[];
+        bridges: {
+          sourceId: number;
+          sourceRole: 'operation' | 'receiver';
+          homeParts?: {
+            text?: string;
+            start?: number;
+            end?: number;
+            capture?: number;
+            bridge?: number;
+            intrinsic?: string;
+            temporary?: string;
+          }[];
+          parts: {
+            text?: string;
+            start?: number;
+            end?: number;
+            capture?: number;
+            bridge?: number;
+            intrinsic?: string;
+            temporary?: string;
+          }[];
+        }[];
+        superSemanticsProbe?: string;
+        superReferenceFactory?: string;
+        needsApply: boolean;
+        needsKeys: boolean;
+        needsHomeObject: boolean;
+        unsupported?: string;
       };
+    };
+    generateExtractionPrivateUid(nodeId: number, name: string): string;
+    bindingRenameNamePlan(
+      scopeId: number,
+      name: string,
+    ): {
+      scopeEntry?: {
+        kind: 'switch';
+        ownerId: number;
+        start: number;
+        end: number;
+        insertion: number;
+      };
+      functions: {
+        id: number;
+        kind: 'declaration' | 'expression';
+        start: number;
+        end: number;
+        scopeId: number;
+        declarationScopeId: number;
+        arrow: boolean;
+        name: string;
+      }[];
+      classes: {
+        id: number;
+        start: number;
+        end: number;
+        name: string;
+        home: NonNullable<
+          ReturnType<
+            InstanceType<NativeBinding['NativeIndexedSession']>['functionExtractionPlan']
+          >['environment']['home']
+        >;
+      }[];
+    };
+    classExtractionHomePlan(nodeId: number): {
+      id: number;
+      insertion: number;
+      home: NonNullable<
+        ReturnType<NativeIndexedSessionBinding['functionExtractionPlan']>['environment']['home']
+      >;
     };
     validateFunctionExtractionClosure(nodeId: number, parameter: string): void;
     expressionCopyPlan(

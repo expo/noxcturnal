@@ -850,9 +850,11 @@ mod capability_header_tests {
                     .unwrap();
             assert!(error.reason.contains("unknown routed manifest flags"));
         }
-        let error = decode_route_manifest(&header(0x4e524d35, 0), |_, _| true, &[])
-            .err()
-            .unwrap();
-        assert!(error.reason.contains("magic"));
+        for magic in [0x4e524d35, 0x4e524d36] {
+            let error = decode_route_manifest(&header(magic, 0), |_, _| true, &[])
+                .err()
+                .unwrap();
+            assert!(error.reason.contains("magic"));
+        }
     }
 }

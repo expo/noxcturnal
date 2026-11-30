@@ -325,3 +325,242 @@ test('unbound capture calls preserve sloppy callee global-this substitution', ()
     ),
   ).toBe(true);
 });
+
+test.each([false, true])(
+  'internal environment names reject conflicting explicit renames: before=%s',
+  before => {
+    let visits = 0;
+    transform(
+      'function outer(x,local){return function action(){return x+local}}',
+      'environment.js',
+      defineNativePipeline({
+        phases: [
+          {
+            name: 'environment',
+            plugins: [
+              defineNativePlugin({
+                name: 'internal-name',
+                visitors: [
+                  defineVisitor('FunctionExpression', { extraction: true, scope: true }, path => {
+                    visits++;
+                    const parameter = path.scope.generateUid('environment');
+                    const plan = path.planFunctionExtraction();
+                    if (before) {
+                      path.scope.parent!.rename('local', parameter);
+                      expect(() =>
+                        plan.emit({ mode: 'environment', environment: { parameter } }),
+                      ).toThrow('conflicts with a renamed binding');
+                    } else {
+                      plan.emit({ mode: 'environment', environment: { parameter } });
+                      expect(() => path.scope.parent!.rename('local', parameter)).toThrow(
+                        'internal generated identifier',
+                      );
+                    }
+                  }),
+                ],
+              }),
+            ],
+          },
+        ],
+      }),
+    );
+    expect(visits).toBe(1);
+  },
+);
+
+test('a function used as a computed key keeps its function-expression role', () => {
+  let visits = 0;
+  const result = transform(
+    'const object={[function(){return 1}](){return 42}}',
+    'environment.js',
+    defineNativePipeline({
+      phases: [
+        {
+          name: 'environment',
+          plugins: [
+            defineNativePlugin({
+              name: 'key-role',
+              visitors: [
+                defineVisitor('FunctionExpression', { extraction: true, scope: true }, path => {
+                  if (!path.sourceText().startsWith('function(')) return;
+                  visits++;
+                  const extracted = path.planFunctionExtraction().emit({
+                    mode: 'environment',
+                    environment: { parameter: path.scope.generateUid('environment') },
+                  });
+                  extracted.hoist({
+                    declaration: path.context.code.template`var moved=${extracted.code};`,
+                    replacement: extracted.instantiate('moved'),
+                  });
+                }),
+              ],
+            }),
+          ],
+        },
+      ],
+    }),
+  );
+  expect(visits).toBe(1);
+  expect(result.status).toBe('complete');
+  if (result.status !== 'complete') throw new Error('unexpected bailout');
+  expect(new Function(`${result.code};return Object.values(object)[0]();`)()).toBe(42);
+});
+
+test.each([false, true])(
+  'name inference distinguishes a prototype setter from an ordinary key: computed=%s',
+  computed => {
+    let visits = 0;
+    const source = `const object={${computed ? '["__proto__"]' : '__proto__'}:function(){}}`;
+    const result = transform(
+      source,
+      'environment.js',
+      defineNativePipeline({
+        phases: [
+          {
+            name: 'environment',
+            plugins: [
+              defineNativePlugin({
+                name: 'prototype-name',
+                visitors: [
+                  defineVisitor('FunctionExpression', { extraction: true, scope: true }, path => {
+                    visits++;
+                    const extracted = path.planFunctionExtraction().emit({
+                      mode: 'environment',
+                      environment: { parameter: path.scope.generateUid('environment') },
+                    });
+                    extracted.hoist({
+                      declaration: path.context.code.template`var moved=${extracted.code};`,
+                      replacement: extracted.instantiate('moved'),
+                    });
+                  }),
+                ],
+              }),
+            ],
+          },
+        ],
+      }),
+    );
+    expect(visits).toBe(1);
+    expect(result.status).toBe('complete');
+    if (result.status !== 'complete') throw new Error('unexpected bailout');
+    expect(
+      new Function(
+        `${result.code};return ${computed ? 'object.__proto__' : 'Object.getPrototypeOf(object)'}.name;`,
+      )(),
+    ).toBe(computed ? '__proto__' : '');
+  },
+);
+
+test.each(['({action=function(){return 42}}={});', '[action=function(){return 42}]=[];'])(
+  'assignment defaults retain rename-aware inferred names: %s',
+  assignment => {
+    let visits = 0;
+    const result = transform(
+      `let action;${assignment}`,
+      'environment.js',
+      defineNativePipeline({
+        phases: [
+          {
+            name: 'environment',
+            plugins: [
+              defineNativePlugin({
+                name: 'assignment-name',
+                visitors: [
+                  defineVisitor('FunctionExpression', { extraction: true, scope: true }, path => {
+                    visits++;
+                    const extracted = path.planFunctionExtraction().emit({
+                      mode: 'environment',
+                      environment: { parameter: path.scope.generateUid('environment') },
+                    });
+                    path.scope.parent!.rename('action', 'renamedAction');
+                    extracted.hoist({
+                      declaration: path.context.code.template`var moved=${extracted.code};`,
+                      replacement: extracted.instantiate('moved'),
+                    });
+                  }),
+                ],
+              }),
+            ],
+          },
+        ],
+      }),
+    );
+    expect(visits).toBe(1);
+    expect(result.status).toBe('complete');
+    if (result.status !== 'complete') throw new Error('unexpected bailout');
+    expect(new Function(`${result.code};return [renamedAction.name,renamedAction()];`)()).toEqual([
+      'renamedAction',
+      42,
+    ]);
+  },
+);
+
+test.each(['variable', 'default export', 'computed property'] as const)(
+  'TypeScript instantiation preserves the %s naming context',
+  context => {
+    const expression = '(function(){return 42})<any>';
+    const source =
+      context === 'variable'
+        ? `const action=${expression};`
+        : context === 'default export'
+          ? `export default ${expression};`
+          : `const key=Symbol('action');const object={[key]:${expression}};`;
+    let visits = 0;
+    const result = transform(
+      source,
+      'names.ts',
+      defineNativePipeline({
+        phases: [
+          {
+            name: 'extract',
+            plugins: [
+              defineNativePlugin({
+                name: 'names',
+                visitors: [
+                  defineVisitor('FunctionExpression', { extraction: true, scope: true }, path => {
+                    visits++;
+                    const plan = path.planFunctionExtraction();
+                    expect(plan.environmentRequirements.evaluatedName).toBe(
+                      context === 'computed property',
+                    );
+                    const extracted = plan.emit({
+                      mode: 'environment',
+                      environment: { parameter: path.scope.generateUid('environment') },
+                    });
+                    if (context === 'computed property') {
+                      expect(() => extracted.instantiate('factory')).toThrow(
+                        'evaluated function name',
+                      );
+                    }
+                    extracted.hoist({
+                      declaration: path.context.code.template`var factory=${extracted.code};`,
+                      replacement: extracted.instantiate(
+                        'factory',
+                        context === 'computed property'
+                          ? { name: path.context.code.stringLiteral('[action]') }
+                          : undefined,
+                      ),
+                    });
+                  }),
+                ],
+              }),
+            ],
+          },
+          { name: 'strip', native: { typescript: 'strip' } },
+        ],
+      }),
+    );
+    expect(visits).toBe(1);
+    if (result.status !== 'complete') throw new Error('unexpected naming bailout');
+    const code = result.code.replace('export default', 'const action =');
+    const reference = context === 'computed property' ? 'object[key]' : 'action';
+    expect(new Function(`${code};return [${reference}.name,${reference}()];`)()).toEqual([
+      context === 'default export'
+        ? 'default'
+        : context === 'computed property'
+          ? '[action]'
+          : 'action',
+      42,
+    ]);
+  },
+);

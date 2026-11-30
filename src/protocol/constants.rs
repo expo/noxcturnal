@@ -4,7 +4,7 @@
 use crate::generated::event_schema::NODE_TYPE_COUNT;
 
 pub(crate) const PARTS_TAG: u32 = 0x8000_0000;
-pub(crate) const ROUTE_MANIFEST_MAGIC: u32 = 0x4e52_4d36; // NRM6
+pub(crate) const ROUTE_MANIFEST_MAGIC: u32 = 0x4e52_4d37; // NRM7
 pub(crate) const ROUTED_TAPE_MAGIC: u32 = 0x4e_52_54_46; // NRTF
 
 pub(crate) const MAX_COMPILED_ROUTES: usize = 4096;

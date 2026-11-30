@@ -504,3 +504,21 @@ or the next statement. Comments after a separating comma belong to the following
 Comment commas and line terminators are handled using parsed native trivia.
 An isolated initializer copy can preserve its own annotations independently of removing the original.
 These operations do not by themselves change when a consumer's cleanup phase should run.
+
+### Lexical extraction environments
+
+Live extraction environments preserve lexical `this`, `arguments`, `new.target`, private
+access and `super` references through native capability bridges. Optional chains keep
+receivers, short-circuiting, argument timing and suspension in the original callable.
+Class field initializers and static blocks retain their own receiver boundaries.
+
+`plan.environmentRequirements` reports whether instantiation needs an explicit `homeObject`
+or evaluated `name`. Pass those values to `extracted.instantiate(factory, { homeObject, name })`
+when the native enclosing class cannot supply them. Erased TypeScript wrappers preserve
+callee receivers and anonymous function/class naming context. Generated class names,
+intrinsics and scope renames preserve authored callable names and avoid lexical collisions.
+
+Producing an unused environment does not install helpers or alter source. Helper activation
+follows committed code, and invalid or stale operations fail before adding auxiliary edits.
+Direct eval, dynamic scope, constructors and unsupported syntax retain their existing
+boundaries. Owner-level method installation and object normalization are separate features.
