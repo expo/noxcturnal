@@ -1,3 +1,11 @@
+import type {
+  FunctionCapture,
+  FunctionExtractionOptions,
+  FunctionExtractionPlanOptions,
+  FunctionExtractionPlan,
+  ExtractedFunction,
+} from '../contracts/visitor';
+import { makePhaseAnchor, preservesCodeParts } from './fragments';
 import type { TraversalEvent } from '../protocol/events';
 import type { NodeCache } from './node-cache';
 import { native } from '../native/binding';
@@ -203,6 +211,18 @@ export function makePath(
   return new NodePathImpl(runtime, event, ancestryDepth, deliveredRoute, children, fields);
 }
 
+function functionCapture(
+  session: NativeTransformSession,
+  capture: { scopeId: number; name: string; read: boolean; write: boolean },
+): FunctionCapture {
+  return Object.freeze({
+    name: capture.name,
+    read: capture.read,
+    write: capture.write,
+    binding: Object.freeze({ scopeId: capture.scopeId, name: capture.name }),
+    reference: makeBindingReference(session, capture.scopeId, capture.name),
+  });
+}
 export class NodePathImpl implements NativeNodePath {
   // Plain properties instead of #private fields: this class is allocated once per
   // route delivery, and private-field initialization is measurably slower in V8.
@@ -275,6 +295,203 @@ export class NodePathImpl implements NativeNodePath {
     if (this.lazyScope) return this.lazyScope;
     const id = this.runtime.session.ownedScopeId(this.event.id) ?? this.event.scopeId;
     return (this.lazyScope = makeScope(this.runtime, id, this.runtime.session.scopeParentId(id)));
+  }
+
+  extractFunction(options: FunctionExtractionOptions = {}): ExtractedFunction {
+    return this.planFunctionExtraction({ removeDirectives: options.removeDirectives }).emit({
+      closure: options.closure,
+    });
+  }
+
+  planFunctionExtraction(options: FunctionExtractionPlanOptions = {}): FunctionExtractionPlan {
+    this.runtime.session.assertActive(this.runtime.phaseToken);
+    if (!this.runtime.capabilities.extraction)
+      throw this.buildCodeFrameError('undeclared function extraction capability');
+    const plan = this.runtime.session.functionExtractionPlan(this.id);
+    const captures: readonly FunctionCapture[] = Object.freeze(
+      plan.captureBindings.map(capture => functionCapture(this.runtime.session, capture)),
+    );
+    const removeDirectives = Object.freeze([...(options.removeDirectives ?? [])]);
+    return Object.freeze({
+      captures,
+      binding: plan.nameBinding
+        ? makeBindingReference(
+            this.runtime.session,
+            plan.nameBinding.scopeId,
+            plan.nameBinding.name,
+          )
+        : null,
+      unsupported: plan.unsupported ?? null,
+      unsupportedWithClosure: plan.closureUnsupported ?? null,
+      emit: (configuration: Pick<FunctionExtractionOptions, 'closure'> = {}) =>
+        this.emitFunctionExtraction(plan, captures, removeDirectives, configuration),
+    }) as FunctionExtractionPlan;
+  }
+
+  private emitFunctionExtraction(
+    plan: ReturnType<NativeTransformSession['functionExtractionPlan']>,
+    captures: readonly FunctionCapture[],
+    removeDirectives: readonly string[],
+    options: Pick<FunctionExtractionOptions, 'closure'>,
+  ): ExtractedFunction {
+    this.runtime.session.assertActive(this.runtime.phaseToken);
+    const closure = options.closure;
+    if (plan.unsupported) throw this.buildCodeFrameError(plan.unsupported);
+    if (closure) {
+      if (plan.closureUnsupported) throw this.buildCodeFrameError(plan.closureUnsupported);
+      this.runtime.session.validateExtractionClosure(this.id, closure.parameter);
+    }
+    if (plan.captures.length > 0 && !closure)
+      throw this.buildCodeFrameError(
+        'function extraction requires a closure parameter for captured bindings',
+      );
+    const parts: (
+      | string
+      | CodeFragment
+      | SourceFragment
+      | BindingReferenceFragment
+      | CopiedExpression
+    )[] = [makePhaseAnchor(this.runtime.session)];
+    const copy = (start: number, end: number) => {
+      if (end > start) parts.push(makeSourceFragment(this.runtime.session, start, end));
+    };
+    if (plan.strict) parts.push('(function(){"use strict";return ');
+    parts.push(
+      `${plan.async ? 'async ' : ''}${plan.arrow ? '' : `function${plan.generator ? '*' : ''}`}`,
+    );
+    if (plan.nameRange) {
+      parts.push(' ');
+      copy(plan.nameRange.start, plan.nameRange.end);
+    }
+    if (plan.typeParameters) copy(plan.typeParameters.start, plan.typeParameters.end);
+    parts.push('(');
+    if (closure) {
+      parts.push(closure.parameter);
+      if (plan.params.end > plan.params.start) parts.push(',');
+    }
+    copy(plan.params.start, plan.params.end);
+    parts.push(')');
+    if (plan.returnType) copy(plan.returnType.start, plan.returnType.end);
+    parts.push(plan.arrow ? '=>{' : '{');
+    let cursor = plan.body.start;
+    for (const directive of plan.directives) {
+      copy(cursor, directive.start);
+      if (!removeDirectives.includes(directive.value)) copy(directive.start, directive.end);
+      cursor = directive.end;
+    }
+    if (closure && plan.captures.length > 0) {
+      parts.push('\n;const [');
+      captures.forEach((capture, index) => {
+        if (index) parts.push(',');
+        parts.push(
+          makeBindingReference(
+            this.runtime.session,
+            plan.captureBindings[index]!.scopeId,
+            capture.name,
+          ),
+        );
+      });
+      parts.push('] = (');
+      const value = closure.value ?? this.runtime.context.code.identifier(closure.parameter);
+      const composite = this.runtime.context.code.template`${value}`;
+      if (typeof composite !== 'string' && 'kind' in composite && composite.kind === 'composite')
+        parts.push(...composite.parts);
+      else if (typeof composite === 'string') parts.push(composite);
+      else if ('code' in composite) parts.push(composite);
+      else parts.push(composite);
+      parts.push(');\n');
+    }
+    copy(cursor, plan.body.end);
+    parts.push('\n}');
+    if (plan.strict) parts.push(';})()');
+    const code: CompositeFragment = Object.freeze({
+      kind: 'composite',
+      parts: Object.freeze(parts),
+    });
+    const expectedCode = realizeContent(this.runtime.session, code);
+    let installed = false;
+
+    type Operation = {
+      replacement: Code;
+      declaration: Code;
+      target?: NodePathView;
+      placement?: 'start' | 'end';
+    };
+    const validateOperation = (
+      operation: Pick<Operation, 'declaration' | 'placement' | 'target'>,
+    ) => {
+      this.runtime.session.assertActive(this.runtime.phaseToken);
+      if (
+        operation.placement != null &&
+        operation.placement !== 'start' &&
+        operation.placement !== 'end'
+      )
+        throw this.buildCodeFrameError('invalid extraction placement');
+      if (installed) throw this.buildCodeFrameError('extracted function was already hoisted');
+      const target = operation.target ?? this;
+      {
+        if (!(target instanceof NodePathImpl) || target.runtime.session !== this.runtime.session)
+          throw this.buildCodeFrameError('extraction target must be a path from the same phase');
+        this.runtime.session.assertActive(target.runtime.phaseToken);
+      }
+      const intervals = this.runtime.session.traversalIntervals();
+      if (
+        intervals[target.id * 2] > intervals[this.id * 2] ||
+        intervals[target.id * 2 + 1] < intervals[this.id * 2 + 1]
+      )
+        throw this.buildCodeFrameError('extraction target must contain the function');
+      if (plan.requiresContainer && target.id === this.id)
+        throw this.buildCodeFrameError(
+          'method extraction requires its enclosing property or method as the hoist target',
+        );
+      const realized = realizeContent(this.runtime.session, operation.declaration);
+
+      if (
+        !realizedContentText(realized, this.runtime.session.source).includes(
+          realizedContentText(expectedCode, this.runtime.session.source),
+        ) ||
+        !preservesCodeParts(expectedCode, realized)
+      )
+        throw this.buildCodeFrameError(
+          'hoisted declaration must preserve the extracted function fragments',
+        );
+      return target;
+    };
+    const commit = (operation: Operation) => {
+      const target = validateOperation(operation);
+      const replacement = realizeContent(this.runtime.session, operation.replacement);
+      const before = this.runtime.edits.length;
+      if (operation.placement === 'end')
+        this.runtime.context.appendToProgram(operation.declaration);
+      else this.runtime.context.prependToProgram(operation.declaration);
+      const insertion = this.runtime.edits[before];
+      if (!insertion) throw this.buildCodeFrameError('missing function extraction insertion');
+      const replacementEdit: OwnedEdit = {
+        kind: 'Replace',
+        start: target.start,
+        end: target.end,
+        ...replacement,
+        owner: this.runtime.owner,
+        order: insertion.order,
+        [EDIT_OWNER]: this.runtime.ownerIdentity,
+      };
+      this.runtime.edits.push(replacementEdit);
+      const grouped: OwnedEdit[] = [insertion as OwnedEdit, replacementEdit];
+      this.runtime.session.registerExtractionGroup(
+        target.id,
+        insertion.order!,
+        grouped,
+        undefined,
+        'extraction',
+        true,
+      );
+      installed = true;
+    };
+    return Object.freeze({
+      code,
+      captures: Object.freeze(captures.map(capture => capture.name)),
+      hoist: commit,
+    });
   }
 
   copyExpression(options: ExpressionCopyOptions = {}): CopiedExpression {

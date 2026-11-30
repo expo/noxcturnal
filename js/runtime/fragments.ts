@@ -13,6 +13,28 @@ import type { EditContentPart, DeferredIdentifierPart } from '../types';
 import { native } from '../native/binding';
 import type { NativeTransformSession } from './session';
 
+const PHASE_ANCHORS = new WeakMap<
+  CodeFragment,
+  { session: NativeTransformSession; phase: object }
+>();
+export function makePhaseAnchor(session: NativeTransformSession): CodeFragment {
+  const phase = session.phaseToken;
+  const fragment: CodeFragment = Object.freeze({
+    get code() {
+      session.assertActive(phase);
+      return '';
+    },
+    mapping: 'sourceless',
+  });
+  PHASE_ANCHORS.set(fragment, { session, phase });
+  return fragment;
+}
+export function validatePhaseAnchor(session: NativeTransformSession, fragment: CodeFragment): void {
+  const owner = PHASE_ANCHORS.get(fragment);
+  if (!owner) return;
+  if (owner.session !== session) throw new Error('phase fragment belongs to a different transform');
+  session.assertActive(owner.phase);
+}
 const BINDING_FRAGMENT_SESSIONS = new WeakMap<BindingReferenceFragment, NativeTransformSession>();
 const BINDING_FRAGMENT_PHASES = new WeakMap<BindingReferenceFragment, object>();
 const SOURCE_FRAGMENT_PHASES = new WeakMap<SourceFragment, object>();
@@ -51,7 +73,11 @@ export function validateCodePhase(
 ): void {
   const visiting = new Set<object>();
   const visit = (part: Code): void => {
-    if (typeof part === 'string' || !('kind' in part)) return;
+    if (typeof part === 'string') return;
+    if (!('kind' in part)) {
+      validatePhaseAnchor(session, part);
+      return;
+    }
     if (visiting.has(part)) throw new Error('cyclic code fragment');
     visiting.add(part);
     if (part.kind === 'composite') for (const child of part.parts) visit(child);
@@ -294,6 +320,7 @@ export function realizeContent(
       }
       return;
     }
+    validatePhaseAnchor(session, part);
     if (part.code) parts.push(part.code);
   };
   if (prefix) parts.push(prefix);
@@ -333,7 +360,7 @@ export function isProvenanceCode(
 export function containsProvenance(value: Code | NativeNodePath): boolean {
   if (typeof value === 'string') return false;
   if ('getSource' in value) return true;
-  if (!('kind' in value)) return false;
+  if (!('kind' in value)) return PHASE_ANCHORS.has(value);
   return value.kind !== 'composite' || value.parts.some(part => containsProvenance(part));
 }
 
@@ -442,4 +469,19 @@ export function identicalContentParts(
       return part.start === other.start && part.end === other.end;
     })
   );
+}
+
+export function preservesCodeParts(expected: RealizedContent, actual: RealizedContent): boolean {
+  const parts = actual.contentParts ?? [];
+  return (expected.contentParts ?? []).every(part => {
+    if (typeof part === 'string') return true;
+    if ('kind' in part) return true;
+    return parts.some(
+      copy =>
+        typeof copy !== 'string' &&
+        !('kind' in copy) &&
+        copy.start === part.start &&
+        copy.end === part.end,
+    );
+  });
 }

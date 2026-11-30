@@ -423,6 +423,47 @@ impl NativeIndexedSession {
     }
 
     #[napi]
+    pub fn function_extraction_plan(
+        &self,
+        node_id: u32,
+    ) -> Result<crate::semantic::function_extraction::NativeFunctionExtraction> {
+        self.ensure_open()?;
+        self.retained_index
+            .function_extraction(node_id, &self.scope_parents)
+            .ok_or_else(|| {
+                Error::new(
+                    Status::InvalidArg,
+                    "unknown function extraction node or undeclared extraction capability",
+                )
+            })
+    }
+
+    #[napi]
+    pub fn validate_function_extraction_closure(
+        &self,
+        node_id: u32,
+        parameter: String,
+    ) -> Result<()> {
+        self.ensure_open()?;
+        if !self.retained_index.extraction.shapes.contains_key(&node_id) {
+            return Err(Error::new(
+                Status::InvalidArg,
+                "unknown function extraction node",
+            ));
+        }
+        if !crate::is_binding_identifier(parameter.clone(), Default::default())? {
+            return Err(Error::new(Status::InvalidArg, "invalid closure parameter"));
+        }
+        if self.retained_index.contains_uid_identifier(&parameter) {
+            return Err(Error::new(
+                Status::InvalidArg,
+                "closure parameter must be a fresh identifier",
+            ));
+        }
+        Ok(())
+    }
+
+    #[napi]
     pub fn expression_copy_plan(
         &self,
         node_id: u32,

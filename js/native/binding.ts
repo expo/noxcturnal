@@ -166,6 +166,26 @@ interface NativeBinding {
     queryGlobalsBuffer(names: string[]): Buffer;
     hasGlobal(name: string): boolean;
     globalBindingReferencesBuffer(name: string): Buffer;
+    functionExtractionPlan(nodeId: number): {
+      params: { start: number; end: number };
+      body: { start: number; end: number };
+      typeParameters?: { start: number; end: number };
+      returnType?: { start: number; end: number };
+      directives: { start: number; end: number; value: string }[];
+      name?: string;
+      nameBinding?: { name: string; scopeId: number };
+      nameRange?: { start: number; end: number };
+      requiresContainer: boolean;
+      async: boolean;
+      generator: boolean;
+      arrow: boolean;
+      strict: boolean;
+      captures: string[];
+      captureBindings: { name: string; scopeId: number; read: boolean; write: boolean }[];
+      unsupported?: string;
+      closureUnsupported?: string;
+    };
+    validateFunctionExtractionClosure(nodeId: number, parameter: string): void;
     expressionCopyPlan(
       nodeId: number,
       substitutions: { nodeId?: number; scopeId?: number; name?: string; replacement: number }[],

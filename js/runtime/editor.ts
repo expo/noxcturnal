@@ -1,7 +1,7 @@
 import { native } from '../native/binding';
 import type { NativeEditor } from '../contracts/visitor';
 import { packEdits, type EditOwnership } from '../protocol/edits';
-import type { EditCommand } from '../types';
+import type { InternalEditCommand as EditCommand } from '../protocol/edits';
 import { identicalContentParts } from './fragments';
 
 // Host-only ownership; never serialized into the native edit protocol.
@@ -238,6 +238,18 @@ function attributeEditConflict(error: unknown, edits: readonly EditCommand[]): u
 
 function identicalConvergentEdit(a: EditCommand, b: EditCommand): boolean {
   if (a.kind !== b.kind || a.content !== b.content || a.destination !== b.destination) return false;
+  // Explicit group relationships are phase-local identity, not convergent text.
+  // Dropping an owning group would leave another extraction's relation dangling.
+  if (
+    a.groupParent != null ||
+    b.groupParent != null ||
+    a.selfCopy ||
+    b.selfCopy ||
+    a.groupRange != null ||
+    b.groupRange != null
+  )
+    return false;
+  if (Boolean(a.copyAtStart) !== Boolean(b.copyAtStart)) return false;
   if ((a.mapping ?? 'Sourceless') !== (b.mapping ?? 'Sourceless')) return false;
   const aNames = a.names;
   const bNames = b.names;
@@ -255,6 +267,13 @@ function dedupeConvergentEdits(edits: readonly EditCommand[]): {
   edits: EditCommand[];
   dropped: number;
 } {
+  const protectedGroups = new Set<number>();
+  edits.forEach((edit, index) => {
+    if (edit.groupParent != null) {
+      protectedGroups.add(edit.groupParent);
+      protectedGroups.add(edit.order ?? index);
+    }
+  });
   // Structured operations can consist of several commands with one order. A
   // matching ranged tail does not prove their prefixes/copies are equivalent.
   // Orders come from the phase-wide counter. Keep singleton operations as edits;
@@ -280,6 +299,7 @@ function dedupeConvergentEdits(edits: readonly EditCommand[]): {
       else groups.set(key, group ? [group, edit] : edit);
     });
   const identicalGroup = (a: number, b: number): boolean => {
+    if (protectedGroups.has(a) || protectedGroups.has(b)) return false;
     const left = groups!.get(a)!;
     const right = groups!.get(b)!;
     if (!Array.isArray(left) || !Array.isArray(right))
@@ -312,6 +332,8 @@ function dedupeConvergentEdits(edits: readonly EditCommand[]): {
     if (
       firstOrder != null &&
       firstOrder !== group &&
+      !protectedGroups.has(firstOrder) &&
+      !protectedGroups.has(group) &&
       (groups
         ? identicalGroup(firstOrder, group)
         : identicalConvergentEdit(edits[firstIndex!]!, edit))

@@ -445,6 +445,34 @@ test('live binding-reference replacements freeze canonical input spelling despit
   expect(result.code).toMatch(/\{x: \(x\s*\)\}/);
 });
 
+test('planned capture references freeze canonical input spelling despite prior rename intents', () => {
+  let reference: Code | undefined;
+  let visits = 0;
+  const result = run('function outer(x){const fn=()=>x;return {x};}', [
+    defineNativePlugin({
+      name: 'canonical-reference',
+      visitors: [
+        defineVisitor('FunctionDeclaration', { scope: true }, path =>
+          path.scope.rename('x', 'renamed'),
+        ),
+        defineVisitor('ArrowFunctionExpression', { extraction: true }, path => {
+          reference = path.planFunctionExtraction().captures[0].reference;
+        }),
+        defineVisitor('ObjectExpression', { copy: true, scope: true }, path => {
+          visits++;
+          expect(reference).toBeDefined();
+          const value = path.copyExpression({
+            substitutions: [{ binding: path.scope.getBinding('x')!, replacement: reference! }],
+          });
+          path.context.appendToProgram(path.context.code.template`const copied=${value};`);
+        }),
+      ],
+    }),
+  ]);
+  expect(visits).toBe(1);
+  expect(result.code).toMatch(/\{x: \(x\s*\)\}/);
+});
+
 test('trailing comments of preceding statements are not attached to copied calls', () => {
   let visits = 0;
   const result = run('var prior=1; // belongs to prior\n const original=factory();', [
