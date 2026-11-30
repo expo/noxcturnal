@@ -286,6 +286,11 @@ export type TransformDecision<Analysis = unknown> =
   | { status: 'supported'; analysis: Analysis }
   | { status: 'unsupported'; reason: string; location?: SourceLocation };
 
+/** Enable filtering by the declared child route. */
+export interface ChildAccessOptions {
+  readonly filter: true;
+}
+
 export interface NativeNodePath<T extends NodeView = NodeView> extends NodePathView<T> {
   readonly id: number;
   readonly type: string;
@@ -307,9 +312,17 @@ export interface NativeNodePath<T extends NodeView = NodeView> extends NodePathV
   snapshot(options?: SnapshotOptions): Readonly<T>;
   getLocation(): SourceLocation;
   is<TType extends NativeNodeType>(type: TType): this is NativeNodePath<NodeOfType<TType>>;
+  get(key: string, options: ChildAccessOptions): NativeNodePath | readonly NativeNodePath[] | null;
+  /** @deprecated Pass { filter: true } to filter by the declared child route. */
   get(key: string): NativeNodePath | readonly NativeNodePath[] | null;
+  getChild(key: string, options: ChildAccessOptions): NativeNodePath | null;
+  /** @deprecated Pass { filter: true } to filter by the declared child route. */
   getChild(key: string): NativeNodePath | null;
+  getChildList(key: string, options: ChildAccessOptions): readonly NativeNodePath[];
+  /** @deprecated Pass { filter: true } to filter by the declared child route. */
   getChildList(key: string): readonly NativeNodePath[];
+  getChildren(options: ChildAccessOptions): readonly NativeNodePath[];
+  /** @deprecated Pass { filter: true } to filter by the declared child route. */
   getChildren(): readonly NativeNodePath[];
   /** Match a static member chain. Dots separate properties; escape literal dots
    * and backslashes within a property with a backslash. Ordinary dotted paths
@@ -879,20 +892,43 @@ type AncestorChildEntry<Owner, Role extends string> =
         : never
       : never
     : never;
+type AncestorChildPathOf<C extends ChildContract, Owner> = ChildPathOf<C, Owner> &
+  AncestorChildrenPart<Owner>;
+type AncestorChildPathsByRole<Owner> = {
+  [Role in AncestorChildRoles<Owner>]: AncestorChildPathOf<AncestorChildEntry<Owner, Role>, Owner>;
+};
 type AncestorChildrenPart<Owner> = [DeclaredAncestorChildren<Owner>] extends [never]
   ? {}
   : {
       getChild<Role extends AncestorChildRoles<Owner>>(
         role: Role,
-      ): ChildPathOf<AncestorChildEntry<Owner, Role>, Owner> | null;
+        options: ChildAccessOptions,
+      ): AncestorChildPathsByRole<Owner>[Role] | null;
+      /** @deprecated Pass { filter: true } to filter by the declared child route. */
+      getChild<Role extends AncestorChildRoles<Owner>>(
+        role: Role,
+      ): AncestorChildPathsByRole<Owner>[Role] | null;
       getChildList<Role extends AncestorChildRoles<Owner>>(
         role: Role,
-      ): readonly ChildPathOf<AncestorChildEntry<Owner, Role>, Owner>[];
+        options: ChildAccessOptions,
+      ): readonly AncestorChildPathsByRole<Owner>[Role][];
+      /** @deprecated Pass { filter: true } to filter by the declared child route. */
+      getChildList<Role extends AncestorChildRoles<Owner>>(
+        role: Role,
+      ): readonly AncestorChildPathsByRole<Owner>[Role][];
+      get<Role extends AncestorChildRoles<Owner>>(
+        role: Role,
+        options: ChildAccessOptions,
+      ):
+        | AncestorChildPathsByRole<Owner>[Role]
+        | readonly AncestorChildPathsByRole<Owner>[Role][]
+        | null;
+      /** @deprecated Pass { filter: true } to filter by the declared child route. */
       get<Role extends AncestorChildRoles<Owner>>(
         role: Role,
       ):
-        | ChildPathOf<AncestorChildEntry<Owner, Role>, Owner>
-        | readonly ChildPathOf<AncestorChildEntry<Owner, Role>, Owner>[]
+        | AncestorChildPathsByRole<Owner>[Role]
+        | readonly AncestorChildPathsByRole<Owner>[Role][]
         | null;
     };
 type ControlPart<Contract> = Contract extends { controlFlow: readonly (infer C extends string)[] }
@@ -927,24 +963,52 @@ type ListChildRoles<Route extends string, Children> = {
     ? Role
     : never;
 }[DeclaredRoleNames<Children>];
+type ChildPathsByRole<
+  Children extends Readonly<Record<string, ChildContract | undefined>>,
+  Owner,
+> = {
+  [Role in DeclaredRoleNames<Children>]: ChildPathOf<NonNullable<Children[Role]>, Owner>;
+};
 type ChildrenPart<Route extends string, Contract, Owner> = Contract extends {
   children: infer Children extends Readonly<Record<string, ChildContract | undefined>>;
 }
   ? {
       getChild<Role extends SingleChildRoles<Route, Children>>(
         role: Role,
-      ): ChildPathOf<NonNullable<Children[Role]>, Owner> | null;
+        options: ChildAccessOptions,
+      ): ChildPathsByRole<Children, Owner>[Role] | null;
+      /** @deprecated Pass { filter: true } to filter by the declared child route. */
+      getChild<Role extends SingleChildRoles<Route, Children>>(
+        role: Role,
+      ): ChildPathsByRole<Children, Owner>[Role] | null;
       getChildList<Role extends ListChildRoles<Route, Children>>(
         role: Role,
-      ): readonly ChildPathOf<NonNullable<Children[Role]>, Owner>[];
+        options: ChildAccessOptions,
+      ): readonly ChildPathsByRole<Children, Owner>[Role][];
+      /** @deprecated Pass { filter: true } to filter by the declared child route. */
+      getChildList<Role extends ListChildRoles<Route, Children>>(
+        role: Role,
+      ): readonly ChildPathsByRole<Children, Owner>[Role][];
+      get<Role extends DeclaredRoleNames<Children>>(
+        role: Role,
+        options: ChildAccessOptions,
+      ):
+        | ChildPathsByRole<Children, Owner>[Role]
+        | readonly ChildPathsByRole<Children, Owner>[Role][]
+        | null;
+      /** @deprecated Pass { filter: true } to filter by the declared child route. */
       get<Role extends DeclaredRoleNames<Children>>(
         role: Role,
       ):
-        | ChildPathOf<NonNullable<Children[Role]>, Owner>
-        | readonly ChildPathOf<NonNullable<Children[Role]>, Owner>[]
+        | ChildPathsByRole<Children, Owner>[Role]
+        | readonly ChildPathsByRole<Children, Owner>[Role][]
         | null;
     } & ('*' extends keyof Children
       ? {
+          getChildren(
+            options: ChildAccessOptions,
+          ): readonly ChildPathOf<NonNullable<Children['*']>, Owner>[];
+          /** @deprecated Pass { filter: true } to filter by the declared child route. */
           getChildren(): readonly ChildPathOf<NonNullable<Children['*']>, Owner>[];
         }
       : {})

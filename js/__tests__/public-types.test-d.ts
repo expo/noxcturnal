@@ -176,7 +176,7 @@ defineVisitor('Identifier', { fields: ['name'] }, path => {
   // @ts-expect-error ancestry requires a declaration.
   path.parentPath;
   // @ts-expect-error children require a declaration.
-  path.getChildList('declarations');
+  path.getChildList('declarations', { filter: true });
   // @ts-expect-error comment reads require an exact relation declaration.
   path.getComments('inner');
   path.replaceWith('renamed');
@@ -244,10 +244,10 @@ defineVisitor(
     // @ts-expect-error `stop` was not declared.
     path.stop();
     path.traverse([defineVisitor('Function', {}, () => {})]);
-    const declarator = path.getChildList('declarations')[0];
+    const declarator = path.getChildList('declarations', { filter: true })[0];
     declarator?.node;
     // @ts-expect-error undeclared child role.
-    path.getChildList('id');
+    path.getChildList('id', { filter: true });
     state.renamed++;
   },
 );
@@ -475,17 +475,17 @@ defineVisitor(
   'VariableDeclaration',
   { children: { declarations: { route: 'VariableDeclarator', fields: ['kind'] } } },
   path => {
-    path.getChildList('declarations')[0]?.node.kind;
+    path.getChildList('declarations', { filter: true })[0]?.node.kind;
     // @ts-expect-error `declarations` is a list role.
-    path.getChild('declarations');
+    path.getChild('declarations', { filter: true });
   },
 );
 defineVisitor('VariableDeclarator', { children: { init: { route: 'Expression' } } }, path => {
-  path.getChild('init');
+  path.getChild('init', { filter: true });
   // @ts-expect-error a named child does not authorize its sibling role.
-  path.getChild('id');
+  path.getChild('id', { filter: true });
   // @ts-expect-error `init` is a single-node role.
-  path.getChildList('init');
+  path.getChildList('init', { filter: true });
 });
 
 // Wildcard enumeration retains the wildcard entry's fields and child contract,
@@ -511,23 +511,23 @@ defineVisitor(
   },
   path => {
     path.getComments('inner');
-    const declarator = path.getChildren()[0]!;
+    const declarator = path.getChildren({ filter: true })[0]!;
     declarator.node.kind;
     declarator.scope;
-    declarator.getChild('id');
-    declarator.getChildren()[0]?.getChildren()[0]?.node.name;
+    declarator.getChild('id', { filter: true });
+    declarator.getChildren({ filter: true })[0]?.getChildren({ filter: true })[0]?.node.name;
     // @ts-expect-error the wildcard child did not declare this sibling role.
-    declarator.getChild('init');
+    declarator.getChild('init', { filter: true });
     // @ts-expect-error child paths never inherit visitor-route comment access.
     declarator.getComments('inner');
   },
 );
 defineVisitor('VariableDeclaration', {}, path => {
   // @ts-expect-error enumeration requires an explicit wildcard entry.
-  path.getChildren();
+  path.getChildren({ filter: true });
 });
 defineVisitor('Program', { children: { '*': { route: 'Statement' } } }, path => {
-  const child = path.getChildren()[0]!;
+  const child = path.getChildren({ filter: true })[0]!;
   // @ts-expect-error child scope requires scope capability on the owner.
   child.scope;
   // @ts-expect-error child ancestry requires ancestry capability on the owner.
@@ -546,11 +546,11 @@ defineVisitor(
     },
   },
   path => {
-    const child = path.getChildren()[0];
-    if (child?.node.type === 'Function') child.getChild('body');
+    const child = path.getChildren({ filter: true })[0];
+    if (child?.node.type === 'Function') child.getChild('body', { filter: true });
     if (child?.is('VariableDeclaration')) child.node.type satisfies 'VariableDeclaration';
     // @ts-expect-error narrowing never grants an undeclared sibling role.
-    child?.getChildList('params');
+    child?.getChildList('params', { filter: true });
   },
 );
 
@@ -610,7 +610,7 @@ defineVisitor('VariableDeclaration', { ancestry: { mode: 'findParent' } }, path 
   // @ts-expect-error scope was not declared, so ancestors cannot expose it.
   parent?.scope;
   // @ts-expect-error children were not declared on the owner.
-  parent?.getChildList('body');
+  parent?.getChildList('body', { filter: true });
   path.findParent(ancestor => {
     // @ts-expect-error ancestors carry the owner's capabilities, not more.
     ancestor.scope;
@@ -643,7 +643,8 @@ defineVisitor(
       if (ancestor.node.type === 'AssignmentExpression') ancestor.node.targetName?.toUpperCase();
       // @ts-expect-error Originating visitor fields do not leak onto ancestors.
       ancestor.node.argumentCount;
-      if (ancestor.node.type === 'TryStatement') ancestor.getChild('block')?.getSource().text();
+      if (ancestor.node.type === 'TryStatement')
+        ancestor.getChild('block', { filter: true })?.getSource().text();
       return false;
     });
   },
@@ -706,7 +707,7 @@ defineVisitor(
     // @ts-expect-error Match predicates are not payload fields.
     path.node.name;
     // @ts-expect-error Matching a child does not authorize fetching it.
-    path.getChild('left');
+    path.getChild('left', { filter: true });
   },
 );
 defineVisitor(
@@ -828,5 +829,64 @@ defineVisitorTop(
   },
   path => {
     path.getChildList('arguments');
+  },
+);
+
+defineVisitorTop(
+  'CallExpression',
+  {
+    children: {
+      arguments: { route: 'Identifier', fields: ['name'] },
+      callee: { route: 'Identifier', fields: ['name'] },
+      '*': { route: 'Identifier', fields: ['name'] },
+    },
+  },
+  path => {
+    path.getChildList('arguments', { filter: true })[0].node.name.toUpperCase();
+    path.getChild('callee', { filter: true })?.node.name.toUpperCase();
+    path.getChildren({ filter: true })[0].node.name.toUpperCase();
+    // @ts-expect-error The explicit filtering overload accepts true only.
+    path.getChildList('arguments', { filter: false });
+    // @ts-expect-error Filtering must be explicitly enabled, not a dynamic boolean.
+    path.getChildList('arguments', { filter: Math.random() > 0.5 });
+    // Deprecated overloads retain the original source-compatible path types.
+    path.getChildList('arguments')[0].node.name.toUpperCase();
+    path.getChild('callee')?.node.name.toUpperCase();
+    path.get('arguments');
+    path.getChildren()[0].node.name.toUpperCase();
+    const helper: { getChild(role: 'callee'): { getSource(): unknown } | null } = path;
+    helper.getChild('callee');
+    ['arguments'] satisfies Parameters<typeof path.getChildList>;
+    [] satisfies Parameters<typeof path.getChildren>;
+    // @ts-expect-error Filtering accepts a boolean.
+    path.getChildList('arguments', { filter: 'yes' });
+  },
+);
+
+defineVisitorTop(
+  'Function',
+  {
+    children: {
+      body: {
+        route: 'FunctionBody',
+        children: { directives: { route: 'Directive', fields: ['value'] } },
+      },
+    },
+  },
+  path => {
+    const helper: {
+      getChild(role: 'body'): {
+        getChildList(
+          role: 'directives',
+        ): readonly { node: { value?: string; start: number; end: number } }[];
+        getSource(): import('../index').SourceFragment;
+        sourceText(): string;
+      } | null;
+    } = path;
+    helper.getChild('body')?.getChildList('directives');
+    path
+      .getChild('body', { filter: true })
+      ?.getChildList('directives', { filter: true })[0]
+      .node.value.toUpperCase();
   },
 );

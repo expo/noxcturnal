@@ -447,17 +447,54 @@ function typedCapabilities(defined: DefinedVisitor<any>): RouteCapabilities {
       attach(concreteRouteTypes(defined.route), contract.children);
       childRules = Object.keys(rules).length > 0 ? rules : null;
     }
+    const childTypes: Record<string, string[]> = {};
+    const fallbackChildren: Record<string, Readonly<Record<string, ChildContract>>> = {};
+    const ancestorChildTypes: Record<string, string[]> = {};
+    const ancestorChildren: Record<string, Readonly<Record<string, ChildContract>>> = {};
+    const collectChildTypes = (
+      target: Record<string, string[]>,
+      parents: readonly string[],
+      children: Readonly<Record<string, ChildContract>> | undefined,
+    ) => {
+      for (const parent of parents) {
+        const merged = mergeChildContracts(fallbackChildren[parent], children);
+        if (merged) fallbackChildren[parent] = merged;
+      }
+      for (const [role, child] of Object.entries(children ?? {})) {
+        const types = concreteRouteTypes(child.route);
+        for (const parent of parents) {
+          const key = `${parent}.${role}`;
+          target[key] = [...new Set([...(target[key] ?? []), ...types])];
+        }
+        collectChildTypes(target, types, child.children);
+      }
+    };
+    collectChildTypes(childTypes, concreteRouteTypes(defined.route), contract.children);
+    for (const [route, requirement] of Object.entries(contract.ancestry?.routes ?? {})) {
+      const types = concreteRouteTypes(route);
+      collectChildTypes(ancestorChildTypes, types, requirement.children);
+      for (const type of types) {
+        const merged = mergeChildContracts(ancestorChildren[type], requirement.children);
+        if (merged) ancestorChildren[type] = merged;
+      }
+    }
     const ancestorFields = ancestryRules(
       contract.ancestry,
       'fields',
     ) as RouteCapabilities['ancestorFields'];
     const ancestorChildRules = ancestryRules(contract.ancestry, 'children');
     capabilities = {
+      rootTypes: concreteRouteTypes(defined.route),
       scope: contract.scope,
       ancestry: contract.ancestry,
       ancestorFields,
       ancestorChildRules,
       childRules,
+      childTypes,
+      fallbackChildren,
+      ancestorChildTypes,
+      children: contract.children,
+      ancestorChildren,
       controlFlow: contract.controlFlow,
       declaredFields: contract.fields,
       childFields,

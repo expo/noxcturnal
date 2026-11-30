@@ -45,19 +45,21 @@ test('provides lazy compact structural child roles without recursive ESTree tran
     name: 'child-roles',
     visitors: [
       defineVisitor('Program', { children: { body: { route: 'Statement' } } }, path => {
-        observed.body = sources(path.get('body'));
+        observed.body = sources(path.get('body', { filter: true }));
       }),
       defineVisitor(
         'ImportDeclaration',
         {
           children: {
-            specifiers: { route: 'ImportSpecifier' },
+            specifiers: {
+              route: 'ImportSpecifier|ImportDefaultSpecifier|ImportNamespaceSpecifier',
+            },
             source: { route: 'StringLiteral' },
           },
         },
         path => {
-          observed.specifiers = sources(path.get('specifiers'));
-          observed.source = sources(path.get('source'));
+          observed.specifiers = sources(path.get('specifiers', { filter: true }));
+          observed.source = sources(path.get('source', { filter: true }));
         },
       ),
       defineVisitor(
@@ -65,8 +67,8 @@ test('provides lazy compact structural child roles without recursive ESTree tran
         { children: { id: { route: 'Identifier' }, init: { route: 'Expression' } } },
         path => {
           if (path.sourceText().includes('result')) {
-            observed.id = sources(path.get('id'));
-            observed.init = sources(path.get('init'));
+            observed.id = sources(path.get('id', { filter: true }));
+            observed.init = sources(path.get('init', { filter: true }));
           }
         },
       ),
@@ -79,16 +81,16 @@ test('provides lazy compact structural child roles without recursive ESTree tran
           },
         },
         path => {
-          observed.callee = sources(path.get('callee'));
-          observed.arguments = sources(path.get('arguments'));
+          observed.callee = sources(path.get('callee', { filter: true }));
+          observed.arguments = sources(path.get('arguments', { filter: true }));
         },
       ),
       defineVisitor(
         'ObjectProperty',
         { children: { key: { route: 'Identifier' }, value: { route: 'Expression' } } },
         path => {
-          observed.key = sources(path.get('key'));
-          observed.value = sources(path.get('value'));
+          observed.key = sources(path.get('key', { filter: true }));
+          observed.value = sources(path.get('value', { filter: true }));
         },
       ),
       defineVisitor(
@@ -99,14 +101,14 @@ test('provides lazy compact structural child roles without recursive ESTree tran
           },
         },
         path => {
-          observed.params = sources(path.get('params'));
+          observed.params = sources(path.get('params', { filter: true }));
         },
       ),
       defineVisitor(
         'ExportDefaultDeclaration',
         { children: { declaration: { route: 'Expression' } } },
         path => {
-          observed.declaration = sources(path.get('declaration'));
+          observed.declaration = sources(path.get('declaration', { filter: true }));
         },
       ),
     ],
@@ -164,7 +166,10 @@ test('keeps same-typed sibling fields under distinct native role ids', () => {
           },
         },
         path =>
-          observed.push([path.getChild('left')?.node.name, path.getChild('right')?.node.name]),
+          observed.push([
+            path.getChild('left', { filter: true })?.node.name,
+            path.getChild('right', { filter: true })?.node.name,
+          ]),
       ),
     ],
   });
@@ -193,9 +198,9 @@ test('distinguishes control-flow and class child roles needed by structural fixe
           },
         },
         path => {
-          observed.block = one(path.get('block'))?.sourceText() ?? null;
-          observed.handler = one(path.get('handler'))?.sourceText() ?? null;
-          observed.finalizer = one(path.get('finalizer'))?.sourceText() ?? null;
+          observed.block = one(path.get('block', { filter: true }))?.sourceText() ?? null;
+          observed.handler = one(path.get('handler', { filter: true }))?.sourceText() ?? null;
+          observed.finalizer = one(path.get('finalizer', { filter: true }))?.sourceText() ?? null;
         },
       ),
       defineVisitor(
@@ -205,16 +210,16 @@ test('distinguishes control-flow and class child roles needed by structural fixe
           children: { superClass: { route: 'Expression' }, body: { route: 'ClassBody' } },
         },
         path => {
-          observed.superClass = one(path.get('superClass'))?.sourceText() ?? null;
-          observed.classBody = one(path.get('body'))?.sourceText() ?? null;
+          observed.superClass = one(path.get('superClass', { filter: true }))?.sourceText() ?? null;
+          observed.classBody = one(path.get('body', { filter: true }))?.sourceText() ?? null;
         },
       ),
       defineVisitor(
         'DoWhileStatement',
         { children: { body: { route: 'Statement' }, test: { route: 'Expression' } } },
         path => {
-          observed.doWhileBody = one(path.get('body'))?.sourceText() ?? null;
-          observed.doWhileTest = one(path.get('test'))?.sourceText() ?? null;
+          observed.doWhileBody = one(path.get('body', { filter: true }))?.sourceText() ?? null;
+          observed.doWhileTest = one(path.get('test', { filter: true }))?.sourceText() ?? null;
         },
       ),
     ],
@@ -256,43 +261,43 @@ test('serves every generated child role family through the runtime selector', ()
           },
         },
         path => {
-          collect('test', path.get('test'));
-          collect('consequent', path.get('consequent'));
-          collect('alternate', path.get('alternate'));
+          collect('test', path.get('test', { filter: true }));
+          collect('consequent', path.get('consequent', { filter: true }));
+          collect('alternate', path.get('alternate', { filter: true }));
         },
       ),
       defineVisitor(
         'BinaryExpression',
         { children: { left: { route: 'Expression' }, right: { route: 'Expression' } } },
         path => {
-          collect('left', path.get('left'));
-          collect('right', path.get('right'));
+          collect('left', path.get('left', { filter: true }));
+          collect('right', path.get('right', { filter: true }));
         },
       ),
       defineVisitor(
         'StaticMemberExpression',
         { children: { object: { route: 'Expression' }, property: { route: 'Identifier' } } },
         path => {
-          collect('object', path.get('object'));
-          collect('property', path.get('property'));
+          collect('object', path.get('object', { filter: true }));
+          collect('property', path.get('property', { filter: true }));
         },
       ),
       defineVisitor(
         'ReturnStatement',
         { children: { argument: { route: 'Expression' } } },
         path => {
-          collect('argument', path.get('argument'));
+          collect('argument', path.get('argument', { filter: true }));
         },
       ),
       defineVisitor(
         'ArrayExpression',
         { children: { elements: { route: 'Expression' } } },
         path => {
-          collect('elements', path.get('elements'));
+          collect('elements', path.get('elements', { filter: true }));
         },
       ),
       defineVisitor('Program', { children: { directives: { route: 'Directive' } } }, path => {
-        collect('directives', path.get('directives'));
+        collect('directives', path.get('directives', { filter: true }));
       }),
     ],
   });
@@ -330,7 +335,7 @@ test('preserves trailing rest children in projected public pattern lists', () =>
             properties: { route: 'BindingProperty|BindingRestElement' },
           },
         },
-        path => collect('object', path.getChildList('properties')),
+        path => collect('object', path.getChildList('properties', { filter: true })),
       ),
       defineVisitor(
         'ArrayPattern',
@@ -341,7 +346,7 @@ test('preserves trailing rest children in projected public pattern lists', () =>
             },
           },
         },
-        path => collect('array', path.getChildList('elements')),
+        path => collect('array', path.getChildList('elements', { filter: true })),
       ),
     ],
   });
@@ -484,11 +489,11 @@ test('implements a Platform.select-style transform through declared compact role
           },
         },
         path => {
-          const callee = path.getChild('callee');
+          const callee = path.getChild('callee', { filter: true });
           if (!callee?.matchesPattern('Platform.select')) return;
-          const argument = path.getChildList('arguments')[0];
+          const argument = path.getChildList('arguments', { filter: true })[0];
           if (!argument?.is('ObjectExpression')) return;
-          const properties = argument.getChildList('properties');
+          const properties = argument.getChildList('properties', { filter: true });
           if (
             properties.some(
               property =>
@@ -500,7 +505,7 @@ test('implements a Platform.select-style transform through declared compact role
             properties.find(property => property.node.key === 'ios') ??
             properties.find(property => property.node.key === 'native') ??
             properties.find(property => property.node.key === 'default');
-          const value = selected?.getChild('value');
+          const value = selected?.getChild('value', { filter: true });
           if (value) path.replaceWith(value.getSource());
         },
       ),
@@ -522,7 +527,7 @@ test('wildcard enumeration does not authorize arbitrary named child access', () 
     visitors: [
       defineVisitor('VariableDeclarator', { children: { '*': { route: '*' } } }, path => {
         assert.deepEqual(
-          path.getChildren().map(child => child.node.type),
+          path.getChildren({ filter: true }).map(child => child.node.type),
           ['Identifier', 'NumericLiteral'],
         );
         try {
@@ -566,18 +571,18 @@ test('projects flattened arrow parameters with parser-accurate binding roles', (
         },
         path => {
           observed.push(
-            path.getChildList('params').map(parameter =>
+            path.getChildList('params', { filter: true }).map(parameter =>
               parameter.node.type === 'FormalParameterRest'
                 ? {
                     type: parameter.node.type,
                     pattern: undefined,
                     default: undefined,
-                    argument: parameter.getChild('argument')?.node.type,
+                    argument: parameter.getChild('argument', { filter: true })?.node.type,
                   }
                 : {
                     type: parameter.node.type,
-                    pattern: parameter.getChild('pattern')?.node.type,
-                    default: parameter.getChild('default')?.node.type,
+                    pattern: parameter.getChild('pattern', { filter: true })?.node.type,
+                    default: parameter.getChild('default', { filter: true })?.node.type,
                     argument: undefined,
                   },
             ),
@@ -629,8 +634,10 @@ test('batches child hydration for sparse matched parents and caches empty childr
           children: { arguments: { route: 'Expression' } },
         },
         path => {
-          observed.push(path.getChildList('arguments').map(child => child.sourceText()));
-          path.getChildList('arguments');
+          observed.push(
+            path.getChildList('arguments', { filter: true }).map(child => child.sourceText()),
+          );
+          path.getChildList('arguments', { filter: true });
         },
       ),
     ],
@@ -682,15 +689,17 @@ test('hydrates recursive named children and empty lists in one native batch', ()
             },
           },
           path => {
-            for (const declaration of path.getChild('declaration')!.getChildList('declarations')) {
-              const call = declaration.getChild('init')!;
+            for (const declaration of path
+              .getChild('declaration', { filter: true })!
+              .getChildList('declarations', { filter: true })) {
+              const call = declaration.getChild('init', { filter: true })!;
               const values = call
-                .getChildList('arguments')
+                .getChildList('arguments', { filter: true })
                 .map(arg => (arg.node.type === 'NumericLiteral' ? arg.node.value : -1));
               observed.push(values);
               assert.deepEqual(
                 call
-                  .getChildList('arguments')
+                  .getChildList('arguments', { filter: true })
                   .map(arg => (arg.node.type === 'NumericLiteral' ? arg.node.value : -1)),
                 values,
               );
@@ -757,18 +766,18 @@ test('direct singular children preserve absent roles and list results remain ind
     name: 'direct-child-results',
     visitors: [
       defineVisitor('VariableDeclarator', { children: { init: { route: 'Expression' } } }, path => {
-        initializers.push(path.getChild('init')?.sourceText() ?? null);
-        assert.equal(Array.isArray(path.get('init')), false);
+        initializers.push(path.getChild('init', { filter: true })?.sourceText() ?? null);
+        assert.equal(Array.isArray(path.get('init', { filter: true })), false);
       }),
       defineVisitor(
         'CallExpression',
         { children: { arguments: { route: 'NumericLiteral', fields: ['value'] } } },
         path => {
-          const first = path.getChildList('arguments');
+          const first = path.getChildList('arguments', { filter: true });
           (first as unknown[]).pop();
           lists.push(
             path
-              .getChildList('arguments')
+              .getChildList('arguments', { filter: true })
               .map(child => (child.node.type === 'NumericLiteral' ? child.node.value : -1)),
           );
         },
@@ -803,8 +812,8 @@ test('keeps packed child groups separate across wide, empty, and mixed-role pare
           const expectedName =
             observed.length === 0 ? 'wide' : observed.length === 1 ? 'empty' : 'last';
           for (let read = 0; read < 3; read++) {
-            assert.equal(path.getChild('callee')?.node.name, expectedName);
-            const children = path.getChildList('arguments');
+            assert.equal(path.getChild('callee', { filter: true })?.node.name, expectedName);
+            const children = path.getChildList('arguments', { filter: true });
             const actual = children.map(child =>
               child.node.type === 'NumericLiteral' ? child.node.value : -1,
             );
@@ -855,7 +864,9 @@ test('shared child hydration plans follow each file analysis decision and delive
                   path => {
                     observed.push([
                       name,
-                      ...path.getChildList('arguments').map(arg => arg.sourceText()),
+                      ...path
+                        .getChildList('arguments', { filter: true })
+                        .map(arg => arg.sourceText()),
                     ]);
                   },
                 ),
@@ -968,3 +979,117 @@ test('empty child contracts do not request child hydration', () => {
     prefetch.mockRestore();
   }
 });
+
+for (const mode of ['legacy', 'filtered'] as const) {
+  test(`child access preserves positions and spreads with an explicit filtering choice: ${mode}`, () => {
+    const options = { filter: true } as const;
+    const observed: string[][] = [];
+    const result = transform(
+      'Platform.select(other, { ...base, ios: value });',
+      'children.js',
+      defineNativePipeline({
+        phases: [
+          {
+            name: 'children',
+            plugins: [
+              defineNativePlugin({
+                name: 'children',
+                visitors: [
+                  defineVisitor(
+                    'CallExpression',
+                    {
+                      children: {
+                        arguments: {
+                          route: 'ObjectExpression',
+                          children: { properties: { route: 'ObjectProperty' } },
+                        },
+                      },
+                    },
+                    path => {
+                      // Reflect invokes the omitted-argument ABI used by already-published JavaScript plugins.
+                      const args =
+                        mode === 'legacy'
+                          ? Reflect.apply(path.getChildList, path, ['arguments'])
+                          : path.getChildList('arguments', options);
+                      observed.push(args.map((child: { type: string }) => child.type));
+                      const object = path.getChildList('arguments', { filter: true })[0]!;
+                      const properties =
+                        mode === 'legacy'
+                          ? Reflect.apply(object.getChildList, object, ['properties'])
+                          : object.getChildList('properties', options);
+                      observed.push(properties.map((child: { type: string }) => child.type));
+                      const alias =
+                        mode === 'legacy'
+                          ? Reflect.apply(path.get, path, ['arguments'])
+                          : path.get('arguments', options);
+                      assert.ok(Array.isArray(alias));
+                      assert.equal(alias.length, args.length);
+                    },
+                  ),
+                ],
+              }),
+            ],
+          },
+        ],
+      }),
+    );
+    assert.equal(result.status, 'complete');
+    assert.deepEqual(
+      observed,
+      mode === 'filtered'
+        ? [['ObjectExpression'], ['ObjectProperty']]
+        : [
+            ['Identifier', 'ObjectExpression'],
+            ['SpreadElement', 'ObjectProperty'],
+          ],
+    );
+  });
+
+  test(`single and wildcard child access honor filtering: ${mode}`, () => {
+    const options = { filter: true } as const;
+    let declaration: string | null = null;
+    let children: string[] = [];
+    const result = transform(
+      'export default interface A {}',
+      'children.ts',
+      defineNativePipeline({
+        phases: [
+          {
+            name: 'children',
+            plugins: [
+              defineNativePlugin({
+                name: 'children',
+                visitors: [
+                  defineVisitor(
+                    'ExportDefaultDeclaration',
+                    {
+                      children: {
+                        declaration: { route: 'Function|Expression' },
+                        '*': { route: 'Identifier' },
+                      },
+                    },
+                    path => {
+                      const child =
+                        mode === 'legacy'
+                          ? Reflect.apply(path.getChild, path, ['declaration'])
+                          : path.getChild('declaration', options);
+                      declaration = child?.type ?? null;
+                      const all =
+                        mode === 'legacy'
+                          ? Reflect.apply(path.getChildren, path, [])
+                          : path.getChildren(options);
+                      children = all.map((item: { type: string }) => item.type);
+                    },
+                  ),
+                ],
+              }),
+            ],
+          },
+        ],
+      }),
+    );
+    assert.equal(result.status, 'complete');
+    assert.equal(declaration, mode === 'filtered' ? null : 'TSInterfaceDeclaration');
+    assert.deepEqual(children, mode === 'filtered' ? [] : ['TSInterfaceDeclaration']);
+  });
+}

@@ -32,6 +32,7 @@ import type {
   ChildPrefetchPlan,
 } from '../pipeline/types';
 import type {
+  ChildContract,
   Code,
   DefinedVisitor,
   Handler,
@@ -40,7 +41,7 @@ import type {
   PipelinePhase,
   PluginContext,
 } from '../contracts/visitor';
-import type { ControlFlowCapability, Diagnostic, NativeEvent } from '../types';
+import type { ControlFlowCapability, Diagnostic, NativeEvent, NativeFieldKey } from '../types';
 import type { NativeTransformSession } from './session';
 
 export class Bailout extends Error {}
@@ -55,6 +56,11 @@ export interface DispatchServices {
 }
 
 type NestedVisitor = readonly DefinedVisitor<any>[];
+const CHILD_CONTRACT_ROUTES = new WeakMap<
+  ChildContract,
+  { routes: string[]; accepted: Map<string, boolean> }
+>();
+const NO_CHILD_FIELDS: readonly NativeFieldKey[] = [];
 
 interface DispatcherEntry extends PathState {
   context: PluginContext;
@@ -78,6 +84,7 @@ class RoutedPathRuntime implements PathRuntime {
   readonly ownerIdentity: object;
   readonly cacheAncestorPaths: boolean;
   readonly ancestryDepthLimit: number;
+  private ancestorChildFields?: WeakMap<ChildContract, Map<string, readonly NativeFieldKey[]>>;
   constructor(
     readonly session: NativeTransformSession,
     readonly plugin: NativePlugin<any, any>,
@@ -103,38 +110,108 @@ class RoutedPathRuntime implements PathRuntime {
     if (this.cacheAncestorPaths) (this.pathCache ??= new NodeCache()).set(parentId, path);
     return path;
   }
-  child(target: NativeEvent, ancestryDepth: number, role: string) {
+  child(
+    target: NativeEvent,
+    ancestryDepth: number,
+    role: string,
+    contract?: ChildContract,
+    filter = false,
+  ) {
     const roleId = CHILD_ROLES[target.type]?.[role]?.id;
     if (roleId == null) return null;
     const child = this.session.child(target.id, roleId);
-    if (!child) return null;
-    const cached = ancestryDepth > 0 ? this.pathCache?.get(child.id) : undefined;
-    if (cached) return cached;
-    const path = makePath(this, child, ancestryDepth);
-    if (ancestryDepth > 0 && this.cacheAncestorPaths)
-      (this.pathCache ??= new NodeCache()).set(child.id, path);
-    return path;
+    if (!child || (filter && !this.acceptsChild(target, ancestryDepth, role, child, contract)))
+      return null;
+    return this.childPath(child, ancestryDepth, contract);
   }
-  children(target: NativeEvent, ancestryDepth: number, role?: string) {
+  children(
+    target: NativeEvent,
+    ancestryDepth: number,
+    role?: string,
+    contract?: ChildContract,
+    filter = false,
+  ) {
     const roleId = role == null ? undefined : CHILD_ROLES[target.type]?.[role]?.id;
-    const children = this.session.children(target.id, roleId);
+    const children = this.session
+      .children(target.id, roleId)
+      .filter(
+        child => !filter || this.acceptsChild(target, ancestryDepth, role ?? '*', child, contract),
+      );
     const paths = new Array<NativeNodePath>(children.length);
     for (let index = 0; index < children.length; index++) {
       const child = children[index];
-      if (ancestryDepth > 0) {
-        const cached = this.pathCache?.get(child.id);
-        if (cached) {
-          paths[index] = cached;
-          continue;
-        }
-        const path = makePath(this, child, ancestryDepth);
-        if (this.cacheAncestorPaths) (this.pathCache ??= new NodeCache()).set(child.id, path);
-        paths[index] = path;
-      } else {
-        paths[index] = makePath(this, child, 0);
-      }
+      paths[index] = this.childPath(child, ancestryDepth, contract);
     }
     return paths;
+  }
+  private childPath(child: NativeEvent, depth: number, contract?: ChildContract): NativeNodePath {
+    const children =
+      contract?.children ??
+      (depth > 0
+        ? this.capabilities.ancestorChildren?.[child.type]
+        : contract
+          ? {}
+          : this.capabilities.fallbackChildren?.[child.type]);
+    let fields = contract?.fields;
+    if (depth > 0) {
+      const ancestor = this.capabilities.ancestorFields?.[child.type] ?? NO_CHILD_FIELDS;
+      if (!contract?.fields?.length) fields = ancestor;
+      else if (!ancestor.length) fields = contract.fields;
+      else {
+        const cache = (this.ancestorChildFields ??= new WeakMap());
+        let types = cache.get(contract);
+        if (!types) cache.set(contract, (types = new Map()));
+        fields = types.get(child.type);
+        if (!fields) {
+          fields = [...new Set([...ancestor, ...contract.fields])];
+          types.set(child.type, fields);
+        }
+      }
+    }
+    const cached = depth > 0 ? this.pathCache?.get(child.id) : undefined;
+    if (
+      cached instanceof NodePathImpl &&
+      cached.declaredChildren === children &&
+      (fields ?? []).every(field => cached.declaredFields.includes(field))
+    )
+      return cached;
+    const path = makePath(this, child, depth, false, children, fields);
+    const ancestorFields = this.capabilities.ancestorFields?.[child.type] ?? [];
+    if (
+      depth > 0 &&
+      this.cacheAncestorPaths &&
+      !cached &&
+      children === this.capabilities.ancestorChildren?.[child.type] &&
+      (fields ?? []).length === ancestorFields.length &&
+      (fields ?? []).every(field => ancestorFields.includes(field))
+    )
+      (this.pathCache ??= new NodeCache()).set(child.id, path);
+    return path;
+  }
+  private acceptsChild(
+    target: NativeEvent,
+    depth: number,
+    role: string,
+    child: NativeEvent,
+    contract?: ChildContract,
+  ): boolean {
+    if (contract) {
+      let cache = CHILD_CONTRACT_ROUTES.get(contract);
+      if (!cache)
+        CHILD_CONTRACT_ROUTES.set(
+          contract,
+          (cache = { routes: contract.route.split('|'), accepted: new Map() }),
+        );
+      let accepted = cache.accepted.get(child.type);
+      if (accepted == null) {
+        accepted = cache.routes.some(route => route === child.type || alias(route, child.type));
+        cache.accepted.set(child.type, accepted);
+      }
+      return accepted;
+    }
+    const rules = depth > 0 ? this.capabilities.ancestorChildTypes : this.capabilities.childTypes;
+    const types = rules?.[`${target.type}.${role}`];
+    return types == null || types.includes(child.type);
   }
   allowsAncestry() {
     return this.capabilities.ancestry != null;

@@ -88,6 +88,21 @@ when an authored import names the same runtime module. Generated loader referenc
 ownership through semantic rebuilds. Custom helper module compatibility and runtime-version
 requirements are unchanged.
 
+Use explicit filtering for new child access:
+`path.getChildList('arguments', { filter: true })` returns only the children matching
+that role's declared route, with the corresponding narrow path type. The same option
+applies to `getChild`, `get`, and wildcard `getChildren`. A filtered single child outside
+the route returns `null`. Already-published JavaScript calls that omit the option retain
+the legacy complete-child behavior, including original argument positions and spread
+elements. Deprecated TypeScript overloads without options preserve source compatibility,
+including the legacy return types. Prefer the explicit `{ filter: true }` overloads;
+when migrating, include every structural variant the plugin needs in its child contract.
+
+Returned children retain their own nested contract. Ancestry routes that overlap through
+aliases union their demands for the same concrete type. When filtering and preserving
+list positions or detecting spreads, declare the complete structural union:
+`Expression|SpreadElement` for call arguments and `ObjectProperty|SpreadElement` for properties.
+
 ### Visitors
 
 `defineVisitor(route, contract, handler)` subscribes a handler to one node type. The contract

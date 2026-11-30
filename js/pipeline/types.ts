@@ -1,5 +1,6 @@
 import type { ArtifactDemand } from './artifacts';
 import type {
+  ChildContract,
   DefinedVisitor,
   Handler,
   NativePlugin,
@@ -16,6 +17,7 @@ import type {
 } from '../types';
 
 export interface RouteCapabilities {
+  rootTypes?: readonly string[];
   scope: boolean;
   ancestry: StoredVisitorContract['ancestry'];
   ancestorFields: Readonly<Partial<Record<string, readonly NativeFieldKey[]>>> | null;
@@ -23,6 +25,11 @@ export interface RouteCapabilities {
   childRules: Readonly<Partial<Record<string, readonly string[]>>> | null;
   controlFlow: readonly ControlFlowCapability[];
   declaredFields: readonly NativeFieldKey[];
+  children?: Readonly<Record<string, ChildContract>>;
+  ancestorChildren?: Readonly<Record<string, Readonly<Record<string, ChildContract>>>>;
+  fallbackChildren?: Readonly<Record<string, Readonly<Record<string, ChildContract>>>>;
+  childTypes?: Readonly<Record<string, readonly string[]>>;
+  ancestorChildTypes?: Readonly<Record<string, readonly string[]>>;
   childFields?: Readonly<Partial<Record<string, readonly NativeFieldKey[]>>>;
   comments: 'inner' | undefined;
   cacheAncestorPaths: boolean;

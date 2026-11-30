@@ -25,6 +25,8 @@ import type {
 } from '../types';
 import {
   NativeTransformError,
+  type ChildContract,
+  type ChildAccessOptions,
   type Code,
   type CodeFragment,
   type CompositeFragment,
@@ -147,8 +149,20 @@ export type PathRuntime = {
   nested: (target: NativeEvent, visitor: readonly DefinedVisitor<any>[], value: any) => void;
   widen: (target: NativeEvent, types: string[], scopeOnly: boolean) => void;
   parent: (target: NativeEvent, id: number, ancestryDepth: number) => NativeNodePath | null;
-  child: (target: NativeEvent, ancestryDepth: number, role: string) => NativeNodePath | null;
-  children: (target: NativeEvent, ancestryDepth: number, role?: string) => NativeNodePath[];
+  child: (
+    target: NativeEvent,
+    ancestryDepth: number,
+    role: string,
+    contract?: ChildContract,
+    filter?: boolean,
+  ) => NativeNodePath | null;
+  children: (
+    target: NativeEvent,
+    ancestryDepth: number,
+    role?: string,
+    contract?: ChildContract,
+    filter?: boolean,
+  ) => NativeNodePath[];
   allowsAncestry: () => boolean;
   allowsScope: () => boolean;
   scopeCache: Map<number, NativeScope> | undefined;
@@ -159,13 +173,22 @@ export type PathRuntime = {
   assertControl: (capability: ControlFlowCapability) => void;
   capabilities: RouteCapabilities;
 };
+function childAccessFilter(options: ChildAccessOptions | undefined): boolean {
+  if (options === undefined) return false;
+  if (options == null || typeof options.filter !== 'boolean')
+    throw new Error('child access requires a boolean filter option');
+  return options.filter;
+}
+
 export function makePath(
   runtime: PathRuntime,
   event: NativeEvent,
   ancestryDepth = 0,
   deliveredRoute = false,
+  children?: Readonly<Record<string, ChildContract>>,
+  fields?: readonly NativeFieldKey[],
 ): NativeNodePath {
-  return new NodePathImpl(runtime, event, ancestryDepth, deliveredRoute);
+  return new NodePathImpl(runtime, event, ancestryDepth, deliveredRoute, children, fields);
 }
 
 export class NodePathImpl implements NativeNodePath {
@@ -179,6 +202,20 @@ export class NodePathImpl implements NativeNodePath {
     readonly event: NativeEvent,
     readonly ancestryDepth: number,
     readonly deliveredRoute = false,
+    readonly declaredChildren: Readonly<Record<string, ChildContract>> | undefined = deliveredRoute
+      ? runtime.capabilities.children
+      : ancestryDepth > 0
+        ? runtime.capabilities.ancestorChildren?.[event.type]
+        : runtime.capabilities.rootTypes?.includes(event.type)
+          ? runtime.capabilities.children
+          : runtime.capabilities.fallbackChildren?.[event.type],
+    readonly declaredFields: readonly NativeFieldKey[] = deliveredRoute
+      ? runtime.capabilities.declaredFields
+      : ancestryDepth > 0
+        ? (runtime.capabilities.ancestorFields?.[event.type] ?? [])
+        : runtime.capabilities.rootTypes?.includes(event.type)
+          ? runtime.capabilities.declaredFields
+          : (runtime.capabilities.childFields?.[event.type] ?? []),
   ) {}
   get id(): number {
     return this.event.id;
@@ -314,30 +351,52 @@ export class NodePathImpl implements NativeNodePath {
   is<TType extends string>(type: TType): this is NativeNodePath<NodeOfType<TType>> {
     return type === this.event.type;
   }
-  childrenUnchecked(): readonly NativeNodePath[] {
-    return this.runtime.children(this.event, this.ancestryDepth);
+  childrenUnchecked(options?: ChildAccessOptions): readonly NativeNodePath[] {
+    return this.runtime.children(
+      this.event,
+      this.ancestryDepth,
+      undefined,
+      this.declaredChildren?.['*'],
+      childAccessFilter(options),
+    );
   }
-  getChildren(): readonly NativeNodePath[] {
+  getChildren(options?: ChildAccessOptions): readonly NativeNodePath[] {
     this.#assertChildRole('*');
-    return this.childrenUnchecked();
+    return this.childrenUnchecked(options);
   }
-  get(key: string): NativeNodePath | readonly NativeNodePath[] | null {
+  get(
+    key: string,
+    options?: ChildAccessOptions,
+  ): NativeNodePath | readonly NativeNodePath[] | null {
     this.#assertChildRole(key);
-    if (key === '*') return this.childrenUnchecked();
+    if (key === '*') return this.childrenUnchecked(options);
+    const filter = childAccessFilter(options);
     const declaration = CHILD_ROLES[this.event.type]?.[key];
-    if (declaration == null)
-      throw new Error(`${this.node.type} does not expose child role ${JSON.stringify(key)}`);
+    if (declaration == null) return null;
     return declaration.list
-      ? this.runtime.children(this.event, this.ancestryDepth, key)
-      : this.runtime.child(this.event, this.ancestryDepth, key);
+      ? this.runtime.children(
+          this.event,
+          this.ancestryDepth,
+          key,
+          this.declaredChildren?.[key],
+          filter,
+        )
+      : this.runtime.child(
+          this.event,
+          this.ancestryDepth,
+          key,
+          this.declaredChildren?.[key],
+          filter,
+        );
   }
-  getChild(key: string): NativeNodePath | null {
-    const value = this.get(key);
+  getChild(key: string, options?: ChildAccessOptions): NativeNodePath | null {
+    const value = this.get(key, options);
     if (Array.isArray(value)) throw new Error(`${this.node.type}.${key} is a child list`);
     return value as NativeNodePath | null;
   }
-  getChildList(key: string): readonly NativeNodePath[] {
-    const value = this.get(key);
+  getChildList(key: string, options?: ChildAccessOptions): readonly NativeNodePath[] {
+    const value = this.get(key, options);
+    if (value == null && CHILD_ROLES[this.event.type]?.[key] == null) return [];
     if (!Array.isArray(value)) throw new Error(`${this.node.type}.${key} is not a child list`);
     return value;
   }
@@ -371,7 +430,11 @@ export class NodePathImpl implements NativeNodePath {
       this.ancestryDepth === 0
         ? this.runtime.capabilities.childRules
         : this.runtime.capabilities.ancestorChildRules;
-    if (!childRoleIsDeclared(rules?.[this.event.type] ?? [], role))
+    if (
+      !(this.declaredChildren
+        ? Object.hasOwn(this.declaredChildren, role)
+        : childRoleIsDeclared(rules?.[this.event.type] ?? [], role))
+    )
       throw new Error(`${this.runtime.owner}: undeclared child role ${this.node.type}.${role}`);
   }
   #assertAncestry(): void {
