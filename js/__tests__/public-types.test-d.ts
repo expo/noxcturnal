@@ -792,3 +792,41 @@ defineVisitorTop({ route: 'Identifier' }, { fields: ['name'] }, path => {
   // @ts-expect-error Selector routes keep callback types precise.
   path.node.value;
 });
+
+// Shared helpers accept capability-narrowed paths without widening their contracts.
+defineVisitorTop(
+  'ExportNamedDeclaration',
+  {
+    scope: true,
+    children: { declaration: { route: 'Declaration', fields: ['nodeKind'] } },
+  },
+  path => {
+    const shared: import('../index').ScopedNodePath = path;
+    shared.scope.getBinding('x');
+    const declaration = path.getChild('declaration');
+    if (declaration) {
+      const view: import('../index').NodePathView = declaration;
+      view.sourceText();
+    }
+  },
+);
+
+// Specialized routes retain concrete roles even when their public node type is an alias.
+defineVisitorTop(
+  'FunctionDeclaration',
+  {
+    children: { id: { route: 'Identifier', fields: ['name'] } },
+  },
+  path => {
+    path.getChild('id')?.node.name.toUpperCase();
+  },
+);
+defineVisitorTop(
+  'Expression',
+  {
+    children: { arguments: { route: 'Expression|SpreadElement' } },
+  },
+  path => {
+    path.getChildList('arguments');
+  },
+);

@@ -1,5 +1,5 @@
 import type {
-  NativeChildRoles,
+  NativeConcreteChildRoles,
   NativeNodeFields,
   NativeRouteFields,
   NativeRoutePredicates,
@@ -252,6 +252,23 @@ export interface CompositeFragment {
 }
 /** Any value accepted where replacement content is expected. */
 export type Code = string | CodeFragment | SourceFragment | CompositeFragment;
+/** Identity and source access shared by typed and unrestricted paths. */
+export interface NodePathView<Node = ContractNodeBase> {
+  readonly id: number;
+  readonly type: string;
+  readonly start: number;
+  readonly end: number;
+  readonly node: Node;
+  readonly context: PluginContext;
+  getSource(): SourceFragment;
+  sourceText(): string;
+  getLocation(): SourceLocation;
+}
+
+export type ScopedNodePath<Node = ContractNodeBase> = NodePathView<Node> & {
+  readonly scope: NativeScope;
+};
+
 export interface CodeFactory {
   identifier(name: string): CodeFragment;
   stringLiteral(value: string): CodeFragment;
@@ -269,7 +286,7 @@ export type TransformDecision<Analysis = unknown> =
   | { status: 'supported'; analysis: Analysis }
   | { status: 'unsupported'; reason: string; location?: SourceLocation };
 
-export interface NativeNodePath<T extends NodeView = NodeView> {
+export interface NativeNodePath<T extends NodeView = NodeView> extends NodePathView<T> {
   readonly id: number;
   readonly type: string;
   readonly start: number;
@@ -421,9 +438,12 @@ export type RouteWhere<Route extends string> = {
   >;
 };
 
-type SegmentChildRow<Segment extends string> = Segment extends keyof NativeChildRoles
-  ? NativeChildRoles[Segment]
-  : {};
+type SegmentChildRow<Segment extends string> =
+  SegmentNodeTypes<Segment> extends infer Concrete
+    ? Concrete extends keyof NativeConcreteChildRoles
+      ? NativeConcreteChildRoles[Concrete]
+      : {}
+    : never;
 type RouteChildRows<Route extends string> = SegmentChildRow<RouteSegments<Route>>;
 /** Child roles declarable for a composite route are the union of roles on its
  * compatible variants. Runtime preparation attaches each role only to concrete
@@ -704,7 +724,7 @@ type NarrowNodeByType<Node, T extends string> = Node extends {
   : never;
 
 /** The always-available path surface: identity, source access, edits, diagnostics. */
-export interface ContractPathBase<Node, IsNode = Node> {
+export interface ContractPathBase<Node, IsNode = Node> extends NodePathView<Node> {
   readonly id: number;
   readonly type: PathNodeTypeOf<Node>;
   readonly start: number;
