@@ -111,6 +111,16 @@ Merged symbols may occupy multiple spaces;
 `ambient` is true only when every declaration is ambient. `scope: true` retains these facts
 without an additional query declaration.
 
+To enumerate a declaration's bindings, declare the `bindings` query category and request
+`context.query({ bindings: [{ declarationId: path.id }] }).bindings`. Results contain one
+entry per symbol in AST binding order, including nested destructuring, excluding initializer
+and declaration-body bindings. The selected `declaration` belongs to the requested node;
+`declarations` still describes the whole symbol. IDs are valid only in the current phase.
+Queries accept declaration nodes, binding patterns, individual parameters/specifiers, and
+binding identifiers. Select the inner declaration of an export: export/import wrappers,
+`Program`, and `FormalParameters` are rejected, as are unknown IDs. A lazy reverse index
+serves repeated declaration queries; reference filters run natively.
+
 ### Visitors
 
 `defineVisitor(route, contract, handler)` subscribes a handler to one node type. The contract

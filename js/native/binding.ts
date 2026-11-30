@@ -166,6 +166,11 @@ interface NativeBinding {
     queryGlobalsBuffer(names: string[]): Buffer;
     hasGlobal(name: string): boolean;
     globalBindingReferencesBuffer(name: string): Buffer;
+    queryDeclarationBindings(
+      declarationId: number,
+      reads?: boolean,
+      writes?: boolean,
+    ): ReturnType<NativeIndexedSessionBinding['queryBindings']>;
     queryBindingsBatch(
       requests: { name: string; scopeId: number }[],
     ): ReturnType<NativeIndexedSessionBinding['queryBindings']>;

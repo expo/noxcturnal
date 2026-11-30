@@ -16,6 +16,10 @@ use crate::generated::event_schema::{
 };
 use crate::protocol::manifest::ChildRoleMask;
 
+#[path = "declaration_index.rs"]
+mod declaration_index;
+use declaration_index::DeclarationBindingIndex;
+
 pub const ABSENT_ID: u32 = u32::MAX;
 
 #[cfg(test)]
@@ -53,6 +57,7 @@ pub struct RetainedIndex {
     name_ids: FxHashMap<Rc<str>, u32>,
     bindings: FxHashMap<(u32, u32), BindingRecord>,
     ambient_declarations: FxHashSet<u32>,
+    declaration_bindings_index: OnceCell<DeclarationBindingIndex>,
     redeclarations: Vec<Vec<u32>>,
     globals: FxHashMap<u32, ReferenceList>,
     reference_links: Vec<ReferenceLink>,
@@ -464,6 +469,7 @@ impl RetainedIndex {
             name_ids: FxHashMap::default(),
             bindings: FxHashMap::default(),
             ambient_declarations: FxHashSet::default(),
+            declaration_bindings_index: OnceCell::new(),
             redeclarations: Vec::new(),
             globals: FxHashMap::default(),
             reference_links: Vec::new(),
@@ -609,6 +615,34 @@ impl RetainedIndex {
 
     pub fn record_ambient_declaration(&mut self, node_id: u32) {
         self.ambient_declarations.insert(node_id);
+    }
+
+    /// Select direct declaration bindings through structural pattern edges only.
+    /// Initializers, nested bodies, and coincident source spans cannot add names.
+    pub fn declaration_bindings(
+        &self,
+        declaration_id: u32,
+        reads: bool,
+        writes: bool,
+    ) -> Vec<NativeBindingFact> {
+        let index = self
+            .declaration_bindings_index
+            .get_or_init(|| DeclarationBindingIndex::new(self));
+        let mut seen = FxHashSet::default();
+        index
+            .select(self, declaration_id)
+            .iter()
+            .filter(|&&(scope, name, _)| seen.insert((scope, name)))
+            .map(|&(scope, name, id)| {
+                let mut fact =
+                    self.binding_fact(scope, name, &self.bindings[&(scope, name)], reads, writes);
+                fact.declaration_id = Some(id);
+                fact.declaration_start = Some(self.starts[id as usize]);
+                fact.declaration_end = Some(self.ends[id as usize]);
+                fact.declaration_parent_id = self.parent_id(id);
+                fact
+            })
+            .collect()
     }
 
     pub fn record_rename_roles(&mut self, kind: AstKind<'_>, nodes: &AstNodes<'_>) {
@@ -1316,6 +1350,7 @@ impl RetainedIndex {
         self.traversal_sequences.take();
         self.subtree_ranges.take();
         self.node_type_index.take();
+        self.declaration_bindings_index.take();
         self.collect_node(node_id, type_id, start, end, parent_id, scope_id);
     }
 
@@ -2021,6 +2056,10 @@ impl RetainedIndex {
             + self.name_ids.capacity() * size_of::<(Rc<str>, u32)>()
             + self.bindings.capacity() * size_of::<((u32, u32), BindingRecord)>()
             + self.ambient_declarations.capacity() * size_of::<u32>()
+            + self
+                .declaration_bindings_index
+                .get()
+                .map_or(0, DeclarationBindingIndex::memory_usage)
             + self.reference_links.capacity() * size_of::<ReferenceLink>()
             + self.redeclarations.capacity() * size_of::<Vec<u32>>()
             + self
@@ -2151,6 +2190,55 @@ use std::rc::Rc;
 mod tests {
     use super::*;
     use crate::syntax::source_text::UidAllocator;
+
+    #[test]
+    fn declared_bindings_follow_pattern_identity_and_ast_order_with_shared_spans() {
+        let mut index = RetainedIndex::default();
+        // Numeric IDs and spans deliberately do not describe traversal order.
+        for (id, kind, parent) in [
+            (0, "Program", None),
+            (8, "VariableDeclaration", Some(0)),
+            (3, "VariableDeclarator", Some(8)),
+            (9, "ObjectPattern", Some(3)),
+            (4, "BindingProperty", Some(9)),
+            (7, "Identifier", Some(4)),
+            (2, "BindingProperty", Some(9)),
+            (6, "Identifier", Some(2)),
+            (1, "Function", Some(3)),
+            (5, "Identifier", Some(1)),
+        ] {
+            index.record(id, node_type_id(kind).unwrap(), 0, 0, parent, 0);
+            index.collect_enter(id);
+        }
+        for (name, id) in [("first", 7), ("second", 6), ("initializer", 5)] {
+            let name = index.intern_identifier_name(name);
+            index.bindings.insert(
+                (0, name),
+                BindingRecord {
+                    flags: SymbolFlags::BlockScopedVariable,
+                    declaration_id: id,
+                    redeclarations_id: ABSENT_ID,
+                    references: ReferenceList::default(),
+                },
+            );
+        }
+        assert_eq!(
+            index
+                .declaration_bindings(8, false, false)
+                .iter()
+                .map(|fact| fact.name.as_str())
+                .collect::<Vec<_>>(),
+            ["first", "second"]
+        );
+        assert_eq!(
+            index
+                .declaration_bindings(1, false, false)
+                .iter()
+                .map(|fact| fact.name.as_str())
+                .collect::<Vec<_>>(),
+            ["initializer"]
+        );
+    }
 
     #[test]
     fn pooled_reference_lists_preserve_interleaved_order_and_exact_lengths() {
