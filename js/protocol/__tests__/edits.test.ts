@@ -97,3 +97,43 @@ test.each([
   const wordsOffset = data.readUInt32LE(4);
   expect(data.readUInt32LE(wordsOffset + 16) & PARTS_TAG).not.toBe(0);
 });
+
+test('owned compound reconstruction carries local start insertions', () => {
+  const result = native.commitPackedBuffer(
+    'abc',
+    'input.js',
+    packEdits([
+      {
+        kind: 'Replace',
+        start: 0,
+        end: 3,
+        order: 7,
+        selfCopy: true,
+        groupRange: { start: 0, end: 3 },
+        contentParts: ['(', { start: 0, end: 3 }, ')'],
+      },
+      {
+        kind: 'AppendLeft',
+        start: 3,
+        end: 3,
+        order: 7,
+        groupRange: { start: 0, end: 3 },
+        content: '!',
+      },
+      { kind: 'AppendLeft', start: 0, end: 0, order: 8, copyAtStart: true, content: 'local:' },
+    ]),
+    'none',
+  );
+  expect(result.code).toBe('local:(local:abc)!');
+});
+
+test.each([
+  { groupParent: -1 },
+  { groupRange: { start: 0, end: 1.5 } },
+  { selfCopy: 1 },
+  { copyAtStart: 'yes' },
+])('rejects malformed internal ownership metadata %j', fields => {
+  expect(() =>
+    packEdits([{ kind: 'Replace', start: 0, end: 1, ...fields } as EditCommand]),
+  ).toThrow();
+});

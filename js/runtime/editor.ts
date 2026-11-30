@@ -1,12 +1,12 @@
 import { native } from '../native/binding';
 import type { NativeEditor } from '../contracts/visitor';
-import { packEdits } from '../protocol/edits';
+import { packEdits, type EditOwnership } from '../protocol/edits';
 import type { EditCommand } from '../types';
 import { identicalContentParts } from './fragments';
 
 // Host-only ownership; never serialized into the native edit protocol.
 export const EDIT_OWNER = Symbol('edit owner');
-export type OwnedEdit = EditCommand & { [EDIT_OWNER]?: object | string };
+export type OwnedEdit = EditCommand & EditOwnership & { [EDIT_OWNER]?: object | string };
 
 type EditKind = EditCommand['kind'];
 

@@ -127,6 +127,10 @@ mod tests {
             destination: None,
             mapping: Some(MappingPolicy::Identity),
             order: Some(0),
+            group_parent: None,
+            group_range: None,
+            self_copy: false,
+            copy_at_start: false,
             names: None,
         }
     }
