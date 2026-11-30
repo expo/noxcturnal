@@ -17,3 +17,7 @@ The semantic snapshot is under construction, so not-yet-visited child node IDs
 cannot identify that edge. Source anchors only locate diagnostics. The host
 regression covers shared, moved, and reversed anchors with and without the full
 node store, including nested conditional types.
+
+`src/builder.rs`: recognize parenthesized direct `eval` callees when marking dynamic
+scope environments. This matches the optimizer's existing direct-eval guards;
+eval strings remain outside syntax-lowering guarantees and are never rewritten.

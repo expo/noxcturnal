@@ -2879,7 +2879,7 @@ impl<'a> Visit<'a> for SemanticBuilder<'a> {
     fn visit_call_expression(&mut self, expr: &CallExpression<'a>) {
         let kind = AstKind::CallExpression(self.alloc(expr));
         self.enter_node(kind);
-        if !expr.optional && expr.callee.is_specific_id("eval") {
+        if !expr.optional && expr.callee.get_inner_expression().is_specific_id("eval") {
             self.scoping.scope_flags_mut(self.current_scope_id).insert(ScopeFlags::DirectEval);
         }
         self.visit_span(&expr.span);
