@@ -625,6 +625,8 @@ function freezeSelector(
 export interface ChildContract {
   route: VisitorRouteSpec;
   fields?: readonly NativeFieldKey[];
+  /** Follow only these transparent expression wrappers before route filtering. */
+  unwrap?: readonly 'ParenthesizedExpression'[];
   /** Nested declarations are preserved recursively on every returned child path.
    * Named entries authorize named access; `*` authorizes enumeration only. */
   children?: Readonly<Record<string, ChildContract>>;
@@ -713,6 +715,7 @@ type ValidateChildEntry<Route extends string, Role extends string, Entry> = Role
     : `Unknown child role '${Role}' for route '${Route}'`;
 type ValidateChildShape<ChildRoute extends string, Entry> = {
   readonly fields?: readonly DeclaredFieldKey<ChildRoute>[];
+  readonly unwrap?: readonly 'ParenthesizedExpression'[];
 } & (Entry extends { children: infer Grandchildren }
   ? { readonly children: ValidateChildren<ChildRoute, Grandchildren> }
   : unknown);
@@ -1112,6 +1115,7 @@ function freezeChildContracts(
                 Object.freeze({
                   route: child.route,
                   fields: Object.freeze([...(child.fields ?? [])]),
+                  unwrap: child.unwrap == null ? undefined : Object.freeze([...child.unwrap]),
                   children: freezeChildContracts(child.children, depth + 1),
                 }),
               ],

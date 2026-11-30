@@ -1,5 +1,6 @@
 import { alias, expandSubscriptions } from '../pipeline/route-utils';
 import { compileChildPrefetch } from '../pipeline/child-prefetch';
+import { hasAmbiguousChildProjection } from '../pipeline/child-projections';
 import { NodeCache } from './node-cache';
 import { withRouteHandlers } from './route-handler-pool';
 import { CHILD_ROLES } from '../generated/event-schema';
@@ -84,6 +85,7 @@ class RoutedPathRuntime implements PathRuntime {
   readonly ownerIdentity: object;
   readonly cacheAncestorPaths: boolean;
   readonly ancestryDepthLimit: number;
+  private unwrappedChildren?: WeakMap<ChildContract, NodeCache<NativeEvent>>;
   private ancestorChildFields?: WeakMap<ChildContract, Map<string, readonly NativeFieldKey[]>>;
   constructor(
     readonly session: NativeTransformSession,
@@ -119,7 +121,7 @@ class RoutedPathRuntime implements PathRuntime {
   ) {
     const roleId = CHILD_ROLES[target.type]?.[role]?.id;
     if (roleId == null) return null;
-    const child = this.session.child(target.id, roleId);
+    const child = this.unwrapChild(this.session.child(target.id, roleId), contract);
     if (!child || (filter && !this.acceptsChild(target, ancestryDepth, role, child, contract)))
       return null;
     return this.childPath(child, ancestryDepth, contract);
@@ -134,6 +136,8 @@ class RoutedPathRuntime implements PathRuntime {
     const roleId = role == null ? undefined : CHILD_ROLES[target.type]?.[role]?.id;
     const children = this.session
       .children(target.id, roleId)
+      .map(child => this.unwrapChild(child, contract))
+      .filter((child): child is NativeEvent => child != null)
       .filter(
         child => !filter || this.acceptsChild(target, ancestryDepth, role ?? '*', child, contract),
       );
@@ -143,6 +147,40 @@ class RoutedPathRuntime implements PathRuntime {
       paths[index] = this.childPath(child, ancestryDepth, contract);
     }
     return paths;
+  }
+  private unwrapChild(
+    child: NativeEvent | undefined,
+    contract?: ChildContract,
+  ): NativeEvent | undefined {
+    if (
+      child?.type === 'ParenthesizedExpression' &&
+      contract &&
+      hasAmbiguousChildProjection(contract)
+    )
+      throw new Error(
+        `${this.owner}: ambiguous fallback child projection; use a path with an explicit child contract`,
+      );
+    if (!contract?.unwrap?.includes('ParenthesizedExpression')) return child;
+    if (child?.type !== 'ParenthesizedExpression') return child;
+    const projections = (this.unwrappedChildren ??= new WeakMap());
+    let terminals = projections.get(contract);
+    if (!terminals) projections.set(contract, (terminals = new NodeCache()));
+    const expressionRole = CHILD_ROLES.ParenthesizedExpression.expression.id;
+    const traversed: number[] = [];
+    while (child?.type === 'ParenthesizedExpression') {
+      const terminal = terminals.get(child.id);
+      if (terminal) {
+        child = terminal;
+        break;
+      }
+      traversed.push(child.id);
+      child = this.session.child(child.id, expressionRole);
+    }
+    // Cache input identities and immutable event facts, never path permissions.
+    // Recording every intermediate wrapper bounds a whole chain's projection
+    // work even when each wrapper is independently delivered as a route root.
+    if (child) for (const id of traversed) terminals.set(id, child);
+    return child;
   }
   private childPath(child: NativeEvent, depth: number, contract?: ChildContract): NativeNodePath {
     const children =

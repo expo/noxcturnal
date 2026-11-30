@@ -900,3 +900,36 @@ defineNativePlugin({
   // @ts-expect-error ImportDeclaration cannot emit async.
   contract: { inspection: { ImportDeclaration: ['async'] } },
 });
+
+defineVisitorTop(
+  'ExportDefaultDeclaration',
+  {
+    children: {
+      declaration: {
+        route: 'CallExpression',
+        unwrap: ['ParenthesizedExpression'],
+        children: { callee: { route: 'Identifier', fields: ['name'] } },
+      },
+    },
+  },
+  path => {
+    path
+      .getChild('declaration', { filter: true })
+      ?.getChild('callee', { filter: true })
+      ?.node.name.toUpperCase();
+  },
+);
+defineVisitorTop(
+  'ExportDefaultDeclaration',
+  {
+    children: {
+      declaration: {
+        route: 'Identifier',
+        fields: ['name'],
+        // @ts-expect-error Unwrapping initially supports only the declared parentheses edge.
+        unwrap: ['TSAsExpression'],
+      },
+    },
+  },
+  () => {},
+);
