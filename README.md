@@ -431,3 +431,9 @@ Native declaration visitors can request the boolean `declare` field to distingui
 ambient declarations from ordinary declarations and function overload signatures.
 `ParenthesizedExpression.expression` and `TSModuleDeclaration.id` expose the parsed
 expression or module name, including comments inside parentheses and string module names.
+
+`ExportSpecifier.localKind` and `exportedKind` distinguish identifiers from string
+module names. Use `context.code.moduleExportName(name, kind)` to retain that syntax.
+The exported `isIdentifierName` and `isBindingIdentifier` helpers validate names;
+binding validation accepts source type, strictness, async/generator context, and
+parameter or variable declaration kind.

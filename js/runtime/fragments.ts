@@ -162,6 +162,14 @@ export const codeFactory: CodeFactory = {
     native.validateIdentifier(name);
     return { code: name, mapping: 'sourceless' };
   },
+  moduleExportName(name, kind) {
+    if (kind === 'identifier' && !native.isIdentifierName(name))
+      throw new Error(`Invalid module export identifier: ${name}`);
+    const quoted = kind === 'string' || !native.isIdentifierName(name);
+    const code = quoted ? JSON.stringify(name) : name;
+    if (quoted) native.validateStatements(`export { __noxcturnal__ as ${code} };`, 'js');
+    return { code, mapping: 'sourceless' };
+  },
   stringLiteral: value => ({ code: JSON.stringify(value), mapping: 'sourceless' }),
   literal(value) {
     return {

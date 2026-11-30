@@ -45,6 +45,86 @@ pub fn validate_identifier(name: String) -> napi::Result<()> {
 }
 
 #[napi]
+pub fn is_identifier_name(name: String) -> bool {
+    oxc_syntax::identifier::is_identifier_name(&name)
+}
+
+#[napi(object)]
+#[derive(Default)]
+pub struct BindingIdentifierOptions {
+    pub source_type: Option<String>,
+    pub strict: Option<bool>,
+    pub r#async: Option<bool>,
+    pub generator: Option<bool>,
+    pub kind: Option<String>,
+}
+
+#[napi]
+pub fn is_binding_identifier(
+    name: String,
+    options: BindingIdentifierOptions,
+) -> napi::Result<bool> {
+    use oxc_allocator::Allocator;
+    use oxc_parser::Parser;
+    use oxc_span::SourceType;
+    let source_type = match options.source_type.as_deref() {
+        None | Some("module") => SourceType::mjs(),
+        Some("script") => SourceType::cjs(),
+        Some(value) => {
+            return Err(napi::Error::from_reason(format!(
+                "Invalid identifier sourceType: {value}"
+            )));
+        }
+    };
+    if !oxc_syntax::identifier::is_identifier_name(&name) {
+        return Ok(false);
+    }
+    let kind = options.kind.as_deref().unwrap_or("parameter");
+    if !matches!(kind, "parameter" | "var" | "let" | "const") {
+        return Err(napi::Error::from_reason(format!(
+            "Invalid binding kind: {kind}"
+        )));
+    }
+    let parameters = if kind == "parameter" {
+        name.as_str()
+    } else {
+        ""
+    };
+    let body = if kind == "parameter" {
+        String::new()
+    } else {
+        format!("{kind} {name}{};", if kind == "const" { "=0" } else { "" })
+    };
+    let source = format!(
+        "{}{}function{} __noxcturnal__({parameters}) {{{body}}}",
+        if options.strict.unwrap_or(false) {
+            "\"use strict\";"
+        } else {
+            ""
+        },
+        if options.r#async.unwrap_or(false) {
+            "async "
+        } else {
+            ""
+        },
+        if options.generator.unwrap_or(false) {
+            "*"
+        } else {
+            ""
+        },
+    );
+    let allocator = Allocator::default();
+    let parsed = Parser::new(&allocator, &source, source_type).parse();
+    if !parsed.diagnostics.is_empty() {
+        return Ok(false);
+    }
+    Ok(oxc_semantic::SemanticBuilder::new_compiler()
+        .build(&parsed.program)
+        .diagnostics
+        .is_empty())
+}
+
+#[napi]
 pub fn original_source_position(
     mappings: String,
     line: u32,

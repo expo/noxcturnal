@@ -252,6 +252,16 @@ export interface CompositeFragment {
 }
 /** Any value accepted where replacement content is expected. */
 export type Code = string | CodeFragment | SourceFragment | CompositeFragment;
+export interface BindingIdentifierOptions {
+  /** Binding production to validate; defaults to a formal parameter. */
+  kind?: 'parameter' | 'var' | 'let' | 'const';
+  /** Defaults to module. Module bindings are always strict. */
+  sourceType?: 'script' | 'module';
+  strict?: boolean;
+  async?: boolean;
+  generator?: boolean;
+}
+
 /** Identity and source access shared by typed and unrestricted paths. */
 export interface NodePathView<Node = ContractNodeBase> {
   readonly id: number;
@@ -271,6 +281,8 @@ export type ScopedNodePath<Node = ContractNodeBase> = NodePathView<Node> & {
 
 export interface CodeFactory {
   identifier(name: string): CodeFragment;
+  /** Print a ModuleExportName; an explicit string kind preserves quoted syntax. */
+  moduleExportName(name: string, kind?: 'identifier' | 'string'): CodeFragment;
   stringLiteral(value: string): CodeFragment;
   literal(value: string | number | boolean | bigint | null): CodeFragment;
   template(parts: TemplateStringsArray, ...values: readonly (Code | NativeNodePath)[]): Code;

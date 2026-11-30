@@ -136,6 +136,17 @@ interface NativeBinding {
   };
   sourceHints(source: string): string[];
   validateIdentifier(name: string): void;
+  isIdentifierName(name: string): boolean;
+  isBindingIdentifier(
+    name: string,
+    options: {
+      sourceType?: 'script' | 'module';
+      kind?: 'parameter' | 'var' | 'let' | 'const';
+      strict?: boolean;
+      async?: boolean;
+      generator?: boolean;
+    },
+  ): boolean;
   validateProgram(source: string, filename: string): void;
   NativeIndexedSession: new (
     source: string,

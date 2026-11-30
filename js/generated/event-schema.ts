@@ -262,6 +262,8 @@ export const FIELD_KEYS = [
   'pattern',
   'flags',
   'declare',
+  'localKind',
+  'exportedKind',
 ] as const;
 export type NativeFieldKey = Exclude<(typeof FIELD_KEYS)[number], ''>;
 export const FIELD_KEY_IDS = new Map<string, number>(
@@ -319,7 +321,7 @@ export const SCALAR_FIELDS: Readonly<Record<string, readonly string[]>> = {
   ExportNamedDeclaration: ['source', 'exportKind', 'specifierCount'],
   ExportDefaultDeclaration: ['declaredName'],
   ExportAllDeclaration: ['source', 'exported', 'exportKind'],
-  ExportSpecifier: ['local', 'exported', 'exportKind'],
+  ExportSpecifier: ['local', 'exported', 'exportKind', 'localKind', 'exportedKind'],
   VariableDeclaration: ['kind', 'declarationCount', 'declare'],
   VariableDeclarator: ['kind', 'hasInitializer', 'bindingName'],
   Directive: ['value'],
@@ -382,7 +384,7 @@ export const PREDICATE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   ExportNamedDeclaration: ['source', 'exportKind', 'specifierCount'],
   ExportDefaultDeclaration: ['declaredName'],
   ExportAllDeclaration: ['source', 'exported', 'exportKind'],
-  ExportSpecifier: ['local', 'exported', 'exportKind'],
+  ExportSpecifier: ['local', 'exported', 'exportKind', 'localKind', 'exportedKind'],
   VariableDeclaration: ['kind', 'declarationCount', 'declare'],
   VariableDeclarator: ['kind', 'hasInitializer', 'bindingName'],
   Directive: ['value'],
@@ -629,6 +631,8 @@ export const PREDICATE_VALUE_DOMAINS: Readonly<
     local: { kinds: ['string'] },
     exported: { kinds: ['string'] },
     exportKind: { kinds: ['string'], values: ['value', 'type'] },
+    localKind: { kinds: ['string'], values: ['identifier', 'string'] },
+    exportedKind: { kinds: ['string'], values: ['identifier', 'string'] },
   },
   VariableDeclaration: {
     kind: { kinds: ['string'], values: ['var', 'let', 'const', 'using', 'await using'] },
@@ -4930,6 +4934,8 @@ export interface NativeNodeFields {
     readonly local: string;
     readonly exported: string;
     readonly exportKind: ImportOrExportKind;
+    readonly localKind: 'identifier' | 'string';
+    readonly exportedKind: 'identifier' | 'string';
   };
   VariableDeclaration: {
     readonly kind: VariableDeclarationKind;
@@ -5198,6 +5204,8 @@ export interface NativeRouteFields {
     readonly exportKind?: ImportOrExportKind;
     readonly declaredName?: string;
     readonly exported?: string;
+    readonly localKind?: 'identifier' | 'string';
+    readonly exportedKind?: 'identifier' | 'string';
     readonly pattern?: string;
     readonly flags?: string;
   };
