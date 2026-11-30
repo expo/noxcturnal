@@ -557,7 +557,7 @@
     "ExportNamedDeclaration": ["source", "exportKind", "specifierCount"],
     "ExportDefaultDeclaration": ["declaredName"],
     "ExportAllDeclaration": ["source", "exported", "exportKind"],
-    "ExportSpecifier": ["local", "exported", "exportKind"],
+    "ExportSpecifier": ["local", "exported", "exportKind", "localKind", "exportedKind"],
     "VariableDeclaration": ["kind", "declarationCount", "declare"],
     "VariableDeclarator": ["kind", "hasInitializer", "bindingName"],
     "Directive": ["value"],
@@ -622,7 +622,9 @@
     "declarationNamePrefix",
     "pattern",
     "flags",
-    "declare"
+    "declare",
+    "localKind",
+    "exportedKind"
   ],
   "fieldTypes": {
     "Identifier": {
@@ -798,7 +800,9 @@
     "ExportSpecifier": {
       "local": "string",
       "exported": "string",
-      "exportKind": "ImportOrExportKind"
+      "exportKind": "ImportOrExportKind",
+      "localKind": "'identifier' | 'string'",
+      "exportedKind": "'identifier' | 'string'"
     },
     "VariableDeclaration": {
       "kind": "VariableDeclarationKind",

@@ -24,6 +24,7 @@ export type {
   ContractPathBase,
   NodePathView,
   ScopedNodePath,
+  BindingIdentifierOptions,
   SourceFragment,
   CompiledPhasePlan,
   DefinedNativePlugin,
@@ -83,3 +84,5 @@ export { transform } from './runtime/transform';
 
 import { native } from './native/binding';
 export const classify = native.classify;
+
+export { isIdentifierName, isBindingIdentifier } from './runtime/identifiers';

@@ -75,6 +75,14 @@ pub(crate) fn declaration_modifier(kind: AstKind<'_>) -> Option<bool> {
     })
 }
 
+fn module_name_kind(name: &oxc_ast::ast::ModuleExportName<'_>) -> &'static str {
+    if matches!(name, oxc_ast::ast::ModuleExportName::StringLiteral(_)) {
+        "string"
+    } else {
+        "identifier"
+    }
+}
+
 fn import_export_kind(kind: ImportOrExportKind) -> &'static str {
     match kind {
         ImportOrExportKind::Value => "value",
@@ -649,6 +657,14 @@ pub(crate) fn packed_fields_direct(
             }
         }
         AstKind::ExportSpecifier(specifier) => {
+            if wants(field_ids::LOCAL_KIND) {
+                let value = intern_packed(strings, module_name_kind(&specifier.local));
+                push(field_ids::LOCAL_KIND, value);
+            }
+            if wants(field_ids::EXPORTED_KIND) {
+                let value = intern_packed(strings, module_name_kind(&specifier.exported));
+                push(field_ids::EXPORTED_KIND, value);
+            }
             if wants(field_ids::LOCAL) {
                 let local = intern_packed(strings, &module_export_name(&specifier.local));
                 push(field_ids::LOCAL, local);
@@ -1301,6 +1317,16 @@ pub(crate) fn fields(
             );
         }
         AstKind::ExportSpecifier(specifier) => {
+            push!(
+                field_ids::LOCAL_KIND,
+                "localKind",
+                module_name_kind(&specifier.local).to_owned()
+            );
+            push!(
+                field_ids::EXPORTED_KIND,
+                "exportedKind",
+                module_name_kind(&specifier.exported).to_owned()
+            );
             push!(
                 field_ids::LOCAL,
                 "local",
