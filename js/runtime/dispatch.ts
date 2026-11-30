@@ -356,7 +356,27 @@ export function createDispatcher(
         }
         return session.query(request);
       },
-      inspect: requests => session.inspect(requests),
+      inspect: requests => {
+        const plan = plans.get(plugin);
+        const requested = new Map<number, Set<import('../types').NativeFieldKey>>();
+        for (const request of requests) {
+          for (const field of request.fields) {
+            if (!plan?.inspectableFields?.has(field))
+              throw new Error(`${plugin.name}: undeclared inspection field ${field}`);
+            let fields = requested.get(request.nodeId);
+            if (!fields) requested.set(request.nodeId, (fields = new Set()));
+            fields.add(field);
+          }
+        }
+        const nodes = session.inspect(requests);
+        for (const node of nodes) {
+          const declared = plan?.inspectionCapabilities?.get(node.type);
+          for (const field of requested.get(node.id) ?? [])
+            if (!declared?.has(field))
+              throw new Error(`${plugin.name}: undeclared inspection field ${node.type}.${field}`);
+        }
+        return nodes;
+      },
       diagnostic: diagnostic =>
         diagnostics.push({ ...diagnostic, plugin: plugin.name, phase: phase.name }),
       unsupported: reason => {

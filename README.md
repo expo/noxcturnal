@@ -120,6 +120,14 @@ Queries accept declaration nodes, binding patterns, individual parameters/specif
 binding identifiers. Select the inner declaration of an export: export/import wrappers,
 `Program`, and `FormalParameters` are rejected, as are unknown IDs. A lazy reverse index
 serves repeated declaration queries; reference filters run natively.
+For inspection without a matching visitor, declare fields by route:
+`contract: { inspection: { ImportDeclaration: ['importKind'] } }`. Then
+`context.inspect([{ nodeId, fields: ['importKind'] }])` returns retained fields. A plugin's
+own visitor field requirements also authorize inspection; another plugin's requirements do
+not. The currently delivered node can be inspected without an index. Inspection of other
+node IDs requires retained context (for example, an explicit inspection contract).
+Empty field requests return identity and location only. Explicit `snapshot({ fields })`
+uses the same permission checks, including when a sibling already populated the event.
 
 ### Visitors
 

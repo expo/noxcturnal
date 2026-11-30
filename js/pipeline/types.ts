@@ -44,6 +44,9 @@ export type PreparedPluginPlan = {
   queries?: readonly QueryRequest[];
   retainComments?: boolean;
   metadataWrites?: ReadonlySet<string>;
+  inspection?: Readonly<Record<string, readonly NativeFieldKey[]>>;
+  inspectionCapabilities?: ReadonlyMap<string, ReadonlySet<NativeFieldKey>>;
+  inspectableFields?: ReadonlySet<NativeFieldKey>;
   queryCapabilities?: ReadonlySet<string>;
   ancestry?: StoredVisitorContract['ancestry'];
   ancestryFields?: Readonly<Partial<Record<NativeNodeType, readonly NativeFieldKey[]>>>;

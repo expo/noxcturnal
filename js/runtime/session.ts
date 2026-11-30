@@ -46,6 +46,7 @@ interface ChildState {
 
 export class NativeTransformSession {
   #closed = false;
+  #deliveredEvent: NativeEvent | undefined;
   #sourceText: InstanceType<typeof native.NativeSourceText> | null = null;
   #eventCache = new NodeCache<NativeEvent>();
   #queryCache = new WeakMap<QueryRequest, { request: QueryRequest; result: QueryResult }>();
@@ -118,6 +119,9 @@ export class NativeTransformSession {
       this.#traversalIntervals = new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4);
     }
     return this.#traversalIntervals;
+  }
+  rememberDeliveredEvent(event: NativeEvent): void {
+    this.#deliveredEvent = event;
   }
   cacheEvent(event: NativeEvent): void {
     if (event.side === 'enter') {
@@ -262,8 +266,11 @@ export class NativeTransformSession {
     const resolved = new Map<number, NodeView>();
     const missing: InspectRequest[] = [];
     for (const request of requests) {
-      const cached = this.#eventCache.get(request.nodeId);
-      if (cached && request.fields.every(field => cached.fields.some(item => item.key === field))) {
+      const cached =
+        this.#deliveredEvent?.id === request.nodeId
+          ? this.#deliveredEvent
+          : this.#eventCache.get(request.nodeId);
+      if (cached && request.fields.every(field => Object.hasOwn(toNodeView(cached), field))) {
         resolved.set(request.nodeId, toNodeView(cached));
       } else if (request.fields.length === 0) {
         const event = this.event(request.nodeId);
@@ -438,7 +445,8 @@ export class NativeTransformSession {
   }
   event(nodeId: number): NativeEvent | undefined {
     this.#assertOpen();
-    const cached = this.#eventCache.get(nodeId);
+    const cached =
+      this.#deliveredEvent?.id === nodeId ? this.#deliveredEvent : this.#eventCache.get(nodeId);
     if (cached) return cached;
     const data = this.#binding('node.summary').nodeSummaryBuffer(nodeId);
     if (data.byteLength !== 7 * 4) return undefined;
