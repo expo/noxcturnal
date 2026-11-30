@@ -850,7 +850,7 @@ mod capability_header_tests {
                     .unwrap();
             assert!(error.reason.contains("unknown routed manifest flags"));
         }
-        for magic in [0x4e524d35, 0x4e524d36, 0x4e524d37] {
+        for magic in [0x4e524d35, 0x4e524d36, 0x4e524d37, 0x4e524d38] {
             let error = decode_route_manifest(&header(magic, 0), |_, _| true, &[])
                 .err()
                 .unwrap();

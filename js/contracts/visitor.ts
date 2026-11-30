@@ -374,6 +374,8 @@ export interface ExtractedFunction {
 }
 
 export interface MethodExtractionInstallation {
+  /** Normalize all object methods before a later extraction phase. */
+  normalize?: boolean;
   methods: readonly { extracted: EnvironmentExtractedFunction; factory: Code; declaration: Code }[];
   placement?: 'start' | 'end';
 }
@@ -383,6 +385,7 @@ export interface FunctionEnvironmentOptions {
   environment: { parameter: string };
 }
 export interface EnvironmentExtractedFunction extends ExtractedFunction {
+  methodReplacement(factory: Code): Code;
   installMethod(options: { factory: Code; declaration: Code; placement?: 'start' | 'end' }): void;
   readonly mode: 'environment';
   readonly environment: CompositeFragment;

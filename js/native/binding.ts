@@ -335,6 +335,29 @@ interface NativeBinding {
         >;
       }[];
     };
+    objectExtractionOwnerPlan(nodeId: number): {
+      id: number;
+      start: number;
+      end: number;
+      properties: {
+        id: number;
+        kind: 'data' | 'prototype' | 'method' | 'get' | 'set' | 'spread';
+        computed: boolean;
+        key?: string;
+        keyRange?: { start: number; end: number };
+        value: { start: number; end: number };
+        functionId?: number;
+      }[];
+      methods: NativeOwnerMethodPlan[];
+      suspension: boolean;
+      host?: {
+        id: number;
+        body: { start: number; end: number };
+        insertion: number;
+        expression: boolean;
+      };
+      unsupported?: string;
+    };
     classExtractionOwnerPlan(nodeId: number): {
       home?: ReturnType<
         InstanceType<NativeBinding['NativeIndexedSession']>['functionExtractionPlan']
