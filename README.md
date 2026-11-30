@@ -129,6 +129,11 @@ node IDs requires retained context (for example, an explicit inspection contract
 Empty field requests return identity and location only. Explicit `snapshot({ fields })`
 uses the same permission checks, including when a sibling already populated the event.
 
+For transparent parentheses at arbitrary depth, add `unwrap: ['ParenthesizedExpression']` to
+a child contract. The route, fields, and nested children then describe the final inner node.
+Only the declared expression edges are followed, using bulk retained data; the returned path
+keeps the inner node's real ID and ancestry. Contracts without `unwrap` still see the wrappers.
+
 ### Visitors
 
 `defineVisitor(route, contract, handler)` subscribes a handler to one node type. The contract

@@ -1,6 +1,7 @@
 import { shareManifest } from '../native/manifest';
 import { ArtifactDemand, phaseArtifactDemand } from './artifacts';
 import { compileChildPrefetch } from './child-prefetch';
+import { hasAmbiguousChildProjection, markAmbiguousChildProjection } from './child-projections';
 import {
   CHILD_ROLES,
   NODE_TYPE_IDS,
@@ -66,6 +67,9 @@ function validateDefinedVisitor(pluginName: string, defined: DefinedVisitor<any>
   ) => {
     for (const [role, child] of Object.entries(children ?? {})) {
       validateRouteSpec(pluginName, `child route for role ${role}`, child.route);
+      for (const wrapper of child.unwrap ?? [])
+        if (wrapper !== 'ParenthesizedExpression')
+          throw new Error(`${pluginName}: unsupported transparent child wrapper ${wrapper}`);
       const childTypes = concreteRouteTypes(child.route);
       if (role !== '*') {
         // Generated role data: the role must exist for at least one concrete type
@@ -335,6 +339,7 @@ function attachDeclaredChildren(
     attachChildProjectionDependencies(roles, parentType, declared);
   }
   for (const child of Object.values(declared)) {
+    attachTransparentChildren(roles, child);
     const childTypes = concreteRouteTypes(child.route);
     for (const concrete of childTypes) {
       const applicable = bodyEditFields(concrete, child.fields ?? []).filter(field =>
@@ -343,6 +348,15 @@ function attachDeclaredChildren(
       if (applicable.length > 0) mergeFieldRequests(fields, { [concrete]: applicable });
     }
     attachDeclaredChildren(roles, fields, childTypes, child.children);
+  }
+}
+
+/** Transparent traversal retains a generated named edge, never a wildcard. The
+ * native recursive child hydration follows this edge for every reached wrapper. */
+function attachTransparentChildren(roles: Record<string, string[]>, child: ChildContract): void {
+  if (child.unwrap?.includes('ParenthesizedExpression')) {
+    const requested = (roles.ParenthesizedExpression ??= []);
+    if (!requested.includes('expression')) requested.push('expression');
   }
 }
 
@@ -393,6 +407,8 @@ function mergeAncestry(
 function mergeChildContracts(
   left: Readonly<Record<string, ChildContract>> | undefined,
   right: Readonly<Record<string, ChildContract>> | undefined,
+  projectionOwner?: string,
+  fallbackProjection = false,
 ): Readonly<Record<string, ChildContract>> | undefined {
   if (left == null) return right;
   if (right == null) return left;
@@ -404,13 +420,33 @@ function mergeChildContracts(
       result[role] = (first ?? second)!;
       continue;
     }
+    if (
+      projectionOwner &&
+      !!first.unwrap?.includes('ParenthesizedExpression') !==
+        !!second.unwrap?.includes('ParenthesizedExpression')
+    )
+      throw new Error(`conflicting transparent child projections for ${projectionOwner}.${role}`);
     result[role] = Object.freeze({
       route: (first.route === second.route
         ? first.route
         : [first.route, second.route].join('|')) as VisitorRouteSpec,
       fields: [...new Set([...(first.fields ?? []), ...(second.fields ?? [])])],
-      children: mergeChildContracts(first.children, second.children),
+      unwrap: [...new Set([...(first.unwrap ?? []), ...(second.unwrap ?? [])])],
+      children: mergeChildContracts(
+        first.children,
+        second.children,
+        projectionOwner && `${projectionOwner}.${role}`,
+        fallbackProjection,
+      ),
     });
+    if (
+      fallbackProjection &&
+      (hasAmbiguousChildProjection(first) ||
+        hasAmbiguousChildProjection(second) ||
+        !!first.unwrap?.includes('ParenthesizedExpression') !==
+          !!second.unwrap?.includes('ParenthesizedExpression'))
+    )
+      markAmbiguousChildProjection(result[role]);
   }
   return Object.freeze(result);
 }
@@ -436,6 +472,7 @@ function typedCapabilities(defined: DefinedVisitor<any>): RouteCapabilities {
           }
         }
         for (const child of Object.values(children)) {
+          attachTransparentChildren(rules, child);
           const types = concreteRouteTypes(child.route);
           for (const type of types)
             childFields[type] = [
@@ -457,7 +494,7 @@ function typedCapabilities(defined: DefinedVisitor<any>): RouteCapabilities {
       children: Readonly<Record<string, ChildContract>> | undefined,
     ) => {
       for (const parent of parents) {
-        const merged = mergeChildContracts(fallbackChildren[parent], children);
+        const merged = mergeChildContracts(fallbackChildren[parent], children, undefined, true);
         if (merged) fallbackChildren[parent] = merged;
       }
       for (const [role, child] of Object.entries(children ?? {})) {
@@ -474,7 +511,14 @@ function typedCapabilities(defined: DefinedVisitor<any>): RouteCapabilities {
       const types = concreteRouteTypes(route);
       collectChildTypes(ancestorChildTypes, types, requirement.children);
       for (const type of types) {
-        const merged = mergeChildContracts(ancestorChildren[type], requirement.children);
+        // Ancestry routes share one projection per concrete ancestor. Hydration
+        // demands may union, but returning both raw and unwrapped identities for
+        // the same merged role is ambiguous and must not depend on route order.
+        const merged = mergeChildContracts(
+          ancestorChildren[type],
+          requirement.children,
+          `ancestry ${type}`,
+        );
         if (merged) ancestorChildren[type] = merged;
       }
     }
@@ -528,8 +572,10 @@ function ancestryRules(
       const target = (rules[type] ??= []);
       for (const value of values) if (!target.includes(value)) target.push(value);
     }
-    for (const child of Object.values(children ?? {}))
+    for (const child of Object.values(children ?? {})) {
+      if (kind === 'children') attachTransparentChildren(rules, child);
       attach(child.route, child.fields ?? [], child.children);
+    }
   };
   for (const [route, requirement] of Object.entries(ancestry.routes)) {
     attach(route, requirement.fields, requirement.children);
