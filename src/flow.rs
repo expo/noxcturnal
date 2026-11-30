@@ -160,6 +160,10 @@ pub(crate) fn erase(
                 destination: None,
                 mapping: Some(MappingPolicy::Sourceless),
                 order: None,
+                group_parent: None,
+                group_range: None,
+                self_copy: false,
+                copy_at_start: false,
                 names: None,
             });
         };

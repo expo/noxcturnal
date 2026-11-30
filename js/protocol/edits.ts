@@ -1,6 +1,15 @@
 import type { EditCommand } from '../types';
 import { MISSING_VALUE, PARTS_TAG, alignToWord } from './constants';
 
+/** Native compound ownership is private to the runtime's immutable edit batch. */
+export interface EditOwnership {
+  groupParent?: number;
+  groupRange?: { start: number; end: number };
+  selfCopy?: boolean;
+  copyAtStart?: boolean;
+}
+export type InternalEditCommand = EditCommand & EditOwnership;
+
 const EDIT_KINDS: Record<EditCommand['kind'], number> = {
   Replace: 0,
   Remove: 1,
@@ -23,12 +32,17 @@ const EDIT_MAPPINGS: Record<NonNullable<EditCommand['mapping']>, number> = {
   Identity: 3,
 };
 
+const GROUP_PARENT_FLAG = 0x40000000;
+const SELF_COPY_FLAG = 0x20000000;
+const GROUP_RANGE_FLAG = 0x10000000;
+const COPY_AT_START_FLAG = 0x08000000;
+
 function validateOffset(value: number): void {
   if (value >>> 0 !== value)
     throw new Error(`invalid edit offset ${value}: expected an unsigned 32-bit integer`);
 }
 
-export function packEdits(edits: readonly EditCommand[]): Buffer {
+export function packEdits(edits: readonly InternalEditCommand[]): Buffer {
   const strings: string[] = [];
   const stringLengths: number[] = [];
   let asciiStrings = true;
@@ -52,6 +66,15 @@ export function packEdits(edits: readonly EditCommand[]): Buffer {
     const edit = edits[index];
     validateOffset(edit.start);
     validateOffset(edit.end);
+    if (edit.groupParent != null) validateOffset(edit.groupParent);
+    if (edit.groupRange) {
+      validateOffset(edit.groupRange.start);
+      validateOffset(edit.groupRange.end);
+    }
+    if (edit.copyAtStart != null && typeof edit.copyAtStart !== 'boolean')
+      throw new Error('invalid copy-start affinity flag');
+    if (edit.selfCopy != null && typeof edit.selfCopy !== 'boolean')
+      throw new Error('invalid owned reconstruction flag');
     if (edit.coordinateSpace != null && edit.coordinateSpace !== 'original')
       throw new Error(
         `edit coordinate space ${edit.coordinateSpace} requires explicit translation before commit`,
@@ -103,7 +126,11 @@ export function packEdits(edits: readonly EditCommand[]): Buffer {
         nameIds.push(previousNameId);
       }
     }
-    editWords += 7 + (names?.length ?? 0);
+    editWords +=
+      7 +
+      (names?.length ?? 0) +
+      (edit.groupParent == null ? 0 : 1) +
+      (edit.groupRange == null ? 0 : 2);
   }
   const wordCount = 1 + editWords + partsData.length;
   const slabBytes = stringLengths.reduce((size, length) => size + length, 0);
@@ -131,7 +158,13 @@ export function packEdits(edits: readonly EditCommand[]): Buffer {
   for (let index = 0; index < edits.length; index++) {
     const edit = edits[index];
     const nameCount = edit.names?.length ?? 0;
-    write(EDIT_KINDS[edit.kind]);
+    write(
+      EDIT_KINDS[edit.kind] |
+        (edit.groupParent == null ? 0 : GROUP_PARENT_FLAG) |
+        (edit.selfCopy ? SELF_COPY_FLAG : 0) |
+        (edit.groupRange == null ? 0 : GROUP_RANGE_FLAG) |
+        (edit.copyAtStart ? COPY_AT_START_FLAG : 0),
+    );
     write(edit.start);
     write(edit.end);
     write(contentWords[index]);
@@ -139,6 +172,11 @@ export function packEdits(edits: readonly EditCommand[]): Buffer {
     write(edit.order ?? index);
     write(nameCount);
     for (let name = 0; name < nameCount; name++) write(nameIds[nameCursor++]);
+    if (edit.groupParent != null) write(edit.groupParent);
+    if (edit.groupRange) {
+      write(edit.groupRange.start);
+      write(edit.groupRange.end);
+    }
   }
   for (const word of partsData) write(word);
   data.set(new Uint8Array(words.buffer, 0, words.byteLength), wordsOffset);

@@ -979,3 +979,11 @@ defineVisitorTop('Program', { children: { body: { route: 'VariableDeclaration' }
   // @ts-expect-error A child inherits only the capabilities its visitor declares.
   path.getChildList('body', { filter: true })[0].removeDeclarators([]);
 });
+// Compound ownership is runtime metadata, not a published edit option.
+type PublishedEditCommand = import('../index').EditCommand;
+type PublicOwnershipKeys = Extract<
+  keyof PublishedEditCommand,
+  'groupParent' | 'groupRange' | 'selfCopy' | 'copyAtStart'
+>;
+const publicOwnershipKeysRemainAbsent: PublicOwnershipKeys extends never ? true : false = true;
+void publicOwnershipKeysRemainAbsent;

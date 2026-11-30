@@ -3952,6 +3952,10 @@ export function App({{value}}){{
                 mapping: Some(MappingPolicy::AnchorStart),
                 names: None,
                 order: None,
+                group_parent: None,
+                group_range: None,
+                self_copy: false,
+                copy_at_start: false,
             }],
         )
         .unwrap();
@@ -4002,6 +4006,10 @@ export function App({{value}}){{
                 mapping: Some(MappingPolicy::AnchorStart),
                 names: None,
                 order: None,
+                group_parent: None,
+                group_range: None,
+                self_copy: false,
+                copy_at_start: false,
             }],
         )
         .unwrap();

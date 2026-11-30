@@ -8,6 +8,13 @@ A commit interprets all coordinates against its input, using UTF-16 offsets to m
 
 Use relocation for moving source. Removing and reinserting text can lose interior mappings and edits that should travel with it. Ambiguous overlaps are rejected rather than resolved by plugin execution order.
 
+Structured extraction groups use semantic node ancestry to choose their owners. Explicit owner
+bounds validate composition; they do not establish identity. An owned `selfCopy` replacement
+may reconstruct its own range while composing contained edits. Other recursive copies remain
+invalid. `copyAtStart` marks a local insertion that travels with a copy beginning at that
+boundary; ordinary global prologues do not travel. Scope prologues and extraction of the same
+node have separate roles so initialization stays inside the reconstructed scope.
+
 Code changes and mapping changes are separate: unchanged text can still carry a new mapping. Preserve that distinction when reporting commit results to the [engine](../engine/README.md).
 
 Program preambles and epilogues are output placement intents. They do not compete

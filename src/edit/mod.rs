@@ -3,8 +3,13 @@ use napi::{Error, Result, Status};
 pub(crate) mod commit;
 mod output;
 use napi_derive::napi;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::rc::Rc;
+
+#[cfg(test)]
+thread_local! { static COPY_OVERLAP_VISITS:std::cell::Cell<usize> = const {std::cell::Cell::new(0)}; }
+#[cfg(test)]
+thread_local! { static COPY_CANDIDATE_VISITS:std::cell::Cell<usize> = const {std::cell::Cell::new(0)}; }
 
 #[napi(string_enum)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,6 +69,14 @@ pub struct EditCommand {
     pub destination: Option<u32>,
     pub mapping: Option<MappingPolicy>,
     pub order: Option<u32>,
+    /// Explicit structured owner, registered from semantic node ancestry.
+    pub group_parent: Option<u32>,
+    /// Explicit reconstruction of an owning range inside its compound edit group.
+    pub self_copy: bool,
+    /// Include this local insertion when a compositional copy starts here.
+    pub copy_at_start: bool,
+    /// Bounds of the semantic owner, when edits only reconstruct a child role.
+    pub group_range: Option<(u32, u32)>,
     pub names: Option<Vec<String>>,
 }
 
@@ -117,6 +130,8 @@ struct Edit {
     content: String,
     /// Deferred content; when non-empty, copy expansion lowers it to pieces.
     parts: Vec<ContentPart>,
+    self_copy: bool,
+    copy_at_start: bool,
     mapping: MappingPolicy,
     mark_only: bool,
     /// The hole a `Move` leaves: renders nothing in place, consumes contained edits,
@@ -205,15 +220,33 @@ pub(crate) fn build_with_roots(
         count: usize,
         has_parts: bool,
         public_range: Option<(u32, u32)>,
+        parent: Option<u32>,
+        explicit_range: Option<(u32, u32)>,
     }
     let mut grouped_orders = FxHashMap::<u32, EditGroup>::default();
-    for (index, command) in commands.iter().enumerate() {
+    for (index, command) in commands.iter().chain(&roots).enumerate() {
         let entry = grouped_orders
             .entry(command.order.unwrap_or(index as u32))
             .or_default();
+        if entry.count == 0 {
+            entry.parent = command.group_parent;
+            entry.explicit_range = command.group_range;
+        } else if entry.parent != command.group_parent {
+            return Err(Error::new(
+                Status::InvalidArg,
+                "inconsistent structured group parent",
+            ));
+        }
+        if entry.explicit_range != command.group_range {
+            return Err(Error::new(
+                Status::InvalidArg,
+                "inconsistent structured group range",
+            ));
+        }
         entry.count += 1;
         entry.has_parts |= !command.parts.is_empty();
-        if command.start != command.end {
+        // Output placement coordinates describe reset lifetime, not owner bounds.
+        if index < commands.len() && command.start != command.end {
             let range = (
                 command.start.min(command.end),
                 command.start.max(command.end),
@@ -225,6 +258,90 @@ pub(crate) fn build_with_roots(
             );
         }
     }
+    for command in commands.iter().chain(&roots) {
+        if command.copy_at_start
+            && (command.start != command.end
+                || !matches!(command.kind, EditKind::AppendLeft | EditKind::AppendRight))
+        {
+            return Err(Error::new(
+                Status::InvalidArg,
+                "copy-at-start requires a zero-length local insertion",
+            ));
+        }
+    }
+    for group in grouped_orders.values_mut() {
+        if let Some((start, end)) = group.explicit_range {
+            if start >= end
+                || group
+                    .public_range
+                    .is_some_and(|(range_start, range_end)| start > range_start || range_end > end)
+            {
+                return Err(Error::new(
+                    Status::InvalidArg,
+                    "structured group range does not contain its edits",
+                ));
+            }
+            group.public_range = Some((start, end));
+        }
+    }
+    for (index, command) in commands
+        .iter()
+        .chain(&roots)
+        .enumerate()
+        .filter(|(_, command)| command.self_copy)
+    {
+        let group = &grouped_orders[&command.order.unwrap_or(index as u32)];
+        let contained = command.parts.iter().all(|part| match part {
+            RawContentPart::Copy { start, end } => {
+                command.start <= *start && start <= end && *end <= command.end
+            }
+            _ => true,
+        });
+        if command.kind != EditKind::Replace
+            || command.start >= command.end
+            || group.count < 2
+            || !group.has_parts
+            || !contained
+        {
+            return Err(Error::new(
+                Status::InvalidArg,
+                "owned reconstruction requires a compound replacement with contained source copies",
+            ));
+        }
+    }
+    let mut group_parents = FxHashMap::default();
+    for (&order, group) in &grouped_orders {
+        if let Some(parent) = group.parent {
+            let Some(owner) = grouped_orders.get(&parent) else {
+                return Err(Error::new(
+                    Status::InvalidArg,
+                    "unknown structured group parent",
+                ));
+            };
+            let valid = order != parent
+                && owner.count > 1
+                && owner.has_parts
+                && group.public_range.zip(owner.public_range).is_some_and(
+                    |((start, end), (parent_start, parent_end))| {
+                        parent_start <= start && end <= parent_end
+                    },
+                );
+            if !valid {
+                return Err(Error::new(
+                    Status::InvalidArg,
+                    "invalid structured group parent",
+                ));
+            }
+            group_parents.insert(order, parent);
+        }
+    }
+    // Coordinates only validate the claimed relation's editable ranges. They
+    // are not node identity and can coincide for distinct semantic owners.
+    let mut group_ancestry = GroupAncestry::new(group_parents)?;
+    group_ancestry.compounds = grouped_orders
+        .iter()
+        .filter_map(|(&order, group)| (group.count > 1 && group.has_parts).then_some(order))
+        .collect();
     let byte_offsets = if source.is_ascii() {
         None
     } else {
@@ -255,6 +372,12 @@ pub(crate) fn build_with_roots(
                 })
         }
     };
+    for group in grouped_orders.values() {
+        if let Some((start, end)) = group.explicit_range {
+            resolve(start)?;
+            resolve(end)?;
+        }
+    }
     let mut keys = Vec::with_capacity(commands.len());
     // Output sections: prefix and suffix content never competes with body edits in
     // affinity order — it is assembled around the body by construction.
@@ -491,6 +614,8 @@ pub(crate) fn build_with_roots(
                     end: key.end,
                     content: String::new(),
                     parts: Vec::new(),
+                    self_copy: false,
+                    copy_at_start: false,
                     mapping: MappingPolicy::Sourceless,
                     mark_only: false,
                     hole: true,
@@ -520,6 +645,8 @@ pub(crate) fn build_with_roots(
                         start: moved_start,
                         end: moved_end,
                     }],
+                    self_copy: false,
+                    copy_at_start: false,
                     mapping,
                     mark_only: false,
                     hole: false,
@@ -555,12 +682,16 @@ pub(crate) fn build_with_roots(
                     },
                 });
             }
+            let self_copy = slot.as_ref().expect("unlowered command").self_copy;
+            let copy_at_start = slot.as_ref().expect("unlowered command").copy_at_start;
             let (content, mapping, names, mark_only, removed) = take_command(slot);
             edits.push(Edit {
                 start: key.start,
                 end: key.end,
                 content,
                 parts,
+                self_copy,
+                copy_at_start,
                 mapping,
                 mark_only,
                 hole: false,
@@ -572,7 +703,19 @@ pub(crate) fn build_with_roots(
                 order: Some(key.order),
             });
         }
-        let (mut expansions, roots) = expand_copies(source, &mut edits, roots, resolve)?;
+        let group_ranges = grouped_orders
+            .iter()
+            .filter_map(|(&order, group)| group.public_range.map(|range| (order, range)))
+            .map(|(order, (start, end))| Ok((order, (resolve(start)?, resolve(end)?))))
+            .collect::<Result<FxHashMap<_, _>>>()?;
+        let (mut expansions, roots) = expand_copies(
+            source,
+            &mut edits,
+            roots,
+            resolve,
+            group_ancestry,
+            group_ranges,
+        )?;
         let mut pieces = Vec::with_capacity(edits.len() * 2 + 1 + prefix.len() + suffix.len());
         push_section(&mut pieces, &mut slots, &prefix, 0);
         let mut cursor = 0usize;
@@ -740,7 +883,36 @@ fn expand_copies(
     edits: &mut [Edit],
     roots: Vec<EditCommand>,
     resolve: impl Fn(u32) -> Result<usize>,
+    groups: GroupAncestry,
+    group_ranges: FxHashMap<u32, (usize, usize)>,
 ) -> Result<(CopyExpansions, Vec<Vec<Piece>>)> {
+    let overlap_leaf_count = edits.len().max(1).next_power_of_two();
+    let mut overlap_max_end = vec![0; overlap_leaf_count * 2];
+    // A whole overlap-tree block can be ignored when all its ranged edits belong
+    // to ancestors of the copier. Ungrouped leaves conservatively disable this
+    // shortcut; non-ranged leaves do not participate in straddle conflicts.
+    let mut overlap_group_bounds =
+        (!groups.intervals.is_empty()).then(|| vec![(0, usize::MAX); overlap_leaf_count * 2]);
+    for (index, edit) in edits.iter().enumerate() {
+        if edit.end > edit.start && !edit.mark_only {
+            overlap_max_end[overlap_leaf_count + index] = edit.end;
+            if let Some(bounds) = &mut overlap_group_bounds {
+                bounds[overlap_leaf_count + index] = edit
+                    .order
+                    .and_then(|order| groups.intervals.get(&order).copied())
+                    .unwrap_or((usize::MAX, 0));
+            }
+        }
+    }
+    for index in (1..overlap_leaf_count).rev() {
+        overlap_max_end[index] = overlap_max_end[index * 2].max(overlap_max_end[index * 2 + 1]);
+        if let Some(bounds) = &mut overlap_group_bounds {
+            bounds[index] = (
+                bounds[index * 2].0.max(bounds[index * 2 + 1].0),
+                bounds[index * 2].1.min(bounds[index * 2 + 1].1),
+            );
+        }
+    }
     // Index of the nearest ranged edit at or before each position: after the binary
     // search skips everything left of a copied range, this is the only edit that can
     // still straddle the range's start boundary.
@@ -773,7 +945,7 @@ fn expand_copies(
     });
     // Boundary runs belonging to a ranged replacement are part of that edit,
     // unlike independent insertions at a copied range's edges.
-    let mut replacement_ranges = FxHashMap::<u32, (usize, usize)>::default();
+    let mut replacement_ranges = group_ranges;
     for edit in edits.iter().filter(|edit| edit.end > edit.start) {
         if let Some(order) = edit.order {
             replacement_ranges
@@ -792,12 +964,16 @@ fn expand_copies(
         previous_end_conflict,
         next_effective,
         replacement_ranges,
+        groups,
+        overlap_max_end,
+        overlap_group_bounds,
+        overlap_leaf_count,
         cache: FxHashMap::default(),
     };
     for index in 0..edits.len() {
         expander.resolve(edits, &mut expansions, index, None)?;
     }
-    let mut root_ranges = FxHashMap::<(usize, usize), Rc<[Piece]>>::default();
+    let mut root_ranges = FxHashMap::<(usize, usize, Option<u32>), Rc<[Piece]>>::default();
     let roots = roots
         .into_iter()
         .map(|root| {
@@ -812,7 +988,7 @@ fn expand_copies(
                 }]);
             }
             let mut pieces = Vec::new();
-            let copier = (root.start, root.end, false, usize::MAX, None);
+            let copier = (root.start, root.end, false, usize::MAX, root.order);
             for part in root.parts {
                 match part {
                     RawContentPart::Text(text) => pieces.push(glue(text, origin)),
@@ -832,7 +1008,7 @@ fn expand_copies(
                         push_original(&mut pieces, start, end);
                     }
                     RawContentPart::Copy { start, end } => {
-                        let range = (resolve(start)?, resolve(end)?);
+                        let range = (resolve(start)?, resolve(end)?, root.order);
                         if let Some(cached) = root_ranges.get(&range) {
                             pieces.push(Piece::Splice(Rc::clone(cached)));
                         } else {
@@ -874,6 +1050,62 @@ enum State {
     Done,
 }
 
+type ExpansionCacheKey = (usize, usize, Option<u32>, Option<usize>);
+
+struct GroupAncestry {
+    compounds: FxHashSet<u32>,
+    intervals: FxHashMap<u32, (usize, usize)>,
+}
+
+impl GroupAncestry {
+    fn new(parents: FxHashMap<u32, u32>) -> Result<Self> {
+        let mut children: FxHashMap<u32, Vec<u32>> = FxHashMap::default();
+        let mut nodes = FxHashSet::default();
+        for (&child, &parent) in &parents {
+            children.entry(parent).or_default().push(child);
+            nodes.insert(child);
+            nodes.insert(parent);
+        }
+        let mut intervals: FxHashMap<u32, (usize, usize)> = FxHashMap::default();
+        let mut stack = Vec::new();
+        let mut clock = 0;
+        for &root in nodes.iter().filter(|root| !parents.contains_key(root)) {
+            stack.push((root, false));
+            while let Some((node, exiting)) = stack.pop() {
+                if exiting {
+                    intervals.get_mut(&node).unwrap().1 = clock;
+                    continue;
+                }
+                intervals.insert(node, (clock, clock));
+                clock += 1;
+                stack.push((node, true));
+                if let Some(children) = children.get(&node) {
+                    stack.extend(children.iter().map(|child| (*child, false)));
+                }
+            }
+        }
+        if intervals.len() != nodes.len() {
+            return Err(Error::new(
+                Status::InvalidArg,
+                "circular structured group ownership",
+            ));
+        }
+        Ok(Self {
+            intervals,
+            compounds: FxHashSet::default(),
+        })
+    }
+
+    fn contains(&self, ancestor: u32, node: u32) -> bool {
+        ancestor == node
+            || self
+                .intervals
+                .get(&ancestor)
+                .zip(self.intervals.get(&node))
+                .is_some_and(|(&(enter, exit), &(child, _))| enter <= child && child < exit)
+    }
+}
+
 struct Expander<'a> {
     source: &'a str,
     states: Vec<State>,
@@ -884,8 +1116,12 @@ struct Expander<'a> {
     /// transparent inside copied ranges and must not multiply candidate work.
     next_effective: Option<Vec<usize>>,
     /// Expanded pieces per copied range, shared across identical copies.
-    cache: FxHashMap<(usize, usize), Rc<[Piece]>>,
+    cache: FxHashMap<ExpansionCacheKey, Rc<[Piece]>>,
     replacement_ranges: FxHashMap<u32, (usize, usize)>,
+    groups: GroupAncestry,
+    overlap_max_end: Vec<usize>,
+    overlap_group_bounds: Option<Vec<(usize, usize)>>,
+    overlap_leaf_count: usize,
 }
 
 /// The edit whose content parts are being expanded: its public range, whether
@@ -962,14 +1198,23 @@ impl Expander<'_> {
                         push_original(&mut out, start, end);
                     }
                     ContentPart::Copy { start, end } => {
-                        if let Some(cached) = self.cache.get(&(start, end)) {
+                        let cache_key = (
+                            start,
+                            end,
+                            copier.4,
+                            (!edits[index].self_copy
+                                && edits[index].start <= end
+                                && start <= edits[index].end)
+                                .then_some(index),
+                        );
+                        if let Some(cached) = self.cache.get(&cache_key) {
                             out.push(Piece::Splice(Rc::clone(cached)));
                         } else {
                             let mut sub = Vec::new();
                             self.expand_range(edits, expansions, start, end, copier, &mut sub)?;
                             let shared: Rc<[Piece]> = Rc::from(sub);
                             out.push(Piece::Splice(Rc::clone(&shared)));
-                            self.cache.insert((start, end), shared);
+                            self.cache.insert(cache_key, shared);
                         }
                     }
                 }
@@ -991,13 +1236,10 @@ impl Expander<'_> {
     ) -> Result<()> {
         // Edits are sorted by start, so the first candidate is a binary search away.
         let first = edits.partition_point(|edit| edit.start < start);
-        for index in (0..first).rev() {
-            if edits[index].end > edits[index].start
-                && edits[index].end > start
-                && !(index != copier.3 && edits[index].order == copier.4)
-            {
-                return Err(straddle_error(copier, &edits[index]));
-            }
+        if let Some(index) =
+            self.prefix_straddler(edits, 1, 0..self.overlap_leaf_count, (first, start, copier))
+        {
+            return Err(straddle_error(copier, &edits[index]));
         }
         if let Some(previous_end_conflict) = &self.previous_end_conflict {
             let before_end = edits.partition_point(|edit| edit.start < end);
@@ -1006,23 +1248,27 @@ impl Expander<'_> {
                 .map(|index| previous_end_conflict[index])
                 .filter(|index| *index != usize::MAX)
                 && edits[index].end > end
-                && !(index != copier.3 && edits[index].order == copier.4)
+                && !self.excludes(copier, index, &edits[index])
             {
                 return Err(straddle_error(copier, &edits[index]));
             }
         }
         let mut cursor = start;
+        let mut consumed_group_end = start;
+        let mut consumed_group_jump: Option<(usize, Option<usize>)> = None;
         let mut index = self
             .next_effective
             .as_ref()
             .map_or(first, |next| next[first]);
         while index < edits.len() {
+            #[cfg(test)]
+            COPY_CANDIDATE_VISITS.with(|count| count.set(count.get() + 1));
             let (edit_start, edit_end, mark_only) =
                 (edits[index].start, edits[index].end, edits[index].mark_only);
             if edit_start >= end {
                 break;
             }
-            if index != copier.3 && edits[index].order == copier.4 {
+            if self.excludes(copier, index, &edits[index]) {
                 index = self.next_candidate(index);
                 continue;
             }
@@ -1030,17 +1276,45 @@ impl Expander<'_> {
                 index = self.next_candidate(index);
                 continue;
             }
+            if edit_start < consumed_group_end && edit_end <= consumed_group_end {
+                // A consumed owning replacement already contains its descendants.
+                // Skip their complete block only when no unexcluded range crosses
+                // its end. Otherwise retain the ordinary scan and conflict checks.
+                if consumed_group_jump.is_none_or(|(end, _)| end != consumed_group_end) {
+                    let boundary = edits.partition_point(|edit| edit.start < consumed_group_end);
+                    let jump = self
+                        .prefix_straddler(
+                            edits,
+                            1,
+                            0..self.overlap_leaf_count,
+                            (boundary, consumed_group_end, copier),
+                        )
+                        .is_none()
+                        .then(|| {
+                            self.next_effective
+                                .as_ref()
+                                .map_or(boundary, |next| next[boundary])
+                        });
+                    consumed_group_jump = Some((consumed_group_end, jump));
+                }
+                index = consumed_group_jump
+                    .unwrap()
+                    .1
+                    .unwrap_or_else(|| self.next_candidate(index));
+                continue;
+            }
             let contained = if edit_end > edit_start {
                 edit_end <= end
             } else {
                 (edit_start > start && edit_start < end)
                     || (edit_start == start
-                        && edits[index]
-                            .order
-                            .and_then(|order| self.replacement_ranges.get(&order))
-                            .is_some_and(|&(group_start, group_end)| {
-                                group_start >= start && group_end <= end
-                            }))
+                        && (edits[index].copy_at_start
+                            || edits[index]
+                                .order
+                                .and_then(|order| self.replacement_ranges.get(&order))
+                                .is_some_and(|&(group_start, group_end)| {
+                                    group_start >= start && group_end <= end
+                                })))
             };
             if !contained {
                 if edit_end > edit_start {
@@ -1077,6 +1351,12 @@ impl Expander<'_> {
                 });
             }
             let inner = &edits[index];
+            if inner
+                .order
+                .is_some_and(|order| self.groups.compounds.contains(&order))
+            {
+                consumed_group_end = consumed_group_end.max(edit_end);
+            }
             match inner.mapping {
                 MappingPolicy::Identity
                     if expansions[index].is_none()
@@ -1128,6 +1408,51 @@ impl Expander<'_> {
     }
 
     #[inline]
+    fn prefix_straddler(
+        &self,
+        edits: &[Edit],
+        node: usize,
+        range: std::ops::Range<usize>,
+        query: (usize, usize, Copier),
+    ) -> Option<usize> {
+        #[cfg(test)]
+        COPY_OVERLAP_VISITS.with(|count| count.set(count.get() + 1));
+        if range.start >= query.0 || self.overlap_max_end[node] <= query.1 {
+            return None;
+        }
+        // The copier itself is excluded only for explicit owned reconstruction.
+        // Do not let its group ancestry hide a normal circular source copy.
+        if !(range.contains(&query.2.3) && !edits[query.2.3].self_copy)
+            && let Some(bounds) = &self.overlap_group_bounds
+            && let Some(&(owner_enter, _)) = query
+                .2
+                .4
+                .and_then(|owner| self.groups.intervals.get(&owner))
+            && bounds[node].0 <= owner_enter
+            && owner_enter < bounds[node].1
+        {
+            return None;
+        }
+        if range.end - range.start == 1 {
+            return (!self.excludes(query.2, range.start, &edits[range.start]))
+                .then_some(range.start);
+        }
+        let middle = (range.start + range.end) / 2;
+        self.prefix_straddler(edits, node * 2 + 1, middle..range.end, query)
+            .or_else(|| self.prefix_straddler(edits, node * 2, range.start..middle, query))
+    }
+
+    #[inline]
+    fn excludes(&self, copier: Copier, index: usize, edit: &Edit) -> bool {
+        if index == copier.3 {
+            return edit.self_copy;
+        }
+        edit.order
+            .zip(copier.4)
+            .is_some_and(|(ancestor, owner)| self.groups.contains(ancestor, owner))
+    }
+
+    #[inline]
     fn next_candidate(&self, index: usize) -> usize {
         self.next_effective
             .as_ref()
@@ -1166,6 +1491,19 @@ mod tests {
         }
     }
 
+    #[test]
+    fn deep_group_ancestry_is_indexed_once_and_cycles_are_rejected() {
+        let parents = (1..10_000).map(|id| (id, id - 1)).collect();
+        let groups = GroupAncestry::new(parents).unwrap();
+        assert_eq!(groups.intervals.len(), 10_000);
+        assert!(groups.contains(0, 9_999));
+        assert!(groups.contains(5_000, 9_999));
+        assert!(!groups.contains(9_999, 5_000));
+        assert!(GroupAncestry::new([(1, 2), (2, 1), (3, 2)].into_iter().collect()).is_err());
+        let siblings = GroupAncestry::new([(1, 0), (2, 0)].into_iter().collect()).unwrap();
+        assert!(!siblings.contains(1, 2));
+    }
+
     fn command(kind: EditKind, start: u32, end: u32, content: &str, order: u32) -> EditCommand {
         EditCommand {
             kind,
@@ -1176,6 +1514,10 @@ mod tests {
             destination: None,
             mapping: None,
             order: Some(order),
+            group_parent: None,
+            group_range: None,
+            self_copy: false,
+            copy_at_start: false,
             names: None,
         }
     }
@@ -1191,6 +1533,237 @@ mod tests {
     }
 
     #[test]
+    fn owned_reconstruction_composes_contained_edits_and_repeated_copies() {
+        let mut owner = command(EditKind::Replace, 0, 4, "", 0);
+        owner.self_copy = true;
+        owner.parts = vec![
+            RawContentPart::Text("(".into()),
+            RawContentPart::Copy { start: 1, end: 3 },
+            RawContentPart::Text(",".into()),
+            RawContentPart::Copy { start: 1, end: 3 },
+            RawContentPart::Text(")".into()),
+        ];
+        let pieces = build(
+            "abcd",
+            vec![
+                command(EditKind::Prologue, 0, 0, "init;", 0),
+                owner,
+                command(EditKind::Replace, 2, 3, "C", 1),
+            ],
+        )
+        .unwrap();
+        assert_eq!(
+            crate::sourcemap::render_code("abcd", &pieces),
+            "init;(bC,bC)"
+        );
+    }
+
+    #[test]
+    fn owned_reconstruction_requires_compound_group_and_contained_copies() {
+        let mut owner = command(EditKind::Replace, 0, 2, "", 0);
+        owner.self_copy = true;
+        owner.parts = vec![RawContentPart::Copy { start: 0, end: 1 }];
+        assert!(
+            build("abcd", vec![owner.clone()])
+                .unwrap_err()
+                .reason
+                .contains("compound replacement")
+        );
+        owner.parts = vec![RawContentPart::Copy { start: 1, end: 3 }];
+        assert!(
+            build(
+                "abcd",
+                vec![command(EditKind::Prologue, 0, 0, "init;", 0), owner]
+            )
+            .unwrap_err()
+            .reason
+            .contains("contained source copies")
+        );
+    }
+
+    #[test]
+    fn owned_reconstruction_preserves_unrelated_partial_overlap_errors() {
+        let mut owner = command(EditKind::Replace, 0, 4, "", 0);
+        owner.self_copy = true;
+        owner.parts = vec![RawContentPart::Copy { start: 1, end: 3 }];
+        let error = build(
+            "abcd",
+            vec![
+                command(EditKind::Prologue, 0, 0, "init;", 0),
+                owner,
+                command(EditKind::Replace, 2, 4, "X", 1),
+            ],
+        )
+        .unwrap_err();
+        assert!(error.reason.contains("partially overlaps"));
+    }
+
+    #[test]
+    fn insertion_copy_cache_cannot_authorize_an_ordinary_self_copy() {
+        let mut insertion = command(EditKind::AppendLeft, 0, 0, "", 0);
+        insertion.parts = vec![RawContentPart::Copy { start: 0, end: 1 }];
+        let mut owner = command(EditKind::Replace, 0, 2, "", 0);
+        owner.parts = vec![RawContentPart::Copy { start: 0, end: 1 }];
+        assert!(build("ab", vec![insertion, owner]).is_err());
+    }
+
+    #[test]
+    fn semantic_owner_bounds_can_extend_beyond_the_reconstructed_child_role() {
+        let mut owner = command(EditKind::Replace, 0, 1, "", 0);
+        owner.self_copy = true;
+        owner.parts = vec![RawContentPart::Copy { start: 0, end: 1 }];
+        let mut owner_insertion = command(EditKind::Prologue, 0, 0, "init;", 0);
+        owner.group_range = Some((0, 6));
+        owner_insertion.group_range = Some((0, 6));
+        let mut child = command(EditKind::Replace, 3, 5, "X", 1);
+        child.group_parent = Some(0);
+        let mut child_insertion = command(EditKind::Prologue, 0, 0, "", 1);
+        child_insertion.group_parent = Some(0);
+        child_insertion.parts = vec![RawContentPart::Copy { start: 3, end: 5 }];
+        let commands = vec![owner_insertion, owner, child_insertion, child];
+        assert!(build("abcdef", commands.clone()).is_ok());
+        let inferred = commands
+            .into_iter()
+            .map(|mut command| {
+                command.group_range = None;
+                command
+            })
+            .collect();
+        assert!(
+            build("abcdef", inferred)
+                .unwrap_err()
+                .reason
+                .contains("invalid structured group parent")
+        );
+    }
+
+    #[test]
+    fn semantic_owner_bounds_reject_inconsistent_outside_and_invalid_coordinates() {
+        let mut owner = command(EditKind::Replace, 0, 2, "x", 0);
+        let mut insertion = command(EditKind::AppendLeft, 0, 0, "", 0);
+        owner.group_range = Some((0, 2));
+        assert!(
+            build("abcd", vec![owner.clone(), insertion.clone()])
+                .unwrap_err()
+                .reason
+                .contains("inconsistent structured group range")
+        );
+        owner.group_range = Some((0, 1));
+        insertion.group_range = Some((0, 1));
+        assert!(
+            build("abcd", vec![owner, insertion])
+                .unwrap_err()
+                .reason
+                .contains("does not contain")
+        );
+        let mut invalid = command(EditKind::Replace, 2, 3, "x", 0);
+        invalid.group_range = Some((1, 3));
+        assert!(
+            build("😀x", vec![invalid])
+                .unwrap_err()
+                .reason
+                .contains("UTF-16 offset")
+        );
+    }
+
+    #[test]
+    fn local_copy_start_insertion_composes_late_class_initialization() {
+        for late in [false, true] {
+            let mut owner = command(EditKind::Replace, 0, 3, "", 0);
+            owner.self_copy = true;
+            owner.parts = vec![
+                RawContentPart::Copy { start: 0, end: 1 },
+                RawContentPart::Copy { start: 1, end: 3 },
+            ];
+            let mut initialization = command(EditKind::AppendLeft, 1, 1, "INIT;", 1);
+            initialization.copy_at_start = true;
+            initialization.group_parent = Some(0);
+            initialization.group_range = Some((0, 3));
+            let mut commands = vec![command(EditKind::Prologue, 0, 0, "hoist;", 0), owner];
+            if late {
+                commands.push(initialization);
+            } else {
+                commands.insert(0, initialization);
+            }
+            let pieces = build("{m}", commands).unwrap();
+            assert_eq!(
+                crate::sourcemap::render_code("{m}", &pieces),
+                "hoist;{INIT;m}"
+            );
+        }
+    }
+
+    #[test]
+    fn local_copy_start_insertion_occurs_once_across_adjacent_fragments() {
+        let mut insertion = command(EditKind::AppendRight, 1, 1, "I", 0);
+        insertion.copy_at_start = true;
+        let mut copy = command(EditKind::AppendLeft, 2, 2, "", 1);
+        copy.parts = vec![
+            RawContentPart::Text("|".into()),
+            RawContentPart::Copy { start: 0, end: 1 },
+            RawContentPart::Copy { start: 1, end: 2 },
+        ];
+        let pieces = build("ab", vec![copy, insertion]).unwrap();
+        assert_eq!(crate::sourcemap::render_code("ab", &pieces), "aIb|aIb");
+    }
+
+    #[test]
+    fn unflagged_global_prologue_is_not_copied_at_source_start() {
+        let mut copy = command(EditKind::AppendLeft, 2, 2, "", 1);
+        copy.parts = vec![
+            RawContentPart::Text("|".into()),
+            RawContentPart::Copy { start: 0, end: 2 },
+        ];
+        let pieces = build(
+            "ab",
+            vec![command(EditKind::Prologue, 0, 0, "GLOBAL;", 0), copy],
+        )
+        .unwrap();
+        assert_eq!(crate::sourcemap::render_code("ab", &pieces), "GLOBAL;ab|ab");
+    }
+
+    #[test]
+    fn copy_start_affinity_rejects_nonlocal_ranges_and_preserves_cycles() {
+        for (kind, start, end) in [
+            (EditKind::Replace, 0, 0),
+            (EditKind::AppendLeft, 0, 1),
+            (EditKind::Prologue, 0, 0),
+        ] {
+            let mut invalid = command(kind, start, end, "x", 0);
+            invalid.copy_at_start = true;
+            assert!(
+                build("ab", vec![invalid])
+                    .unwrap_err()
+                    .reason
+                    .contains("zero-length local insertion")
+            );
+        }
+        let mut circular = command(EditKind::AppendLeft, 0, 0, "", 0);
+        circular.copy_at_start = true;
+        circular.parts = vec![RawContentPart::Copy { start: 0, end: 1 }];
+        assert!(
+            build("a", vec![circular])
+                .unwrap_err()
+                .reason
+                .contains("circular source copy")
+        );
+    }
+
+    #[test]
+    fn sibling_cache_cannot_hide_a_local_boundary_insertion_cycle() {
+        let mut sibling = command(EditKind::AppendLeft, 0, 0, "", 0);
+        sibling.parts = vec![RawContentPart::Copy { start: 0, end: 2 }];
+        let mut circular = sibling.clone();
+        circular.copy_at_start = true;
+        assert!(
+            build("ab", vec![sibling, circular])
+                .unwrap_err()
+                .reason
+                .contains("circular source copy")
+        );
+    }
+
+    #[test]
     fn rejects_overlaps() {
         let result = build(
             "abcdef",
@@ -1200,6 +1773,219 @@ mod tests {
             ],
         );
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn nested_group_copy_cache_keeps_ownership_context() {
+        for (outer_order, inner_order) in [(0, 1), (1, 0)] {
+            let mut outer_copy = command(EditKind::Prologue, 0, 0, "", outer_order);
+            outer_copy.content = None;
+            outer_copy.parts = vec![
+                RawContentPart::Text("outer(".into()),
+                RawContentPart::Copy { start: 1, end: 2 },
+                RawContentPart::Text(")".into()),
+            ];
+            let outer_replace = command(EditKind::Replace, 0, 3, "O", outer_order);
+            let mut inner_copy = command(EditKind::Prologue, 0, 0, "", inner_order);
+            inner_copy.content = None;
+            inner_copy.group_parent = Some(outer_order);
+            inner_copy.parts = vec![
+                RawContentPart::Text("inner(".into()),
+                RawContentPart::Copy { start: 1, end: 2 },
+                RawContentPart::Text(")".into()),
+            ];
+            let mut inner_replace = command(EditKind::Replace, 1, 2, "Y", inner_order);
+            inner_replace.group_parent = Some(outer_order);
+            let pieces = build(
+                "abc",
+                vec![outer_copy, outer_replace, inner_copy, inner_replace],
+            )
+            .unwrap();
+            let (code, _, _) = crate::sourcemap::render("abc", &pieces, "nested.js");
+            assert_eq!(
+                code,
+                if outer_order == 0 {
+                    "outer(Y)inner(b)O"
+                } else {
+                    "inner(b)outer(Y)O"
+                }
+            );
+        }
+    }
+
+    #[test]
+    fn independent_copies_query_only_bounded_overlap_tree_nodes() {
+        const COUNT: usize = 1024;
+        let source = "x".repeat(COUNT * 4);
+        let mut commands = Vec::with_capacity(COUNT * 2);
+        for index in 0..COUNT {
+            commands.push(command(
+                EditKind::Replace,
+                (index * 4) as u32,
+                (index * 4 + 1) as u32,
+                "y",
+                (index * 2) as u32,
+            ));
+            let mut copy = command(EditKind::Prologue, 0, 0, "", (index * 2 + 1) as u32);
+            copy.content = None;
+            copy.parts = vec![RawContentPart::Copy {
+                start: (index * 4 + 2) as u32,
+                end: (index * 4 + 3) as u32,
+            }];
+            commands.push(copy);
+        }
+        COPY_OVERLAP_VISITS.with(|count| count.set(0));
+        let pieces = build(&source, commands).unwrap();
+        let (output, _, _) = crate::sourcemap::render(&source, &pieces, "scaling.js");
+        assert_eq!(output, "x".repeat(COUNT) + &"yxxx".repeat(COUNT));
+        let visits = COPY_OVERLAP_VISITS.with(std::cell::Cell::get);
+        assert!(
+            visits < COUNT * 64,
+            "{visits} overlap-tree nodes for {COUNT} independent copies"
+        );
+    }
+
+    #[test]
+    fn nested_owned_copies_prune_excluded_ancestor_blocks() {
+        for count in [64usize, 128, 256] {
+            let source = "x".repeat(count * 2 + 2);
+            let mut commands = Vec::with_capacity(count * 2);
+            for index in 0..count {
+                let order = index as u32;
+                let mut replacement = command(
+                    EditKind::Replace,
+                    index as u32,
+                    (source.len() - index) as u32,
+                    "r",
+                    order,
+                );
+                let mut copy = command(EditKind::Prologue, 0, 0, "", order);
+                copy.content = None;
+                copy.parts = vec![RawContentPart::Copy {
+                    start: (index + 1) as u32,
+                    end: (source.len() - index - 1) as u32,
+                }];
+                if index > 0 {
+                    replacement.group_parent = Some(order - 1);
+                    copy.group_parent = Some(order - 1);
+                }
+                commands.extend([replacement, copy]);
+            }
+            COPY_OVERLAP_VISITS.with(|value| value.set(0));
+            COPY_CANDIDATE_VISITS.with(|value| value.set(0));
+            let pieces = build(&source, commands).unwrap();
+            let output = crate::sourcemap::render_code(&source, &pieces);
+            assert_eq!(output, "r".repeat(count - 1) + "xxr");
+            let visits = COPY_OVERLAP_VISITS.with(std::cell::Cell::get);
+            let candidates = COPY_CANDIDATE_VISITS.with(std::cell::Cell::get);
+            assert!(
+                candidates <= count * 2,
+                "{candidates} candidates for {count} nested copies"
+            );
+            assert!(
+                visits <= count * (count.ilog2() as usize * 4 + 4),
+                "{visits} overlap-tree visits for {count} nested copies"
+            );
+        }
+    }
+
+    #[test]
+    fn ancestor_block_pruning_keeps_self_and_foreign_straddle_errors() {
+        let mut ordinary = command(EditKind::Replace, 0, 6, "", 0);
+        ordinary.parts = vec![RawContentPart::Copy { start: 1, end: 5 }];
+        let mut child = command(EditKind::Replace, 2, 4, "child", 1);
+        child.group_parent = Some(0);
+        let error = build(
+            "abcdef",
+            vec![
+                ordinary,
+                command(EditKind::Prologue, 0, 0, "init;", 0),
+                child,
+            ],
+        )
+        .unwrap_err();
+        assert!(error.reason.contains("partially overlaps"));
+        for related in [false, true] {
+            let mut owner = command(EditKind::Replace, 0, 6, "", 0);
+            owner.self_copy = true;
+            owner.parts = vec![RawContentPart::Copy { start: 2, end: 4 }];
+            let mut child = command(EditKind::Replace, 4, 5, "child", 1);
+            child.group_parent = Some(0);
+            let mut foreign = command(EditKind::Replace, 1, 3, "foreign", 2);
+            if related {
+                foreign.group_parent = Some(0);
+            }
+            let error = build(
+                "abcdef",
+                vec![
+                    owner,
+                    command(EditKind::Prologue, 0, 0, "init;", 0),
+                    child,
+                    foreign,
+                ],
+            )
+            .unwrap_err();
+            assert!(error.reason.contains("partially overlaps"));
+        }
+    }
+
+    #[test]
+    fn consumed_descendant_jump_preserves_later_unrelated_straddlers() {
+        let mut parent = command(EditKind::Replace, 0, 8, "parent", 0);
+        let mut parent_copy = command(EditKind::Prologue, 0, 0, "", 0);
+        parent_copy.parts = vec![RawContentPart::Copy { start: 1, end: 7 }];
+        let mut child = command(EditKind::Replace, 1, 5, "child", 1);
+        child.group_parent = Some(0);
+        let mut descendant = command(EditKind::Replace, 2, 3, "inner", 2);
+        descendant.group_parent = Some(1);
+        let mut child_anchor = command(EditKind::Prologue, 0, 0, "", 1);
+        child_anchor.group_parent = Some(0);
+        child_anchor.parts = vec![RawContentPart::Text("child;".into())];
+        // This starts inside the consumed child but crosses its end. Looking
+        // only at starts would silently swallow an independent conflicting edit.
+        let foreign = command(EditKind::Replace, 3, 8, "foreign", 3);
+        parent.parts = vec![RawContentPart::Text("parent".into())];
+        let error = build(
+            "abcdefgh",
+            vec![
+                parent,
+                parent_copy,
+                child,
+                child_anchor,
+                descendant,
+                foreign,
+            ],
+        )
+        .unwrap_err();
+        assert!(error.reason.contains("overlap"));
+    }
+
+    #[test]
+    fn rejects_unknown_and_circular_structured_owners() {
+        let mut unknown = command(EditKind::Replace, 0, 1, "x", 0);
+        unknown.group_parent = Some(99);
+        assert!(
+            build("abc", vec![unknown])
+                .unwrap_err()
+                .reason
+                .contains("unknown structured")
+        );
+        let mut commands = Vec::new();
+        for (order, parent) in [(0, 1), (1, 0)] {
+            let mut copy = command(EditKind::Prologue, 0, 0, "", order);
+            copy.content = None;
+            copy.parts = vec![RawContentPart::Copy { start: 1, end: 2 }];
+            copy.group_parent = Some(parent);
+            let mut replace = command(EditKind::Replace, 0, 3, "x", order);
+            replace.group_parent = Some(parent);
+            commands.extend([copy, replace]);
+        }
+        assert!(
+            build("abc", commands)
+                .unwrap_err()
+                .reason
+                .contains("circular structured")
+        );
     }
 
     #[test]
@@ -1231,6 +2017,10 @@ mod tests {
                 destination: None,
                 mapping: Some(MappingPolicy::Identity),
                 order: Some(0),
+                group_parent: None,
+                group_range: None,
+                self_copy: false,
+                copy_at_start: false,
                 names: None,
             }],
         )
@@ -1247,6 +2037,52 @@ mod tests {
         assert_eq!(utf16_to_byte("😀", 2).unwrap(), 4);
     }
 
+    #[test]
+    fn output_roots_preserve_compound_ownership() {
+        let mut root = command(EditKind::Prologue, 0, 0, "", 7);
+        root.parts = vec![RawContentPart::Copy { start: 0, end: 3 }];
+        let mut independent = root.clone();
+        independent.order = Some(9);
+        let replacement = command(EditKind::Replace, 0, 3, "replacement", 7);
+        let child = command(EditKind::Replace, 1, 2, "B", 8);
+        let (body, roots) =
+            build_with_roots("abc", vec![replacement, child], vec![root, independent]).unwrap();
+        assert_eq!(crate::sourcemap::render_code("abc", &body), "replacement");
+        assert_eq!(crate::sourcemap::render_code("abc", &roots[0]), "aBc");
+        assert_eq!(
+            crate::sourcemap::render_code("abc", &roots[1]),
+            "replacement"
+        );
+    }
+
+    #[test]
+    fn program_end_root_counts_as_self_copy_companion() {
+        let mut root = command(EditKind::ProgramEnd, 0, 0, "", 7);
+        root.parts = vec![RawContentPart::Copy { start: 0, end: 3 }];
+        let mut replacement = command(EditKind::Replace, 0, 3, "", 7);
+        replacement.self_copy = true;
+        replacement.parts = vec![RawContentPart::Copy { start: 0, end: 3 }];
+        let child = command(EditKind::Replace, 1, 2, "B", 8);
+        let (body, roots) = build_with_roots("abc", vec![replacement, child], vec![root]).unwrap();
+        assert_eq!(crate::sourcemap::render_code("abc", &body), "aBc");
+        assert_eq!(crate::sourcemap::render_code("abc", &roots[0]), "aBc");
+    }
+
+    #[test]
+    fn output_root_reset_bounds_do_not_define_semantic_owner_range() {
+        let mut root = command(EditKind::Prologue, 0, 5, "", 7);
+        root.group_range = Some((1, 4));
+        root.parts = vec![RawContentPart::Copy { start: 1, end: 4 }];
+        let mut replacement = command(EditKind::Replace, 1, 4, "replacement", 7);
+        replacement.group_range = Some((1, 4));
+        let (body, roots) = build_with_roots(" abc ", vec![replacement], vec![root]).unwrap();
+        assert_eq!(
+            crate::sourcemap::render_code(" abc ", &body),
+            " replacement "
+        );
+        assert_eq!(crate::sourcemap::render_code(" abc ", &roots[0]), "abc");
+    }
+
     fn move_command(start: u32, end: u32, destination: u32) -> EditCommand {
         EditCommand {
             kind: EditKind::Move,
@@ -1257,6 +2093,10 @@ mod tests {
             destination: Some(destination),
             mapping: None,
             order: Some(0),
+            group_parent: None,
+            group_range: None,
+            self_copy: false,
+            copy_at_start: false,
             names: None,
         }
     }
@@ -1313,6 +2153,8 @@ mod tests {
         let mut edits = Vec::with_capacity(COUNT * 2);
         for end in 1..=COUNT {
             edits.push(Edit {
+                self_copy: false,
+                copy_at_start: false,
                 start: 0,
                 end: 0,
                 content: String::new(),
@@ -1334,6 +2176,8 @@ mod tests {
         for index in 0..COUNT {
             let offset = COUNT * 2 + index * 2 + 1;
             edits.push(Edit {
+                self_copy: false,
+                copy_at_start: false,
                 start: offset,
                 end: offset,
                 content: "y".to_owned(),
@@ -1349,9 +2193,14 @@ mod tests {
                 order: Some(1),
             });
         }
-        let (expansions, _) = expand_copies(&source, &mut edits, Vec::new(), |offset| {
-            utf16_to_byte(&source, offset)
-        })
+        let (expansions, _) = expand_copies(
+            &source,
+            &mut edits,
+            Vec::new(),
+            |offset| utf16_to_byte(&source, offset),
+            GroupAncestry::new(FxHashMap::default()).unwrap(),
+            FxHashMap::default(),
+        )
         .unwrap();
         // Each two-byte copy contains one insertion between its original x's.
         // Check every distinct range: merely completing would also pass if the
@@ -1373,6 +2222,8 @@ mod tests {
         let mut edits = Vec::with_capacity(COUNT * 2);
         for end in 1..=COUNT {
             edits.push(Edit {
+                self_copy: false,
+                copy_at_start: false,
                 start: 0,
                 end: 0,
                 content: String::new(),
@@ -1394,6 +2245,8 @@ mod tests {
         for index in 0..COUNT {
             let start = COUNT * 2 + index * 2;
             edits.push(Edit {
+                self_copy: false,
+                copy_at_start: false,
                 start,
                 end: start + 1,
                 content: String::new(),
@@ -1409,9 +2262,14 @@ mod tests {
                 order: Some(1),
             });
         }
-        let (expansions, _) = expand_copies(&source, &mut edits, Vec::new(), |offset| {
-            utf16_to_byte(&source, offset)
-        })
+        let (expansions, _) = expand_copies(
+            &source,
+            &mut edits,
+            Vec::new(),
+            |offset| utf16_to_byte(&source, offset),
+            GroupAncestry::new(FxHashMap::default()).unwrap(),
+            FxHashMap::default(),
+        )
         .unwrap();
         // Move holes remove text only at its old location. Copies must retain
         // all original bytes, including those covered by the holes.

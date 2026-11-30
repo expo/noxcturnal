@@ -121,6 +121,10 @@ pub(crate) fn commit(
                 destination,
                 mapping: Some(MappingPolicy::Sourceless),
                 order: Some(u32::MAX - index as u32),
+                group_parent: None,
+                group_range: None,
+                self_copy: false,
+                copy_at_start: false,
                 names: None,
             }
         })

@@ -60,7 +60,17 @@ fn decode_packed_words(data: &[u8], strings: Vec<&str>) -> Result<Vec<edit::Edit
         if cursor + 7 > parts_offset {
             return Err(Error::new(Status::InvalidArg, "truncated packed edit"));
         }
-        let kind = match word(cursor) {
+        const GROUP_PARENT_FLAG: u32 = 0x4000_0000;
+        const SELF_COPY_FLAG: u32 = 0x2000_0000;
+        const GROUP_RANGE_FLAG: u32 = 0x1000_0000;
+        const COPY_AT_START_FLAG: u32 = 0x0800_0000;
+        let copy_at_start = word(cursor) & COPY_AT_START_FLAG != 0;
+        let has_range = word(cursor) & GROUP_RANGE_FLAG != 0;
+        let self_copy = word(cursor) & SELF_COPY_FLAG != 0;
+        let has_parent = word(cursor) & GROUP_PARENT_FLAG != 0;
+        let kind = match word(cursor)
+            & !(GROUP_PARENT_FLAG | SELF_COPY_FLAG | GROUP_RANGE_FLAG | COPY_AT_START_FLAG)
+        {
             0 => edit::EditKind::Replace,
             1 => edit::EditKind::Remove,
             2 => edit::EditKind::AppendLeft,
@@ -89,7 +99,9 @@ fn decode_packed_words(data: &[u8], strings: Vec<&str>) -> Result<Vec<edit::Edit
             }
         };
         let name_count = word(cursor + 6) as usize;
-        if cursor + 7 + name_count > parts_offset {
+        if cursor + 7 + name_count + usize::from(has_parent) + 2 * usize::from(has_range)
+            > parts_offset
+        {
             return Err(Error::new(
                 Status::InvalidArg,
                 "truncated packed edit names",
@@ -142,9 +154,16 @@ fn decode_packed_words(data: &[u8], strings: Vec<&str>) -> Result<Vec<edit::Edit
             destination,
             mapping: Some(mapping),
             order: Some(word(cursor + 5)),
+            group_parent: has_parent.then(|| word(cursor + 7 + name_count)),
+            self_copy,
+            copy_at_start,
+            group_range: has_range.then(|| {
+                let offset = cursor + 7 + name_count + usize::from(has_parent);
+                (word(offset), word(offset + 1))
+            }),
             names: Some(names),
         });
-        cursor += 7 + name_count;
+        cursor += 7 + name_count + usize::from(has_parent) + 2 * usize::from(has_range);
     }
     Ok(edits)
 }
@@ -191,4 +210,46 @@ pub(crate) fn decode_packed_commands(data: &[u8]) -> Result<Vec<edit::EditComman
         cursor += length;
     }
     decode_packed_words(&data[words_offset..], strings)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn structured_owner_flags_decode_with_parent_and_range() {
+        let words = [11u32, 0x7000_0000, 1, 2, u32::MAX, 0, 7, 0, 3, 0, 5];
+        let bytes = words
+            .into_iter()
+            .flat_map(u32::to_le_bytes)
+            .collect::<Vec<_>>();
+        let edits = decode_packed_words(&bytes, Vec::new()).unwrap();
+        assert_eq!(edits.len(), 1);
+        assert!(edits[0].self_copy);
+        assert_eq!(edits[0].group_parent, Some(3));
+        assert_eq!(edits[0].group_range, Some((0, 5)));
+    }
+    #[test]
+    fn local_copy_start_flag_decodes_without_owner_metadata() {
+        let words = [8u32, 0x0800_0002, 1, 1, u32::MAX, 0, 7, 0];
+        let bytes = words
+            .into_iter()
+            .flat_map(u32::to_le_bytes)
+            .collect::<Vec<_>>();
+        let edits = decode_packed_words(&bytes, Vec::new()).unwrap();
+        assert!(edits[0].copy_at_start);
+        assert_eq!(edits[0].kind, edit::EditKind::AppendLeft);
+    }
+    #[test]
+    fn structured_owner_flags_reject_truncated_range_and_unknown_bits() {
+        for words in [
+            vec![9u32, 0x1000_0000, 1, 2, u32::MAX, 0, 7, 0, 0],
+            vec![8u32, 0x0400_0000, 1, 2, u32::MAX, 0, 7, 0],
+        ] {
+            let bytes = words
+                .into_iter()
+                .flat_map(u32::to_le_bytes)
+                .collect::<Vec<_>>();
+            assert!(decode_packed_words(&bytes, Vec::new()).is_err());
+        }
+    }
 }
