@@ -134,6 +134,13 @@ a child contract. The route, fields, and nested children then describe the final
 Only the declared expression edges are followed, using bulk retained data; the returned path
 keeps the inner node's real ID and ancestry. Contracts without `unwrap` still see the wrappers.
 
+Use `context.sourceFragment(start, end)` for a validated UTF-16 slice of the current
+phase's immutable source. Interpolate it with `code.template` to retain provenance,
+or call `.text()` to copy plain text. Binding handles expose `binding.reference`
+(`null` for unbound globals): phase-owned identifier code that follows same-phase
+semantic renames even when composed before the rename. Binding references cannot
+cross transform or phase boundaries; `.text()` snapshots the current spelling.
+
 ### Visitors
 
 `defineVisitor(route, contract, handler)` subscribes a handler to one node type. The contract

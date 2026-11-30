@@ -5,15 +5,71 @@ import type {
   CompositeFragment,
   NativeNodePath,
   SourceFragment,
+  BindingReferenceFragment,
 } from '../contracts/visitor';
+import type { EditContentPart, DeferredIdentifierPart } from '../types';
 import { native } from '../native/binding';
 import type { NativeTransformSession } from './session';
+
+const BINDING_FRAGMENT_SESSIONS = new WeakMap<BindingReferenceFragment, NativeTransformSession>();
+const BINDING_FRAGMENT_PHASES = new WeakMap<BindingReferenceFragment, object>();
+const SOURCE_FRAGMENT_PHASES = new WeakMap<SourceFragment, object>();
+const BINDING_PARTS = new WeakMap<
+  NativeTransformSession,
+  { phase: object; scopes: Map<number, Map<string, DeferredIdentifierPart>> }
+>();
+
+export function makeBindingReference(
+  session: NativeTransformSession,
+  scopeId: number,
+  name: string,
+): BindingReferenceFragment {
+  const token = session.phaseToken;
+  const reject = (): never => {
+    throw new Error('binding reference carries semantic identity; use code.template or .text()');
+  };
+  const fragment: BindingReferenceFragment = Object.freeze({
+    kind: 'binding-reference',
+    binding: Object.freeze({ scopeId, name }),
+    text() {
+      session.assertActive(token);
+      return session.bindingSpelling(scopeId, name);
+    },
+    toString: reject,
+    [Symbol.toPrimitive]: reject,
+  });
+  BINDING_FRAGMENT_SESSIONS.set(fragment, session);
+  BINDING_FRAGMENT_PHASES.set(fragment, token);
+  return fragment;
+}
+
+export function validateCodePhase(
+  session: NativeTransformSession,
+  value: Code | readonly Code[],
+): void {
+  const visiting = new Set<object>();
+  const visit = (part: Code): void => {
+    if (typeof part === 'string' || !('kind' in part)) return;
+    if (visiting.has(part)) throw new Error('cyclic code fragment');
+    visiting.add(part);
+    if (part.kind === 'composite') for (const child of part.parts) visit(child);
+    else if (part.kind === 'binding-reference') {
+      if (BINDING_FRAGMENT_SESSIONS.get(part) !== session)
+        throw new Error('binding reference belongs to a different phase');
+      session.assertActive(BINDING_FRAGMENT_PHASES.get(part));
+    } else if (SOURCE_FRAGMENT_SESSIONS.get(part) === session)
+      session.assertActive(SOURCE_FRAGMENT_PHASES.get(part));
+    visiting.delete(part);
+  };
+  if (isFragmentList(value)) for (const part of value) visit(part);
+  else visit(value);
+}
 
 const SOURCE_FRAGMENT_SESSIONS = new WeakMap<SourceFragment, NativeTransformSession>();
 
 export type RealizedContent =
   | { content: string; contentParts?: undefined }
-  | { content?: undefined; contentParts: (string | { start: number; end: number })[] };
+  | { content?: undefined; contentParts: EditContentPart[] };
 
 export interface IntentRegistration {
   owner: string;
@@ -33,19 +89,25 @@ export function realizedContentText(value: RealizedContent, source: string): str
   const first = parts[0];
   // A contiguous sequence needs only one slice. Mixed fragments retain the
   // ordinary join, and the deferred edit representation remains unchanged.
-  if (first != null && typeof first !== 'string') {
+  if (first != null && typeof first !== 'string' && !('kind' in first)) {
     let end = first.end;
     let index = 1;
     for (; index < parts.length; index++) {
       const next = parts[index];
       if (next === '') continue;
-      if (typeof next === 'string' || next.start !== end) break;
+      if (typeof next === 'string' || 'kind' in next || next.start !== end) break;
       end = next.end;
     }
     if (index === parts.length) return source.slice(first.start, end);
   }
   return parts
-    .map(part => (typeof part === 'string' ? part : source.slice(part.start, part.end)))
+    .map(part =>
+      typeof part === 'string'
+        ? part
+        : 'kind' in part
+          ? part.text
+          : source.slice(part.start, part.end),
+    )
     .join('');
 }
 
@@ -75,6 +137,7 @@ export function makeSourceFragment(
     [Symbol.toPrimitive]: reject,
   });
   SOURCE_FRAGMENT_SESSIONS.set(fragment, session);
+  SOURCE_FRAGMENT_PHASES.set(fragment, session.phaseToken);
   return fragment;
 }
 
@@ -92,7 +155,8 @@ export function realizeContent(
   suffix = '',
 ): RealizedContent {
   if (typeof value === 'string' && !prefix && !suffix) return { content: value };
-  const parts: (string | { start: number; end: number })[] = [];
+  validateCodePhase(session, value);
+  const parts: EditContentPart[] = [];
   let hasCopy = false;
   const push = (part: Code): void => {
     if (typeof part === 'string') {
@@ -102,6 +166,30 @@ export function realizeContent(
     if ('kind' in part) {
       if (part.kind === 'composite') {
         for (const inner of part.parts) push(inner);
+        return;
+      }
+      if (part.kind === 'binding-reference') {
+        let cache = BINDING_PARTS.get(session);
+        if (!cache || cache.phase !== session.phaseToken) {
+          cache = { phase: session.phaseToken, scopes: new Map() };
+          BINDING_PARTS.set(session, cache);
+        }
+        let names = cache.scopes.get(part.binding.scopeId);
+        if (!names) cache.scopes.set(part.binding.scopeId, (names = new Map()));
+        let deferred = names.get(part.binding.name);
+        if (!deferred) {
+          deferred = Object.freeze({
+            kind: 'binding-reference',
+            scopeId: part.binding.scopeId,
+            name: part.binding.name,
+            get text() {
+              return part.text();
+            },
+          });
+          names.set(part.binding.name, deferred);
+        }
+        parts.push(deferred);
+        hasCopy = true;
         return;
       }
       if (SOURCE_FRAGMENT_SESSIONS.get(part) === session) {
@@ -125,7 +213,7 @@ export function realizeContent(
   }
   if (suffix) parts.push(suffix);
   if (!hasCopy) return { content: parts.join('') };
-  const merged: (string | { start: number; end: number })[] = [];
+  const merged: EditContentPart[] = [];
   let strings: string[] = [];
   const flushStrings = (): void => {
     if (strings.length) merged.push(strings.join(''));
@@ -142,7 +230,9 @@ export function realizeContent(
   return { contentParts: merged };
 }
 
-export function isProvenanceCode(value: Code): value is SourceFragment | CompositeFragment {
+export function isProvenanceCode(
+  value: Code,
+): value is SourceFragment | BindingReferenceFragment | CompositeFragment {
   return typeof value !== 'string' && 'kind' in value;
 }
 
@@ -150,7 +240,7 @@ export function containsProvenance(value: Code | NativeNodePath): boolean {
   if (typeof value === 'string') return false;
   if ('getSource' in value) return true;
   if (!('kind' in value)) return false;
-  return value.kind === 'source' || value.parts.some(part => containsProvenance(part));
+  return value.kind !== 'composite' || value.parts.some(part => containsProvenance(part));
 }
 
 export function isFragmentList(value: Code | readonly Code[]): value is readonly Code[] {
@@ -196,7 +286,7 @@ export const codeFactory: CodeFactory = {
   },
   template(parts, ...values) {
     if (values.some(containsProvenance)) {
-      const composite: (string | CodeFragment | SourceFragment)[] = [];
+      const composite: CompositeFragment['parts'][number][] = [];
       parts.forEach((part, index) => {
         if (part) composite.push(part);
         if (index >= values.length) return;
@@ -204,7 +294,7 @@ export const codeFactory: CodeFactory = {
         const resolved: Code =
           typeof value !== 'string' && 'getSource' in value ? value.getSource() : value;
         if (typeof resolved === 'string' || !('kind' in resolved)) composite.push(resolved);
-        else if (resolved.kind === 'source') composite.push(resolved);
+        else if (resolved.kind !== 'composite') composite.push(resolved);
         else composite.push(...resolved.parts);
       });
       return { kind: 'composite', parts: composite };
@@ -237,14 +327,15 @@ function appendSourcelessFragment(chunks: string[], fragment: Code): void {
 }
 
 export function identicalContentParts(
-  a: readonly (string | { start: number; end: number })[],
-  b: readonly (string | { start: number; end: number })[],
+  a: readonly EditContentPart[],
+  b: readonly EditContentPart[],
 ): boolean {
   return (
     a.length === b.length &&
     a.every((part, index) => {
       const other = b[index];
       if (typeof part === 'string' || typeof other === 'string') return part === other;
+      if ('kind' in part || 'kind' in other) return part === other;
       return part.start === other.start && part.end === other.end;
     })
   );

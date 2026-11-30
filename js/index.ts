@@ -26,6 +26,7 @@ export type {
   ScopedNodePath,
   BindingIdentifierOptions,
   SourceFragment,
+  BindingReferenceFragment,
   CompiledPhasePlan,
   DefinedNativePlugin,
   DefinedVisitor,

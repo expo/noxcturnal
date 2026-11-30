@@ -47,6 +47,8 @@ interface ChildState {
 export class NativeTransformSession {
   #closed = false;
   #deliveredEvent: NativeEvent | undefined;
+  #phaseToken: object = {};
+  #bindingSpellings = new Map<number, Map<string, string>>();
   #sourceText: InstanceType<typeof native.NativeSourceText> | null = null;
   #eventCache = new NodeCache<NativeEvent>();
   #queryCache = new WeakMap<QueryRequest, { request: QueryRequest; result: QueryResult }>();
@@ -63,6 +65,28 @@ export class NativeTransformSession {
   #programBodyOffsets: readonly [number, number, boolean, boolean, boolean] | null = null;
   #bindingIndex: { scopes: Uint32Array; names: Map<string, number | Uint32Array> } | null = null;
   #bindingFacts = new Map<number, QueryResult['bindings'][number]>();
+  get phaseToken(): object {
+    return this.#phaseToken;
+  }
+  beginPhase(): object {
+    this.#assertOpen();
+    this.#bindingSpellings.clear();
+    return (this.#phaseToken = {});
+  }
+  assertActive(token?: object): void {
+    this.#assertOpen();
+    if (token != null && token !== this.#phaseToken) throw new Error('phase-ended');
+  }
+  bindingSpelling(scopeId: number, name: string): string {
+    this.#assertOpen();
+    return this.#bindingSpellings.get(scopeId)?.get(name) ?? name;
+  }
+  recordBindingRename(scopeId: number, name: string, replacement: string): void {
+    this.#assertOpen();
+    let names = this.#bindingSpellings.get(scopeId);
+    if (!names) this.#bindingSpellings.set(scopeId, (names = new Map()));
+    names.set(name, replacement);
+  }
   constructor(
     readonly source: string,
     readonly filename: string,

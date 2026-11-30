@@ -120,6 +120,8 @@ export interface NativeScope {
 
 export interface NativeBinding {
   readonly name: string;
+  /** Phase-bound generated identifier; null for an unbound global. */
+  readonly reference: BindingReferenceFragment | null;
   readonly global: boolean;
   readonly scopeId?: number;
   readonly declaration: NodeSummary | null;
@@ -142,6 +144,8 @@ export interface PluginContext {
   readonly metadata: MetadataWriter;
   query(request: QueryRequest): QueryResult;
   inspect(requests: readonly InspectRequest[]): NodeView[];
+  /** A validated UTF-16 slice of this phase's immutable source, retaining provenance. */
+  sourceFragment(start: number, end: number): SourceFragment;
   diagnostic(diagnostic: Omit<Diagnostic, 'plugin' | 'phase'>): void;
   unsupported(reason: string): never;
   stopAll(): void;
@@ -250,13 +254,25 @@ export interface SourceFragment {
   /** Copy the slice as plain text, deliberately discarding provenance. */
   text(): string;
 }
+/** A phase-local reference to one native binding. Its spelling follows semantic renames. */
+export interface BindingReferenceFragment {
+  readonly kind: 'binding-reference';
+  readonly binding: { readonly scopeId: number; readonly name: string };
+  /** Snapshot the current spelling, deliberately discarding binding identity. */
+  text(): string;
+}
 /** Template output mixing literal text, code fragments, and source fragments. */
 export interface CompositeFragment {
   readonly kind: 'composite';
-  readonly parts: readonly (string | CodeFragment | SourceFragment)[];
+  readonly parts: readonly (string | CodeFragment | SourceFragment | BindingReferenceFragment)[];
 }
 /** Any value accepted where replacement content is expected. */
-export type Code = string | CodeFragment | SourceFragment | CompositeFragment;
+export type Code =
+  | string
+  | CodeFragment
+  | SourceFragment
+  | BindingReferenceFragment
+  | CompositeFragment;
 export interface BindingIdentifierOptions {
   /** Binding production to validate; defaults to a formal parameter. */
   kind?: 'parameter' | 'var' | 'let' | 'const';

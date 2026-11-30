@@ -9,12 +9,15 @@ import {
   isProvenanceCode,
   makeSourceFragment,
   realizeContent,
+  makeBindingReference,
+  validateCodePhase,
   type RealizedContent,
   sourceFragmentBelongsTo,
 } from './fragments';
 import type {
   ControlFlowCapability,
   EditCommand,
+  EditContentPart,
   NativeEvent,
   NativeFieldKey,
   NodeOfType,
@@ -37,6 +40,7 @@ import {
   type PluginContext,
   type SnapshotOptions,
   type SourceFragment,
+  type BindingReferenceFragment,
 } from '../contracts/visitor';
 import type { NativeTransformSession } from './session';
 import type { RouteCapabilities } from '../pipeline/types';
@@ -140,6 +144,7 @@ function addSkippedRange(
 export type PathState = { stopped: boolean; skipped?: SkipState };
 export type PathRuntime = {
   session: NativeTransformSession;
+  phaseToken: object;
   context: PluginContext;
   edits: OwnedEdit[];
   ownerIdentity?: object;
@@ -266,6 +271,7 @@ export class NodePathImpl implements NativeNodePath {
   }
 
   getSource(): SourceFragment {
+    this.runtime.session.assertActive(this.runtime.phaseToken);
     return makeSourceFragment(this.runtime.session, this.event.start, this.event.end);
   }
   withDeclarationName(name: string): CompositeFragment {
@@ -491,6 +497,7 @@ export class NodePathImpl implements NativeNodePath {
       );
   }
   #edit(kind: EditKind, content?: string | CodeFragment): void {
+    this.runtime.session.assertActive(this.runtime.phaseToken);
     this.runtime.edits.push({
       kind,
       start: this.event.start,
@@ -511,12 +518,13 @@ export class NodePathImpl implements NativeNodePath {
    * of conflicting, and their source mappings stay exact. Fragments that cannot be
    * kept (other session, out of range or order) degrade to plain-text copies.
    */
-  #replaceStructured(fragment: SourceFragment | CompositeFragment): void {
-    const parts = fragment.kind === 'source' ? [fragment] : fragment.parts;
+  #replaceStructured(fragment: Exclude<Code, string | CodeFragment>): void {
+    validateCodePhase(this.runtime.session, fragment);
+    const parts = fragment.kind === 'composite' ? fragment.parts : [fragment];
     const session = this.runtime.session;
     const end = this.event.end;
     let cursor = this.event.start;
-    let glue: (string | { start: number; end: number })[] = [];
+    let glue: EditContentPart[] = [];
     let glueHasCopy = false;
     let glueMapping: EditCommand['mapping'] = 'Sourceless';
     let glueNames: string[] = [];
@@ -551,6 +559,13 @@ export class NodePathImpl implements NativeNodePath {
         continue;
       }
       if ('kind' in part) {
+        if (part.kind === 'binding-reference') {
+          const realized = realizeContent(session, part);
+          if (realized.contentParts) glue.push(...realized.contentParts);
+          else if (realized.content) glue.push(realized.content);
+          glueHasCopy = true;
+          continue;
+        }
         const sameSession = sourceFragmentBelongsTo(part, session);
         if (sameSession && part.start >= cursor && part.end <= end && part.start <= part.end) {
           flush(part.start);
@@ -579,11 +594,11 @@ export class NodePathImpl implements NativeNodePath {
   }
   replaceWithMultiple(code: readonly Code[]): void {
     if (code.some(value => typeof value !== 'string' && isProvenanceCode(value))) {
-      const parts: (string | CodeFragment | SourceFragment)[] = [];
+      const parts: CompositeFragment['parts'][number][] = [];
       code.forEach((value, index) => {
         if (index > 0) parts.push('\n');
         if (typeof value === 'string' || !isProvenanceCode(value)) parts.push(value);
-        else if (value.kind === 'source') parts.push(value);
+        else if (value.kind !== 'composite') parts.push(value);
         else parts.push(...value.parts);
       });
       this.#replaceStructured({ kind: 'composite', parts });
@@ -668,6 +683,7 @@ export class NodePathImpl implements NativeNodePath {
     prefix = '',
     suffix = '',
   ): void {
+    this.runtime.session.assertActive(this.runtime.phaseToken);
     if (typeof content === 'string' || (!isFragmentList(content) && !('kind' in content))) {
       const fragment = typeof content === 'string' ? undefined : content;
       this.runtime.edits.push({
@@ -925,6 +941,7 @@ class ScopeImpl implements NativeScope {
       return {
         name,
         global: true,
+        reference: null,
         declaration: null,
         declarations: [],
         spaces: [],
@@ -1015,6 +1032,7 @@ class ScopeImpl implements NativeScope {
     if (bindingScopeId == null) throw new Error(`Cannot rename unbound identifier ${name}`);
     native.validateIdentifier(replacement);
     const plan = session.bindingRenamePlan(name, bindingScopeId);
+    session.recordBindingRename(bindingScopeId, name, replacement);
     for (const target of plan.targets) {
       const content =
         target.kind === 1
@@ -1084,6 +1102,11 @@ function scopeOwnerPath(runtime: PathRuntime, scopeId: number): NativeNodePath |
   return owner ? pathForId(runtime, owner.ownerId) : null;
 }
 
+/** @internal Provenance for operations accepting a binding handle. */
+export function bindingIdentity(binding: NativeBinding) {
+  return BindingImpl.identity(binding);
+}
+
 function makeBinding(
   runtime: PathRuntime,
   binding: QueryResult['bindings'][number],
@@ -1093,6 +1116,31 @@ function makeBinding(
 
 class BindingImpl implements NativeBinding {
   readonly global = false;
+  readonly #runtime: PathRuntime;
+  readonly #name: string;
+  readonly #scopeId: number;
+  #identity:
+    | {
+        session: NativeTransformSession;
+        phaseToken: object;
+        scopeId: number;
+        name: string;
+      }
+    | undefined;
+
+  static identity(binding: NativeBinding) {
+    if (!binding || typeof binding !== 'object' || !(#runtime in binding))
+      throw new Error('binding does not belong to a native phase');
+    const runtime = binding.#runtime;
+    runtime.session.assertActive(runtime.phaseToken);
+    return (binding.#identity ??= {
+      session: runtime.session,
+      phaseToken: runtime.phaseToken,
+      scopeId: binding.#scopeId,
+      name: binding.#name,
+    });
+  }
+
   readonly name: string;
   readonly scopeId: number;
   readonly declaration: NodeSummary | null;
@@ -1101,14 +1149,14 @@ class BindingImpl implements NativeBinding {
   readonly spaces: NativeBinding['spaces'];
   readonly ambient: boolean;
   readonly importKind: NativeBinding['importKind'];
-
   private lazyPath: NativeNodePath | null | undefined;
   private lazyScope: NativeScope | undefined;
+  private lazyReference: BindingReferenceFragment | undefined;
 
-  constructor(
-    private readonly runtime: PathRuntime,
-    binding: QueryResult['bindings'][number],
-  ) {
+  constructor(runtime: PathRuntime, binding: QueryResult['bindings'][number]) {
+    this.#runtime = runtime;
+    this.#name = binding.name;
+    this.#scopeId = binding.scopeId;
     this.name = binding.name;
     this.scopeId = binding.scopeId;
     this.declaration = binding.declaration;
@@ -1121,15 +1169,23 @@ class BindingImpl implements NativeBinding {
 
   get path(): NativeNodePath | null {
     return this.lazyPath === undefined
-      ? (this.lazyPath = bindingOwnerPath(this.runtime, this.declaration))
+      ? (this.lazyPath = bindingOwnerPath(this.#runtime, this.declaration))
       : this.lazyPath;
+  }
+  get reference(): BindingReferenceFragment {
+    this.#runtime.session.assertActive(this.#runtime.phaseToken);
+    return (this.lazyReference ??= makeBindingReference(
+      this.#runtime.session,
+      this.#scopeId,
+      this.#name,
+    ));
   }
 
   get scope(): NativeScope {
     return (this.lazyScope ??= makeScope(
-      this.runtime,
-      this.scopeId,
-      this.runtime.session.scopeParentId(this.scopeId),
+      this.#runtime,
+      this.#scopeId,
+      this.#runtime.session.scopeParentId(this.#scopeId),
     ));
   }
 }

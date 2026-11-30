@@ -62,6 +62,15 @@ export type EditKind =
   // `destination` with every contained edit applied.
   | 'Move';
 
+/** @internal A generated identifier whose spelling is resolved when packing phase edits. */
+export interface DeferredIdentifierPart {
+  readonly kind: 'binding-reference';
+  readonly scopeId: number;
+  readonly name: string;
+  readonly text: string;
+}
+export type EditContentPart = string | { start: number; end: number } | DeferredIdentifierPart;
+
 export interface EditCommand {
   kind: EditKind;
   start: number;
@@ -69,7 +78,7 @@ export interface EditCommand {
   content?: string;
   /** Deferred content: literal text and source-range copies realized at commit
    * against the same phase's edits. Mutually exclusive with `content`. */
-  contentParts?: readonly (string | { start: number; end: number })[];
+  contentParts?: readonly EditContentPart[];
   /** Relocation target for `Move` edits. */
   destination?: number;
   mapping?: MappingPolicy;
