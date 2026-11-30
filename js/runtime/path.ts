@@ -940,7 +940,7 @@ class ScopeImpl implements NativeScope {
     for (const target of plan.targets) {
       const content =
         target.kind === 1
-          ? `${name}: ${replacement}`
+          ? `${name === '__proto__' ? '["__proto__"]' : name}: ${replacement}`
           : target.kind === 2
             ? `${name} as ${replacement}`
             : target.kind === 3
