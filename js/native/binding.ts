@@ -1,3 +1,13 @@
+export interface NativeOwnerMethodPlan {
+  functionId: number;
+  start: number;
+  end: number;
+  scopeId: number;
+  type: string;
+  arrow: boolean;
+  plan: ReturnType<NativeIndexedSessionBinding['functionExtractionPlan']>;
+}
+
 export interface NativeExtractionContextualKey {
   ownerStart: number;
   ownerEnd: number;
@@ -194,6 +204,31 @@ interface NativeBinding {
       inferredName?: string;
       inferredNameBinding?: { name: string; scopeId: number };
       methodKind?: string;
+      methodOwner?: {
+        classContextualKey?: NativeExtractionContextualKey;
+        inferredClassNameDynamic: boolean;
+        kind: 'object' | 'class';
+        name?: string;
+        methodKind: 'method' | 'get' | 'set';
+        static: boolean;
+        private: boolean;
+        dynamic: boolean;
+        decorated: boolean;
+        activeSlot: boolean;
+        classInsertion?: number;
+        classId?: number;
+        className?: string;
+        classNameBinding?: { name: string; scopeId: number };
+        classNameInsertion?: number;
+        inferredClassName?: string;
+        inferredClassNameBinding?: { name: string; scopeId: number };
+        targetId: number;
+        targetType: string;
+        start: number;
+        end: number;
+        unsupported?: string;
+      };
+
       dynamicName: boolean;
       nameRange?: { start: number; end: number };
       requiresContainer: boolean;
@@ -299,6 +334,38 @@ interface NativeBinding {
           >['environment']['home']
         >;
       }[];
+    };
+    classExtractionOwnerPlan(nodeId: number): {
+      home?: ReturnType<
+        InstanceType<NativeBinding['NativeIndexedSession']>['functionExtractionPlan']
+      >['environment']['home'];
+      contextualKey?: NativeExtractionContextualKey;
+      id: number;
+      start: number;
+      end: number;
+      insertion: number;
+      erasedMethods: { id: number; start: number; end: number }[];
+      methods: {
+        id: number;
+        functionId: number;
+        kind: 'method' | 'get' | 'set' | 'constructor';
+        computed: boolean;
+        private: boolean;
+        static: boolean;
+        name?: string;
+        key: { start: number; end: number };
+        start: number;
+        end: number;
+      }[];
+      host?: {
+        id: number;
+        body: { start: number; end: number };
+        insertion: number;
+        expression: boolean;
+      };
+      suspension: boolean;
+      unsupported?: string;
+      plans: NativeOwnerMethodPlan[];
     };
     classExtractionHomePlan(nodeId: number): {
       id: number;

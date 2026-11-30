@@ -35,6 +35,9 @@ mod extraction_environment_chain;
 pub(crate) mod extraction_owner_facts;
 mod extraction_super_semantics;
 
+pub(crate) mod extraction_class_owner;
+pub(crate) mod extraction_owner_method_facts;
+
 #[cfg(test)]
 mod direct_eval_tests {
     #[test]

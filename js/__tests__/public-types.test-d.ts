@@ -997,7 +997,6 @@ defineVisitorTop('FunctionExpression', { extraction: true }, path => {
   plan.emit({ closure: { parameter: 'captures' } });
   plan.emit({ mode: 'environment', environment: { parameter: 'env' } });
   plan.captures[0].cell;
-  // @ts-expect-error Owner installation is not part of snapshot extraction.
   path.installMethods({ methods: [] });
 });
 
@@ -1007,7 +1006,6 @@ defineVisitorTop('FunctionExpression', { extraction: true }, path => {
     .emit({ mode: 'environment', environment: { parameter: 'env' } });
   extracted.instantiate('factory', { captures: [] });
   extracted.instantiate('factory', { homeObject: 'home' });
-  // @ts-expect-error Scalar owner installation is not part of live capture transport.
   extracted.installMethod({ factory: 'factory', declaration: 'var factory;' });
 });
 
@@ -1017,7 +1015,6 @@ defineVisitorTop('FunctionExpression', { extraction: true }, path => {
   plan.environmentRequirements.evaluatedName satisfies boolean;
   const extracted = plan.emit({ mode: 'environment', environment: { parameter: 'env' } });
   extracted.instantiate('factory', { homeObject: 'home', name: 'name' });
-  // @ts-expect-error Bulk owner installation belongs to a later prefix.
   path.installMethods({ methods: [] });
   // @ts-expect-error Object normalization belongs to a later prefix.
   path.installMethods({ methods: [], normalize: true });

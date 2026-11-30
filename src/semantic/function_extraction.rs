@@ -278,6 +278,54 @@ fn contextual_name(parent: Option<AstKind<'_>>, scoping: &Scoping, node_id: u32)
 }
 #[napi(object)]
 #[derive(Clone)]
+pub struct ExtractionMethodOwner {
+    pub kind: String,
+    pub name: Option<String>,
+    pub method_kind: String,
+    pub r#static: bool,
+    pub private: bool,
+    pub dynamic: bool,
+    pub decorated: bool,
+    pub active_slot: bool,
+    pub class_insertion: Option<u32>,
+    pub class_id: Option<u32>,
+    pub class_name: Option<String>,
+    pub class_name_binding: Option<ExtractionCapture>,
+    pub class_name_insertion: Option<u32>,
+    pub inferred_class_name: Option<String>,
+    pub inferred_class_name_binding: Option<ExtractionCapture>,
+    pub inferred_class_name_dynamic: bool,
+    pub class_contextual_key: Option<ExtractionContextualKey>,
+    pub target_id: u32,
+    pub target_type: String,
+    pub start: u32,
+    pub end: u32,
+    pub unsupported: Option<String>,
+}
+impl ExtractionMethodOwner {
+    fn memory_usage(&self) -> usize {
+        self.kind.capacity()
+            + self.name.as_ref().map_or(0, String::capacity)
+            + self.method_kind.capacity()
+            + self.target_type.capacity()
+            + self.unsupported.as_ref().map_or(0, String::capacity)
+            + self.class_name.as_ref().map_or(0, String::capacity)
+            + self
+                .class_name_binding
+                .as_ref()
+                .map_or(0, |binding| binding.name.capacity())
+            + self
+                .inferred_class_name
+                .as_ref()
+                .map_or(0, String::capacity)
+            + self
+                .inferred_class_name_binding
+                .as_ref()
+                .map_or(0, |binding| binding.name.capacity())
+    }
+}
+#[napi(object)]
+#[derive(Clone)]
 pub struct NativeFunctionExtraction {
     pub params: ExtractionRange,
     pub body: ExtractionRange,
@@ -289,6 +337,7 @@ pub struct NativeFunctionExtraction {
     pub inferred_name: Option<String>,
     pub inferred_name_binding: Option<ExtractionCapture>,
     pub method_kind: Option<String>,
+    pub method_owner: Option<ExtractionMethodOwner>,
     pub dynamic_name: bool,
     pub name_range: Option<ExtractionRange>,
     pub requires_container: bool,
@@ -318,6 +367,8 @@ pub struct ExtractionCollector {
     pub scope_name_entries: FxHashMap<u32, ExtractionScopeNameEntry>,
     pub lexical: super::extraction_environment::LexicalEnvironmentCollector,
     pub hosts: super::extraction_owner_facts::OwnerHostCollector,
+    pub class_owners: super::extraction_class_owner::ClassOwnerCollector,
+    method_owners: FxHashMap<u32, ExtractionMethodOwner>,
     inferred_names: FxHashMap<u32, InferredName>,
     private_names: FxHashSet<String>,
     auto_accessor_initializers: FxHashSet<u32>,
@@ -352,6 +403,8 @@ impl ExtractionCollector {
         }
         self.lexical.enter(kind, parent, scoping, utf16);
         self.hosts.enter(kind, utf16);
+        self.class_owners
+            .enter(kind, parent, self.hosts.current_host(), utf16);
         if let AstKind::PrivateIdentifier(identifier) = kind {
             self.private_names.insert(identifier.name.to_string());
         }
@@ -479,6 +532,12 @@ impl ExtractionCollector {
                 (insertion, context),
             );
         }
+        let key_name = extraction_key_name;
+        let method_kind = |kind: oxc_ast::ast::MethodDefinitionKind| match kind {
+            oxc_ast::ast::MethodDefinitionKind::Get => "get",
+            oxc_ast::ast::MethodDefinitionKind::Set => "set",
+            _ => "method",
+        };
         if let AstKind::ClassBody(body) = kind {
             let class_identifier = match parent {
                 Some(AstKind::Class(class)) => class.id.as_ref(),
@@ -533,6 +592,111 @@ impl ExtractionCollector {
                 if let Some((id, r#static)) = boundary {
                     self.home_boundaries.insert(id, home(r#static));
                 }
+            }
+            let signature_slots: FxHashSet<_> = body
+                .body
+                .iter()
+                .filter_map(|element| {
+                    let oxc_ast::ast::ClassElement::MethodDefinition(method) = element else {
+                        return None;
+                    };
+                    if method.value.body.is_some() {
+                        return None;
+                    }
+                    key_name(&method.key).map(|name| {
+                        (
+                            method.r#static,
+                            matches!(method.key, PropertyKey::PrivateIdentifier(_)),
+                            method.kind as u8,
+                            name,
+                        )
+                    })
+                })
+                .collect();
+            let decorated_class = matches!(parent,Some(AstKind::Class(class)) if !class.decorators.is_empty())
+                || body.body.iter().any(|element| matches!(element,oxc_ast::ast::ClassElement::MethodDefinition(method) if !method.decorators.is_empty()));
+            let mut later_slots: FxHashMap<(bool, bool, Option<String>), u8> = FxHashMap::default();
+            let mut later_unknown = [false; 4];
+            for element in body.body.iter().rev() {
+                let oxc_ast::ast::ClassElement::MethodDefinition(method) = element else {
+                    continue;
+                };
+                if method.value.body.is_none() {
+                    continue;
+                }
+                let name = key_name(&method.key);
+                let private = matches!(method.key, PropertyKey::PrivateIdentifier(_));
+                let method_slot = method_kind(method.kind);
+                let erased_signatures = !signature_slots.is_empty()
+                    && name.as_ref().is_some_and(|name| {
+                        signature_slots.contains(&(
+                            method.r#static,
+                            private,
+                            method.kind as u8,
+                            name.clone(),
+                        ))
+                    });
+                let namespace = usize::from(method.r#static) * 2 + usize::from(private);
+                let slot_bit = match method_slot {
+                    "get" => 2,
+                    "set" => 4,
+                    _ => 1,
+                };
+                let slots = later_slots
+                    .entry((method.r#static, private, name.clone()))
+                    .or_default();
+                let active_slot = *slots & if slot_bit == 1 { 7 } else { 1 | slot_bit } == 0;
+                let uncertain_later = later_unknown[namespace];
+                *slots |= slot_bit;
+                later_unknown[namespace] |= name.is_none();
+                let unsupported = if method.kind == oxc_ast::ast::MethodDefinitionKind::Constructor
+                {
+                    Some(
+                        "constructor extraction requires an owning derived-constructor transform"
+                            .into(),
+                    )
+                } else if erased_signatures {
+                    Some("TypeScript method signatures require the owning Class.installMethods operation".into())
+                } else if uncertain_later {
+                    Some(
+                        "method extraction requires evaluated keys for later computed definitions"
+                            .into(),
+                    )
+                } else if decorated_class {
+                    Some("extract decorated classes after native decorator lowering".into())
+                } else {
+                    None
+                };
+                self.method_owners.insert(
+                    method.node_id.get().index() as u32,
+                    ExtractionMethodOwner {
+                        class_contextual_key: class_contextual_key.clone(),
+                        kind: "class".into(),
+                        dynamic: name.is_none(),
+                        name,
+                        method_kind: method_slot.into(),
+                        r#static: method.r#static,
+                        private,
+                        decorated: !method.decorators.is_empty(),
+                        active_slot,
+                        class_insertion: Some(offset(body.span.start + 1)),
+                        class_id: parent.map(|class| class.node_id().index() as u32),
+                        class_name: class_name.clone(),
+                        class_name_binding: class_name_binding.clone(),
+                        class_name_insertion: anonymous.and_then(|(insertion, _)| *insertion),
+                        inferred_class_name: anonymous
+                            .map(|(_, name)| name.name.clone().unwrap_or_default()),
+                        inferred_class_name_binding: anonymous
+                            .and_then(|(_, name)| name.binding.clone()),
+                        inferred_class_name_dynamic: anonymous
+                            .is_some_and(|(_, name)| name.dynamic),
+                        target_id: method.node_id.get().index() as u32,
+                        target_type: "MethodDefinition".into(),
+                        start: offset(method.span.start),
+                        end: offset(method.span.end),
+                        unsupported,
+                    },
+                );
             }
         }
         let function = match kind {
@@ -643,6 +807,16 @@ impl ExtractionCollector {
                 }
                 _ => None,
             };
+            let method_owner = match parent {
+                Some(AstKind::MethodDefinition(method))
+                    if method.value.node_id.get().index() as u32 == id =>
+                {
+                    self.method_owners
+                        .get(&(method.node_id.get().index() as u32))
+                        .cloned()
+                }
+                _ => None,
+            };
             let environment_unsupported=unsupported.clone().or_else(|| {
                 matches!(parent,Some(AstKind::MethodDefinition(method)) if method.value.node_id.get().index() as u32==id && method.kind==oxc_ast::ast::MethodDefinitionKind::Constructor)
                     .then(||"constructor extraction requires an owning derived-constructor transform".into())
@@ -678,6 +852,7 @@ impl ExtractionCollector {
                         inferred_name,
                         inferred_name_binding,
                         method_kind,
+                        method_owner,
                         dynamic_name,
                         name_range: match kind {
                             AstKind::Function(node) => node.id.as_ref().map(|id| range(id.span)),
@@ -797,6 +972,7 @@ impl ExtractionCollector {
     pub fn leave(&mut self, kind: AstKind<'_>) {
         self.lexical.leave(kind);
         self.hosts.leave(kind);
+        self.class_owners.leave(kind);
         if matches!(
             kind,
             AstKind::Function(_) | AstKind::ArrowFunctionExpression(_)
@@ -814,6 +990,13 @@ impl ExtractionCollector {
         self.lexical.memory_usage()
             + self.direct_eval_owners.capacity() * std::mem::size_of::<u32>()
             + self.hosts.memory_usage()
+            + self.class_owners.memory_usage()
+            + self.method_owners.capacity() * std::mem::size_of::<(u32, ExtractionMethodOwner)>()
+            + self
+                .method_owners
+                .values()
+                .map(ExtractionMethodOwner::memory_usage)
+                .sum::<usize>()
             + self.inferred_names.capacity() * std::mem::size_of::<(u32, InferredName)>()
             + self
                 .inferred_names
@@ -905,6 +1088,11 @@ impl ExtractionCollector {
                             .as_ref()
                             .map_or(0, |binding| binding.name.capacity())
                         + shape.plan.method_kind.as_ref().map_or(0, String::capacity)
+                        + shape
+                            .plan
+                            .method_owner
+                            .as_ref()
+                            .map_or(0, ExtractionMethodOwner::memory_usage)
                         + shape.plan.unsupported.as_ref().map_or(0, String::capacity)
                         + shape
                             .plan

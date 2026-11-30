@@ -1,3 +1,5 @@
+import { classMethodInstallation, validateClassMethodInstallation } from './extraction-method';
+import { createClassMethodKeyLog, loggedClassMethodInstallation } from './extraction-class';
 import {
   createClassContextualKey,
   createClassFieldContextualKey,
@@ -68,6 +70,7 @@ import {
   type CompositeFragment,
   type DefinedVisitor,
   type NativeBinding,
+  type MethodExtractionInstallation,
   type NativeNodePath,
   type NodePathView,
   type NativeScope,
@@ -258,6 +261,19 @@ const PENDING_EXTRACTION_CLASS_CONTENTS = new WeakMap<OwnedEdit, Code>();
 const PENDING_EXTRACTION_CLASS_EDITS = new WeakMap<
   NativeTransformSession,
   { phase: object; edits: Map<number, OwnedEdit[]> }
+>();
+function combineExtractionCode(values: readonly Code[]): CompositeFragment {
+  const parts: CompositeFragment['parts'][number][] = [];
+  for (const value of values) {
+    if (typeof value !== 'string' && 'kind' in value && value.kind === 'composite')
+      for (const part of value.parts) parts.push(part);
+    else parts.push(value);
+  }
+  return Object.freeze({ kind: 'composite', parts: Object.freeze(parts) });
+}
+const INSTALLED_EXTRACTION_OWNERS = new WeakMap<
+  NativeTransformSession,
+  { phase: object; ids: Set<number> }
 >();
 const ENVIRONMENT_HANDLES = new WeakMap<EnvironmentExtractedFunction, EnvironmentHandle>();
 const EXTRACTION_NAME_PROLOGUES = new WeakMap<
@@ -921,6 +937,7 @@ export class NodePathImpl implements NativeNodePath {
       plan.environment.needsApply ||
       plan.environment.needsKeys ||
       plan.environment.needsHomeObject ||
+      plan.methodOwner?.kind === 'class' ||
       intrinsicNames.length > 0;
     let activateProbe = () => {};
     const commonDependency = needsProtection
@@ -1409,11 +1426,107 @@ export class NodePathImpl implements NativeNodePath {
         ? this.runtime.context.code.template`(${factory})(${home})`
         : this.runtime.context.code.template`(${factory})(${home},(${configuration.name}))`;
     };
+    const methodContext = {
+      code: this.runtime.context.code,
+      anonymousClass: (owner: { classId?: number; classNameInsertion?: number }) => {
+        if (owner.classId == null || owner.classNameInsertion == null)
+          throw this.buildCodeFrameError(
+            'anonymous class installation requires native owner identity',
+          );
+        const session = this.runtime.session;
+        const state = anonymousExtractionClassNames(session);
+        const previous = state.names.get(owner.classId);
+        if (previous && state.installed.has(owner.classId)) return { reference: previous };
+        const name = previous ?? session.generateInternalUid('extractedClass');
+        state.names.set(owner.classId, name);
+        state.installed.add(owner.classId);
+        return {
+          reference: name,
+          headerInsertion: { start: owner.classNameInsertion, code: ` ${name}` },
+        };
+      },
+      generatePrivateUid: (name: string) => {
+        const uid = this.runtime.session.generateExtractionPrivateUid(this.id, name);
+        this.runtime.session.reserveInternalUid(uid);
+        return uid;
+      },
+      generateUid: (name: string) => this.runtime.session.generateInternalUid(name),
+      fail: (message: string): never => {
+        throw this.buildCodeFrameError(message);
+      },
+      instantiate: (factory: Code, homeObject?: Code) =>
+        instantiate(factory, homeObject == null ? undefined : { homeObject }),
+    };
     const extracted = {
       ...{
         mode: 'environment' as const,
         environment,
         instantiate,
+        installMethod: (operation: {
+          factory: Code;
+          declaration: Code;
+          placement?: 'start' | 'end';
+        }): void => {
+          this.runtime.session.assertActive(this.runtime.phaseToken);
+          const owner = plan.methodOwner;
+          if (!owner)
+            throw this.buildCodeFrameError('method installation requires a method extraction');
+          if (owner.unsupported) throw this.buildCodeFrameError(owner.unsupported);
+          validateCodePhase(this.runtime.session, operation.factory);
+          validateClassMethodInstallation(owner, message => {
+            throw this.buildCodeFrameError(message);
+          });
+          validateOperation(operation, {
+            id: owner.targetId,
+            start: owner.start,
+            end: owner.end,
+          });
+          if (owner.private && owner.classId != null) {
+            const home = this.runtime.session.classExtractionOwnerPlan(owner.classId).home;
+            if (!home) throw this.buildCodeFrameError('missing native private class home');
+            this.validateExtractionHome(home);
+          }
+          if (owner.inferredClassNameDynamic && owner.classContextualKey)
+            this.validateExtractionContext(owner.classContextualKey);
+          const classReference =
+            owner.private && owner.classId != null
+              ? this.extractionClassReference(
+                  this.runtime.session.classExtractionOwnerPlan(owner.classId).home!,
+                  this.id,
+                )
+              : owner.classNameBinding
+                ? makeBindingReference(
+                    this.runtime.session,
+                    owner.classNameBinding.scopeId,
+                    owner.classNameBinding.name,
+                  )
+                : undefined;
+          const inferredClassNameReference =
+            owner.inferredClassNameDynamic && owner.classContextualKey
+              ? this.extractionContextName(owner.classContextualKey, this.id)
+              : owner.inferredClassNameBinding
+                ? this.runtime.context.code
+                    .template`"${makeBindingNameReference(this.runtime.session, owner.inferredClassNameBinding.scopeId, owner.inferredClassNameBinding.name)}"`
+                : undefined;
+          const recipe = classMethodInstallation(
+            { ...owner, classReference, inferredClassNameReference },
+            operation.factory,
+            'Reflect',
+            methodContext,
+          );
+          commit(
+            {
+              replacement: recipe.replacement,
+              declaration: operation.declaration,
+              placement: operation.placement,
+            },
+            {
+              target: { id: owner.targetId, start: owner.start, end: owner.end },
+              initialization: { start: recipe.insertion, code: recipe.initialization },
+              header: recipe.headerInsertion,
+            },
+          );
+        },
       },
       code,
       captures: Object.freeze(captures.map(capture => capture.name)),
@@ -1644,6 +1757,268 @@ export class NodePathImpl implements NativeNodePath {
       captures: Object.freeze(captures.map(capture => capture.name)),
       hoist: commit,
     });
+  }
+
+  installMethods(options: MethodExtractionInstallation): void {
+    const session = this.runtime.session;
+    session.assertActive(this.runtime.phaseToken);
+    if (!this.runtime.capabilities.extraction)
+      throw this.buildCodeFrameError('undeclared function extraction capability');
+    if (options.placement != null && options.placement !== 'start' && options.placement !== 'end')
+      throw this.buildCodeFrameError('invalid extraction placement');
+    if (!options.methods.length) return;
+    let installedOwners = INSTALLED_EXTRACTION_OWNERS.get(session);
+    if (!installedOwners || installedOwners.phase !== session.phaseToken) {
+      installedOwners = { phase: session.phaseToken, ids: new Set() };
+      INSTALLED_EXTRACTION_OWNERS.set(session, installedOwners);
+    }
+    if (installedOwners.ids.has(this.id))
+      throw this.buildCodeFrameError('extraction owner is already installed in this phase');
+    const selected = new Map<
+      number,
+      { entry: MethodExtractionInstallation['methods'][number]; handle: EnvironmentHandle }
+    >();
+    for (const entry of options.methods) {
+      validateCodePhase(session, entry.factory);
+      const handle = ENVIRONMENT_HANDLES.get(entry.extracted);
+      if (!handle || handle.path.runtime.session !== session || handle.phase !== session.phaseToken)
+        throw this.buildCodeFrameError(
+          'owner installation requires environment extractions from the same phase',
+        );
+      if (handle.claimed() || selected.has(handle.path.id))
+        throw this.buildCodeFrameError('extracted method is already installed or selected twice');
+      const actual = realizeContent(session, entry.declaration);
+
+      if (
+        !realizedContentText(actual, session.source).includes(
+          realizedContentText(handle.expected, session.source),
+        ) ||
+        !preservesCodeParts(handle.expected, actual)
+      )
+        throw this.buildCodeFrameError(
+          'hoisted declaration must preserve the extracted function fragments',
+        );
+      selected.set(handle.path.id, { entry, handle });
+    }
+    if (this.type !== 'Class')
+      throw this.buildCodeFrameError('installMethods requires a Class owner');
+    const owner = session.classExtractionOwnerPlan(this.id);
+    if (owner.unsupported) throw this.buildCodeFrameError(owner.unsupported);
+    const methods = owner.plans;
+    const classDefinitions = new Map(owner.methods.map(method => [method.functionId, method]));
+    const byId = new Map(methods.map(method => [method.functionId, method]));
+    for (const id of selected.keys())
+      if (!byId.has(id))
+        throw this.buildCodeFrameError('selected extraction is not a direct method of this owner');
+    if (!owner.host || session.ownedScopeId(owner.host.id) == null)
+      throw this.buildCodeFrameError('owner installation requires a native declaration host');
+    {
+      for (const [id, { handle }] of selected) {
+        const method = classDefinitions!.get(id)!;
+        if (method.kind === 'constructor')
+          throw this.buildCodeFrameError('constructors cannot be installed as ordinary methods');
+        if (method.private) {
+          const home = session.classExtractionOwnerPlan(handle.plan.methodOwner!.classId!).home;
+          if (!home) throw this.buildCodeFrameError('missing native private class home');
+          this.validateExtractionHome(home);
+          const context = handle.plan.methodOwner!.classContextualKey;
+          if (handle.plan.methodOwner!.inferredClassNameDynamic && context)
+            this.validateExtractionContext(context);
+        }
+      }
+    }
+    // Generated owner operations must use the realm globals rather than authored
+    // lexical bindings. All reads/renames use the retained semantic identities.
+    const protection = makeCodeDependency(session, () => {
+      for (const global of ['Reflect', 'Object', 'TypeError', 'ReferenceError']) {
+        const scope: NativeScope | null = makeScope(
+          this.runtime,
+          this.event.scopeId,
+          session.scopeParentId(this.event.scopeId),
+        );
+        this.protectExtractionGlobal(global, scope);
+      }
+    });
+    const code = this.runtime.context.code;
+    const source = (range: { start: number; end: number }): Code =>
+      makeSourceFragment(session, range.start, range.end);
+    const fail = (message: string): never => {
+      throw this.buildCodeFrameError(message);
+    };
+    const generateUid = (name: string) => session.generateInternalUid(name);
+    let replacement: Code;
+    let prologue: Code | undefined;
+    const pendingClassAdditions: { array: OwnedEdit[]; edit: OwnedEdit }[] = [];
+    let pendingClassOwner: number | undefined;
+    let host = owner.host;
+    {
+      const log = createClassMethodKeyLog(owner.methods, 'Reflect', { code, generateUid, fail });
+      prologue = log.declaration;
+      const patches: { start: number; end: number; code: Code }[] = [];
+      // Erased overload/abstract signatures must leave with the owner rewrite:
+      // a computed implementation key no longer matches their parser grouping.
+      for (const method of owner.erasedMethods)
+        patches.push({ start: method.start, end: method.end, code: '' });
+      for (const method of owner.methods) {
+        if (!method.private && method.kind !== 'constructor')
+          patches.push({ ...method.key, code: log.key(method, source(method.key)) });
+      }
+      const initializations: Code[] = [];
+      for (const [id, { entry, handle }] of selected) {
+        const method = classDefinitions!.get(id)!;
+        if (method.kind === 'constructor')
+          fail('constructors cannot be installed as ordinary methods');
+        if (method.private) {
+          const methodOwner = handle.plan.methodOwner!;
+          const home = session.classExtractionOwnerPlan(methodOwner.classId!).home;
+          if (!home) fail('missing native private class home');
+          const classReference = this.extractionClassReference(home!, id);
+          const inferredClassNameReference =
+            methodOwner.inferredClassNameDynamic && methodOwner.classContextualKey
+              ? this.extractionContextName(methodOwner.classContextualKey, id)
+              : methodOwner.inferredClassNameBinding
+                ? code.template`"${makeBindingNameReference(session, methodOwner.inferredClassNameBinding.scopeId, methodOwner.inferredClassNameBinding.name)}"`
+                : undefined;
+          const privateContext = {
+            code,
+            generateUid,
+            generatePrivateUid: (name: string) => {
+              const uid = session.generateExtractionPrivateUid(id, name);
+              session.reserveInternalUid(uid);
+              return uid;
+            },
+            fail,
+            instantiate: (factory: Code, homeObject?: Code) =>
+              entry.extracted.instantiate(factory, { homeObject }),
+            anonymousClass: (native: { classId?: number; classNameInsertion?: number }) => {
+              if (native.classId == null || native.classNameInsertion == null)
+                return fail('anonymous class requires native owner identity');
+              const state = anonymousExtractionClassNames(session);
+              const previous = state.names.get(native.classId);
+              if (previous && state.installed.has(native.classId)) return { reference: previous };
+              const name = previous ?? generateUid('extractedClass');
+              state.names.set(native.classId, name);
+              state.installed.add(native.classId);
+              return {
+                reference: name,
+                headerInsertion: { start: native.classNameInsertion, code: ` ${name}` },
+              };
+            },
+          };
+          const recipe = classMethodInstallation(
+            { ...methodOwner, classReference, inferredClassNameReference },
+            entry.factory,
+            'Reflect',
+            privateContext,
+          );
+          patches.push({ start: method.start, end: method.end, code: recipe.replacement });
+          if (recipe.headerInsertion)
+            patches.push({
+              start: recipe.headerInsertion.start,
+              end: recipe.headerInsertion.start,
+              code: recipe.headerInsertion.code,
+            });
+          initializations.push(recipe.initialization);
+        } else {
+          const plan = handle.plan;
+          patches.push({ start: plan.body.start, end: plan.body.end, code: '' });
+          initializations.push(
+            loggedClassMethodInstallation(method, log.owner(method.id), entry.factory, 'Reflect', {
+              code,
+              generateUid,
+              fail,
+              instantiate: (factory, homeObject, name) =>
+                entry.extracted.instantiate(factory, { homeObject, name }),
+            }),
+          );
+        }
+      }
+      const pending = PENDING_EXTRACTION_CLASS_EDITS.get(session);
+      if (pending?.phase === session.phaseToken) {
+        const additions = pending.edits.get(owner.id) ?? [];
+        for (const addition of additions) {
+          const array = EXTRACTION_ADDITION_ARRAYS.get(addition) ?? this.runtime.edits;
+          pendingClassAdditions.push({ array, edit: addition });
+          const value = PENDING_EXTRACTION_CLASS_CONTENTS.get(addition) ?? addition.content ?? '';
+          patches.push({ start: addition.start, end: addition.end, code: value });
+        }
+        pendingClassOwner = owner.id;
+      }
+      patches.push({
+        start: owner.insertion,
+        end: owner.insertion,
+        code: combineExtractionCode(initializations),
+      });
+      patches.sort((a, b) => a.start - b.start || a.end - b.end);
+      let cursor = owner.start;
+      const replacements: Code[] = [];
+      for (const patch of patches) {
+        if (patch.start < cursor) fail('conflicting native class owner recipes');
+        replacements.push(source({ start: cursor, end: patch.start }), patch.code);
+        cursor = patch.end;
+      }
+      replacements.push(source({ start: cursor, end: owner.end }));
+      replacement = combineExtractionCode(replacements);
+    }
+    const content = realizeContent(session, code.template`${protection}${replacement}`);
+    if (prologue) {
+      if (!host) fail('owner installation requires a native declaration host');
+      const scopeId =
+        session.ownedScopeId(host!.id) ?? (host!.id === this.id ? this.event.scopeId : undefined);
+      if (scopeId == null) fail('missing native declaration host scope');
+      makeScope(this.runtime, scopeId!, session.scopeParentId(scopeId!)).push(prologue);
+    }
+    const declarationParts: Code[] = [];
+    for (const { entry } of selected.values()) declarationParts.push('\n;', entry.declaration);
+    const declarations = combineExtractionCode(declarationParts);
+    const before = this.runtime.edits.length;
+    if (selected.size) {
+      if (options.placement === 'end') this.runtime.context.appendToProgram(declarations);
+      else this.runtime.context.prependToProgram(declarations);
+    } else
+      this.runtime.edits.push({
+        kind: 'AppendLeft',
+        start: this.start,
+        end: this.start,
+        content: '',
+        owner: this.runtime.owner,
+        order: this.runtime.nextOrder(),
+        [EDIT_OWNER]: this.runtime.ownerIdentity,
+      });
+    const insertion = this.runtime.edits[before];
+    if (!insertion) fail('missing owner extraction insertion');
+    const selfCopy =
+      content.contentParts?.some(
+        part =>
+          typeof part !== 'string' && (!('kind' in part) || part.kind === 'structured-source'),
+      ) ?? false;
+    const edit: OwnedEdit = {
+      kind: 'Replace',
+      selfCopy,
+      start: this.start,
+      end: this.end,
+      ...content,
+      owner: this.runtime.owner,
+      order: insertion!.order,
+      [EDIT_OWNER]: this.runtime.ownerIdentity,
+    };
+    this.runtime.edits.push(edit);
+    session.registerExtractionGroup(
+      this.id,
+      insertion!.order!,
+      [insertion!, edit],
+      undefined,
+      'extraction',
+      true,
+    );
+    for (const { array, edit } of pendingClassAdditions) {
+      const index = array.indexOf(edit);
+      if (index >= 0) array.splice(index, 1);
+    }
+    if (pendingClassOwner != null)
+      PENDING_EXTRACTION_CLASS_EDITS.get(session)?.edits.delete(pendingClassOwner);
+    for (const { handle } of selected.values()) handle.claim();
+    installedOwners.ids.add(this.id);
   }
 
   copyExpression(options: ExpressionCopyOptions = {}): CopiedExpression {

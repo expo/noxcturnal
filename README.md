@@ -522,3 +522,10 @@ Producing an unused environment does not install helpers or alter source. Helper
 follows committed code, and invalid or stale operations fail before adding auxiliary edits.
 Direct eval, dynamic scope, constructors and unsupported syntax retain their existing
 boundaries. Owner-level method installation and object normalization are separate features.
+
+Class method installation uses `extracted.installMethod({ factory, declaration })` for a scalar
+method or `ClassPath.installMethods({ methods })` for an owner operation. Bulk installation
+retains evaluated computed keys, duplicate descriptor ownership and erased TypeScript signatures.
+Private methods keep native class identity and brands; installed callables retain their kind,
+name and descriptor slot before authored static initialization. Declare `extraction: true` and
+use current-phase environment products. Failed validation leaves the owner available for retry.

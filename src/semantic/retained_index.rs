@@ -43,6 +43,7 @@ pub const ABSENT_ID: u32 = u32::MAX;
 
 #[cfg(test)]
 thread_local! {
+    static CAPTURE_BATCH_ANALYSES: Cell<usize> = const { Cell::new(0) };
     static CAPTURE_RECORDS_MATERIALIZED: Cell<usize> = const { Cell::new(0) };
 }
 
@@ -1181,6 +1182,41 @@ impl RetainedIndex {
             scope_entry: self.extraction.scope_name_entries.get(&scope_id).cloned(),
         })
     }
+    pub fn extraction_method_plans(
+        &self,
+        ids: &[u32],
+        scope_parents: &[u32],
+    ) -> Option<Vec<super::extraction_owner_method_facts::OwnerMethodPlan>> {
+        if ids
+            .iter()
+            .any(|id| !self.extraction.shapes.contains_key(id))
+        {
+            return None;
+        }
+        let mut references: FxHashMap<_, _> = self
+            .captures_batch(ids, &vec![Some(false); ids.len()], scope_parents)
+            .into_iter()
+            .map(|group| (group.function_id, group.references))
+            .collect();
+        ids.iter()
+            .map(|&id| {
+                let plan = self.function_extraction_with_references(
+                    id,
+                    scope_parents,
+                    references.remove(&id)?,
+                )?;
+                Some(super::extraction_owner_method_facts::OwnerMethodPlan {
+                    function_id: id,
+                    start: self.starts[id as usize],
+                    end: self.ends[id as usize],
+                    scope_id: self.scope_ids[id as usize],
+                    r#type: node_type_name(self.type_ids[id as usize])?.to_owned(),
+                    arrow: plan.arrow,
+                    plan,
+                })
+            })
+            .collect()
+    }
     pub fn function_extraction(
         &self,
         id: u32,
@@ -1451,6 +1487,8 @@ impl RetainedIndex {
         if function_ids.is_empty() {
             return Vec::new();
         }
+        #[cfg(test)]
+        CAPTURE_BATCH_ANALYSES.with(|counter| counter.set(counter.get() + 1));
         struct RequestedFunction {
             id: u32,
             scope_entry: u32,
@@ -2689,6 +2727,134 @@ use std::rc::Rc;
 mod tests {
     use super::*;
     use crate::syntax::source_text::UidAllocator;
+
+    #[test]
+    fn extraction_capture_ownership_ignores_shared_identifier_spans_and_program_order() {
+        use oxc_ast_visit::{Visit, VisitMut};
+        use oxc_span::{SourceType, Span};
+        struct SharedSpans;
+        impl<'a> VisitMut<'a> for SharedSpans {
+            fn visit_binding_identifier(&mut self, node: &mut oxc_ast::ast::BindingIdentifier<'a>) {
+                node.span = Span::new(0, 0);
+            }
+            fn visit_identifier_reference(
+                &mut self,
+                node: &mut oxc_ast::ast::IdentifierReference<'a>,
+            ) {
+                node.span = Span::new(0, 0);
+            }
+        }
+        struct Collect<'a> {
+            index: RetainedIndex,
+            nodes: &'a AstNodes<'a>,
+            scoping: &'a Scoping,
+            source: &'a str,
+        }
+        impl<'a> Visit<'a> for Collect<'a> {
+            fn enter_node(&mut self, kind: AstKind<'a>) {
+                let id = kind.node_id();
+                let scope = match kind {
+                    AstKind::Function(node) => node.scope_id.get().unwrap(),
+                    AstKind::ArrowFunctionExpression(node) => node.scope_id.get().unwrap(),
+                    _ => self.nodes.get_node(id).scope_id(),
+                }
+                .index() as u32;
+                self.index.record(
+                    id.index() as u32,
+                    crate::generated::event_schema::ast_kind_protocol_id(kind),
+                    kind.span().start,
+                    kind.span().end,
+                    (id.index() != 0).then(|| self.nodes.parent_id(id).index() as u32),
+                    scope,
+                );
+                self.index.collect_enter(id.index() as u32);
+                self.index.record_semantics(
+                    kind,
+                    self.scoping,
+                    id.index() as u32,
+                    scope,
+                    true,
+                    false,
+                );
+                self.index.extraction.enter(
+                    kind,
+                    (id.index() != 0).then(|| self.nodes.parent_kind(id)),
+                    self.scoping,
+                    self.source,
+                    None,
+                );
+            }
+            fn leave_node(&mut self, kind: AstKind<'a>) {
+                self.index.extraction.leave(kind);
+            }
+        }
+        let source = "function first(x){return ()=>{return x;};} function second(y){return ()=>{return y;};}";
+        for shared in [false, true] {
+            let allocator = oxc_allocator::Allocator::default();
+            let mut parsed = oxc_parser::Parser::new(&allocator, source, SourceType::mjs()).parse();
+            if shared {
+                SharedSpans.visit_program(&mut parsed.program);
+                parsed.program.body.reverse();
+            }
+            let built = oxc_semantic::SemanticBuilder::new()
+                .with_build_nodes(true)
+                .build(&parsed.program);
+            assert!(built.diagnostics.is_empty());
+            let semantic = built.semantic;
+            let mut collector = Collect {
+                index: RetainedIndex::with_node_count(semantic.nodes().len(), None, false, false),
+                nodes: semantic.nodes(),
+                scoping: semantic.scoping(),
+                source,
+            };
+            collector.visit_program(&parsed.program);
+            let parents = semantic
+                .scoping()
+                .scope_descendants_from_root()
+                .map(|id| {
+                    semantic
+                        .scoping()
+                        .scope_parent_id(id)
+                        .map_or(ABSENT_ID, |id| id.index() as u32)
+                })
+                .collect::<Vec<_>>();
+            let mut captures = collector
+                .index
+                .extraction
+                .shapes
+                .iter()
+                .filter(|(_, shape)| shape.plan.arrow)
+                .map(|(&id, _)| {
+                    collector
+                        .index
+                        .function_extraction(id, &parents)
+                        .unwrap()
+                        .captures
+                })
+                .collect::<Vec<_>>();
+            captures.sort();
+            assert_eq!(captures, [vec!["x".to_owned()], vec!["y".to_owned()]]);
+            let ids = collector
+                .index
+                .extraction
+                .shapes
+                .iter()
+                .filter_map(|(&id, shape)| shape.plan.arrow.then_some(id))
+                .collect::<Vec<_>>();
+            CAPTURE_BATCH_ANALYSES.with(|counter| counter.set(0));
+            let bulk = collector
+                .index
+                .extraction_method_plans(&ids, &parents)
+                .unwrap();
+            assert_eq!(CAPTURE_BATCH_ANALYSES.with(Cell::get), 1);
+            let mut bulk_captures = bulk
+                .into_iter()
+                .map(|method| method.plan.captures)
+                .collect::<Vec<_>>();
+            bulk_captures.sort();
+            assert_eq!(bulk_captures, captures);
+        }
+    }
 
     #[test]
     fn lexical_capture_ownership_ignores_shared_identifier_spans_and_program_order() {

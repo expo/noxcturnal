@@ -194,6 +194,9 @@ export class NativeTransformSession {
   bindingRenameNamePlan(scopeId: number, name: string) {
     return this.#binding('function.extraction').bindingRenameNamePlan(scopeId, name);
   }
+  classExtractionOwnerPlan(nodeId: number) {
+    return this.#binding('function.extraction').classExtractionOwnerPlan(nodeId);
+  }
   classExtractionHomePlan(nodeId: number) {
     return this.#binding('function.extraction').classExtractionHomePlan(nodeId);
   }

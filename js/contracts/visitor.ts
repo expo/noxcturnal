@@ -373,11 +373,17 @@ export interface ExtractedFunction {
   }): void;
 }
 
+export interface MethodExtractionInstallation {
+  methods: readonly { extracted: EnvironmentExtractedFunction; factory: Code; declaration: Code }[];
+  placement?: 'start' | 'end';
+}
+
 export interface FunctionEnvironmentOptions {
   mode: 'environment';
   environment: { parameter: string };
 }
 export interface EnvironmentExtractedFunction extends ExtractedFunction {
+  installMethod(options: { factory: Code; declaration: Code; placement?: 'start' | 'end' }): void;
   readonly mode: 'environment';
   readonly environment: CompositeFragment;
   instantiate(
@@ -418,6 +424,7 @@ export interface NativeNodePath<T extends NodeView = NodeView> extends NodePathV
     >[],
   ): void;
 
+  installMethods(options: MethodExtractionInstallation): void;
   planFunctionExtraction(options?: FunctionExtractionPlanOptions): FunctionExtractionPlan;
   extractFunction(options?: FunctionExtractionOptions): ExtractedFunction;
   readonly id: number;
@@ -1076,7 +1083,7 @@ type ControlPart<Contract> = Contract extends { controlFlow: readonly (infer C e
       ('dynamic-subscriptions' extends C ? SubscribeAccess : {})
   : {};
 type ExtractionPart<Contract> = Contract extends { extraction: true }
-  ? Pick<NativeNodePath, 'planFunctionExtraction' | 'extractFunction'>
+  ? Pick<NativeNodePath, 'planFunctionExtraction' | 'extractFunction' | 'installMethods'>
   : {};
 type CopyPart<Contract> = Contract extends { copy: true }
   ? { copyExpression(options?: ExpressionCopyOptions): CopiedExpression }
