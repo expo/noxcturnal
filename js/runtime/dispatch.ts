@@ -78,6 +78,7 @@ interface DispatcherEntry extends PathState {
 // owner, permissions, and lazy public views. Those views must retain the runtime
 // that enforces their capabilities and attributes their edits.
 class RoutedPathRuntime implements PathRuntime {
+  readonly phaseToken: object;
   scopeCache: PathRuntime['scopeCache'] = undefined;
   programScope: PathRuntime['programScope'] = undefined;
   pathCache: PathRuntime['pathCache'] = undefined;
@@ -100,6 +101,7 @@ class RoutedPathRuntime implements PathRuntime {
   ) {
     this.owner = plugin.name;
     this.ownerIdentity = state.ownerIdentity;
+    this.phaseToken = session.phaseToken;
     this.cacheAncestorPaths = capabilities.cacheAncestorPaths;
     this.ancestryDepthLimit = capabilities.ancestryDepthLimit;
   }
@@ -289,6 +291,7 @@ export function createDispatcher(
   services: DispatchServices,
   pluginData: unknown,
 ): Dispatcher {
+  const phaseToken = session.beginPhase();
   let order = 0;
   let stopAll = false;
   let currentSequence = -1;
@@ -414,6 +417,25 @@ export function createDispatcher(
               throw new Error(`${plugin.name}: undeclared inspection field ${node.type}.${field}`);
         }
         return nodes;
+      },
+      sourceFragment: (start, end) => {
+        session.assertActive(phaseToken);
+        if (
+          !Number.isInteger(start) ||
+          !Number.isInteger(end) ||
+          start < 0 ||
+          end < start ||
+          end > session.source.length
+        )
+          throw new Error(`${plugin.name}: invalid source fragment range ${start}..${end}`);
+        const splitsSurrogate = (offset: number) =>
+          offset > 0 &&
+          offset < session.source.length &&
+          /[\uD800-\uDBFF]/.test(session.source[offset - 1]) &&
+          /[\uDC00-\uDFFF]/.test(session.source[offset]);
+        if (splitsSurrogate(start) || splitsSurrogate(end))
+          throw new Error(`${plugin.name}: source fragment splits a surrogate pair`);
+        return makeSourceFragment(session, start, end);
       },
       diagnostic: diagnostic =>
         diagnostics.push({ ...diagnostic, plugin: plugin.name, phase: phase.name }),

@@ -58,7 +58,7 @@ export function packEdits(edits: readonly EditCommand[]): Buffer {
       );
     if (edit.kind === 'Move') {
       for (const part of edit.contentParts ?? []) {
-        if (typeof part !== 'string') {
+        if (typeof part !== 'string' && !('kind' in part)) {
           validateOffset(part.start);
           validateOffset(part.end);
         }
@@ -79,6 +79,7 @@ export function packEdits(edits: readonly EditCommand[]): Buffer {
         partsData.push(edit.contentParts.length);
         for (const part of edit.contentParts) {
           if (typeof part === 'string') partsData.push(0, addString(part), 0);
+          else if ('kind' in part) partsData.push(0, addString(part.text), 0);
           else {
             validateOffset(part.start);
             validateOffset(part.end);
