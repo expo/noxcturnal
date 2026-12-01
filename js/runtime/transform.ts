@@ -692,6 +692,7 @@ export function transform(
           true,
           parsedSource ?? undefined,
         );
+      if (retainedSession == null) session.outputIsStrict = needsStrictOutput;
       if (requiresIndex) parsedSource = null;
       reusableSession = null;
       openSession = session;

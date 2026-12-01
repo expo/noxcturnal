@@ -413,6 +413,17 @@ function functionCapture(
     },
   });
 }
+function extractionStrictBoundary(
+  session: NativeTransformSession,
+  text: string,
+): string | CodeFragment {
+  // Snapshots can leave the output body; only structured commits inherit its
+  // strictness guarantee, including inside output-section factory wrappers.
+  return session.outputIsStrict
+    ? makeStructuredCode(session, mode => (mode === 'compose' ? [] : [text]))
+    : text;
+}
+
 export class NodePathImpl implements NativeNodePath {
   // Plain properties instead of #private fields: this class is allocated once per
   // route delivery, and private-field initialization is measurably slower in V8.
@@ -1043,7 +1054,10 @@ export class NodePathImpl implements NativeNodePath {
     parts.push(
       `(${parameter}${nameParameter ? `,${nameParameter}${!plan.dynamicName && plan.methodKind != null ? `=${JSON.stringify(defaultMethodName)}` : ''}` : ''})=>`,
     );
-    if (plan.strict) parts.push('(function(){"use strict";return ');
+    if (plan.strict)
+      parts.push(
+        extractionStrictBoundary(this.runtime.session, '(function(){"use strict";return '),
+      );
     if (plan.nameBinding && nameWrapper) parts.push(nameWrapper.prefix);
     const method = plan.methodKind != null;
     const inferredName = !plan.name ? plan.inferredName : undefined;
@@ -1097,7 +1111,7 @@ export class NodePathImpl implements NativeNodePath {
     if (method) parts.push(`})[${methodKey}]`);
     else if (inferredName != null || nameParameter) parts.push('})[', ...inferredKey(), ']');
     if (plan.nameBinding && nameWrapper) parts.push(nameWrapper.suffix);
-    if (plan.strict) parts.push(';})()');
+    if (plan.strict) parts.push(extractionStrictBoundary(this.runtime.session, ';})()'));
     const code: CompositeFragment = Object.freeze({
       kind: 'composite',
       parts: Object.freeze(parts),
@@ -1627,7 +1641,10 @@ export class NodePathImpl implements NativeNodePath {
       plan.nameBinding ?? plan.inferredNameBinding,
     );
     if (nameWrapper) parts.push(nameWrapper.prefix);
-    if (plan.strict) parts.push('(function(){"use strict";return ');
+    if (plan.strict)
+      parts.push(
+        extractionStrictBoundary(this.runtime.session, '(function(){"use strict";return '),
+      );
     parts.push(
       `${plan.async ? 'async ' : ''}${plan.arrow ? '' : `function${plan.generator ? '*' : ''}`}`,
     );
@@ -1675,7 +1692,7 @@ export class NodePathImpl implements NativeNodePath {
     }
     copy(cursor, plan.body.end);
     parts.push('\n}');
-    if (plan.strict) parts.push(';})()');
+    if (plan.strict) parts.push(extractionStrictBoundary(this.runtime.session, ';})()'));
     if (nameWrapper) parts.push(nameWrapper.suffix);
     const code: CompositeFragment = Object.freeze({
       kind: 'composite',

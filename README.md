@@ -535,3 +535,7 @@ Object extraction adds `extracted.methodReplacement(factory)` for simple scalar 
 `normalize: true` supports a separate normalization phase before later extraction.
 Owner operations preserve actual super homes, accessor pairs, duplicate definitions, computed
 key/value order, prototype setters and property-spread semantics.
+
+Strict extracted callables omit redundant IIFEs when structured code commits into an output
+body covered by automatic strict-output preparation. Standalone text snapshots retain the
+strict wrapper, as do strict callables moved into otherwise sloppy programs.
