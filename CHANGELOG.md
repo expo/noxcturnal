@@ -1,5 +1,12 @@
 # noxcturnal
 
+## 0.2.2
+
+### Patch Changes
+
+- Accept dotfile and extensionless diagnostic filenames with explicit parser overrides. Restrict syntax-extension replacement to the basename so dotted directories and Windows paths remain intact, while preserving original diagnostic locations.
+  Keep explicit TypeScript parsing from accidentally selecting declaration-file syntax for ambiguous diagnostic filenames, by [@kitten](https://github.com/kitten) (See [#131](https://github.com/expo/noxcturnal/pull/131))
+
 ## 0.2.1
 
 ### Patch Changes
