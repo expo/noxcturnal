@@ -539,8 +539,12 @@ export class NodePathImpl implements NativeNodePath {
         homeObject: plan.environment.needsHomeObject && !plan.environment.home,
         evaluatedName: plan.dynamicName,
       }),
-      unsupported: plan.unsupported ?? null,
-      unsupportedWithClosure: plan.closureUnsupported ?? null,
+      unsupported:
+        plan.unsupported ??
+        (plan.captures.length > 0
+          ? 'function extraction requires a closure parameter for captured bindings'
+          : null),
+      unsupportedWithClosure: plan.unsupported ?? plan.closureUnsupported ?? null,
       emit: (
         configuration: Pick<FunctionExtractionOptions, 'closure'> | FunctionEnvironmentOptions = {},
       ) =>

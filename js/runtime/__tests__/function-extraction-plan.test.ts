@@ -37,7 +37,8 @@ test('planning exposes native capture identities without a closure and analyzes 
               name: 'x',
               scopeId: expect.any(Number),
             });
-            expect(plan.unsupported).toBeNull();
+            expect(plan.unsupported).toContain('requires a closure parameter');
+            expect(plan.unsupportedWithClosure).toBeNull();
             expect(() => plan.emit()).toThrow('requires a closure parameter');
             const closure = path.scope.generateUid('closure');
             const code = plan.emit({ closure: { parameter: closure } });
@@ -206,3 +207,31 @@ test('plans and binding references expire at the phase boundary', () => {
     ).status,
   ).toBe('complete');
 });
+
+test.each([
+  ['capture write', 'function outer(x){return async()=>{x++;};}', 'writes to captured bindings'],
+  ['captured default', 'function outer(x){return (y=x)=>{return y;};}', 'parameter defaults'],
+  ['body shape', 'var f=()=>42;', 'block body'],
+] as const)(
+  'closure support includes shared snapshot restrictions: %s',
+  (_label, source, reason) => {
+    let visits = 0;
+    run(source, [
+      defineNativePlugin({
+        name: 'closure-support',
+        visitors: [
+          defineVisitor('ArrowFunctionExpression', { extraction: true }, path => {
+            visits++;
+            const plan = path.planFunctionExtraction();
+            expect(plan.unsupported).toContain(reason);
+            expect(plan.unsupportedWithClosure).toBe(plan.unsupported);
+            expect(() => plan.emit({ closure: { parameter: 'closure' } })).toThrow(
+              plan.unsupportedWithClosure!,
+            );
+          }),
+        ],
+      }),
+    ]);
+    expect(visits).toBe(1);
+  },
+);
