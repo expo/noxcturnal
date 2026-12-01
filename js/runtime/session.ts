@@ -759,8 +759,15 @@ export class NativeTransformSession {
     this.#assertOpen();
     for (let offset = 0; offset < entries.length; offset += 8) {
       const nodeId = entries[offset]!;
-      if (this.#eventCache.get(nodeId) === undefined)
-        this.#cacheSummary(nodeId, entries, offset + 1);
+      const cached = this.#eventCache.get(nodeId);
+      if (cached === undefined) this.#cacheSummary(nodeId, entries, offset + 1);
+      else if (cached.parentId == null && entries[offset + 4] !== 0xffffffff) {
+        // Earlier routes may have cached a projection without ancestry. The
+        // sidecar describes the same retained tree, so enrich its structural
+        // links without replacing scalar fields or widening path capabilities.
+        cached.parentId = entries[offset + 4];
+        cached.parentType = NODE_TYPES[entries[offset + 5]];
+      }
     }
   }
   #cacheSummary(nodeId: number, words: Uint32Array, offset: number): NativeEvent | undefined {
