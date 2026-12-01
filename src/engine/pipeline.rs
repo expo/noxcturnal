@@ -356,10 +356,9 @@ mod tests {
         assert!(session.current.as_ref().unwrap().contains("3"));
         assert!(parsed.syntax_facts().is_err());
         let mut next = NativePipelineSession::new("fixture.js".into(), source.into());
-        let error = match next.run_native_phases_from_parsed(
-            vec![NativePreflightOptions::default()],
-            &mut parsed,
-        ) {
+        let error = match next
+            .run_native_phases_from_parsed(vec![NativePreflightOptions::default()], &mut parsed)
+        {
             Ok(_) => panic!("consumed parse was accepted"),
             Err(error) => error,
         };
