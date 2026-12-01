@@ -349,13 +349,16 @@ export interface FunctionExtractionPlan {
   /** Declaration name in its outer scope; a named expression's self-binding. */
   readonly binding: BindingReferenceFragment | null;
   readonly captures: readonly FunctionCapture[];
+  /** Structural rejection reason for emit() without a closure transport. */
   readonly unsupported: string | null;
+  /** Complete structural rejection reason for emit({ closure }), given valid options. */
   readonly unsupportedWithClosure: string | null;
   readonly environmentCaptures: readonly FunctionCapture[];
   readonly environmentRequirements: {
     readonly homeObject: boolean;
     readonly evaluatedName: boolean;
   };
+  /** Structural rejection reason for environment emission, given valid options. */
   readonly unsupportedWithEnvironment: string | null;
   emit(options: FunctionEnvironmentOptions): EnvironmentExtractedFunction;
   emit(options?: Pick<FunctionExtractionOptions, 'closure'>): ExtractedFunction;

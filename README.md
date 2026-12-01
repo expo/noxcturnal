@@ -536,6 +536,10 @@ Object extraction adds `extracted.methodReplacement(factory)` for simple scalar 
 Owner operations preserve actual super homes, accessor pairs, duplicate definitions, computed
 key/value order, prototype setters and property-spread semantics.
 
+Extraction plans expose complete structural rejection reasons per emission mode:
+`unsupported` for `emit()`, `unsupportedWithClosure` for `emit({ closure })`, and
+`unsupportedWithEnvironment` for environment emission. A null reason assumes valid caller
+options and current-phase handles; it does not validate caller-provided names or code.
 Strict extracted callables omit redundant IIFEs when structured code commits into an output
 body covered by automatic strict-output preparation. Standalone text snapshots retain the
 strict wrapper, as do strict callables moved into otherwise sloppy programs.
