@@ -1,5 +1,37 @@
 # noxcturnal
 
+## 0.2.0
+
+### Minor Changes
+
+- Add opt-in atomic declarator removal with native identity validation, comment and punctuation ownership, and syntax-safe cleanup of statement, export, and loop declarations, by [@kitten](https://github.com/kitten) (See [#113](https://github.com/expo/noxcturnal/pull/113))
+- Install extracted class methods and accessors through scalar and bulk owner operations, preserving private brands, computed keys, duplicate slots, callable metadata and initialization order, by [@kitten](https://github.com/kitten) (See [#118](https://github.com/expo/noxcturnal/pull/118))
+- Query the bindings declared by a structural node using declarationId, with native pattern ownership, stable binding order and reference filtering. Invalid IDs and declaration wrappers are rejected explicitly, by [@kitten](https://github.com/kitten) (See [#108](https://github.com/expo/noxcturnal/pull/108))
+- Expose syntactic `declare` modifiers on JavaScript and TypeScript declarations, the parenthesized expression child, and namespace or external-module identifier children. Plugins can inspect these constructs without reading source text, by [@kitten](https://github.com/kitten) (See [#105](https://github.com/expo/noxcturnal/pull/105))
+- Declare retained inspection fields by route and enforce each plugin's permissions for inspection and snapshots, including cached nodes and identity-only reads, by [@kitten](https://github.com/kitten) (See [#109](https://github.com/expo/noxcturnal/pull/109))
+- Add explicit child-route filtering with { filter: true }, preserving complete structural children and source-compatible deprecated overloads when options are omitted. Returned child paths retain their own nested contracts and ancestor permissions, by [@kitten](https://github.com/kitten) (See [#103](https://github.com/expo/noxcturnal/pull/103))
+- Add native snapshot function extraction plans with explicit capture transport and atomic hoist placement, by [@kitten](https://github.com/kitten) (See [#115](https://github.com/expo/noxcturnal/pull/115))
+- Add injectedDependencies to choose import or require syntax for generated helpers, automatic JSX runtimes, and React Compiler dependencies while preserving authored module declarations, by [@kitten](https://github.com/kitten) (See [#101](https://github.com/expo/noxcturnal/pull/101))
+- Add opt-in isolated expression-copy recipes with identity-based substitutions and renames, immutable source snapshots, comment ownership and phase-safe opaque targets, by [@kitten](https://github.com/kitten) (See [#112](https://github.com/expo/noxcturnal/pull/112))
+- Preserve lexical receivers, arguments, new.target, private names, super references, optional chains and contextual names when extracting functions through live environments, by [@kitten](https://github.com/kitten) (See [#117](https://github.com/expo/noxcturnal/pull/117))
+- Add live capture environments that preserve callable signatures, defaults, arguments, recursion and capture writes, by [@kitten](https://github.com/kitten) (See [#116](https://github.com/expo/noxcturnal/pull/116))
+- Install and normalize extracted object methods while preserving home objects, prototype setters, property spreads, evaluated keys and descriptor order, by [@kitten](https://github.com/kitten) (See [#119](https://github.com/expo/noxcturnal/pull/119))
+- Add extracted.methodValueReplacement(value) for hoisting ordinary object methods to arbitrary references while preserving computed-key evaluation, same-phase edits, and own-property semantics for **proto**, by [@kitten](https://github.com/kitten) (See [#125](https://github.com/expo/noxcturnal/pull/125))
+- Add context.sourceFragment for validated UTF-16 source slices and phase-owned binding.reference code that follows deferred same-phase renames while preserving canonical binding identity, by [@kitten](https://github.com/kitten) (See [#111](https://github.com/expo/noxcturnal/pull/111))
+- Expose binding declarations, semantic spaces, effective import kinds and ambient status with accurate declaration-owner paths, including scope-only visitors and TypeScript type-only import-equals declarations, by [@kitten](https://github.com/kitten) (See [#107](https://github.com/expo/noxcturnal/pull/107))
+- Export shared NodePathView and ScopedNodePath types for helpers accepting capability-narrowed visitor paths.
+  Resolve child-contract roles through concrete node types so specialized and heterogeneous routes retain their supported roles, by [@kitten](https://github.com/kitten) (See [#102](https://github.com/expo/noxcturnal/pull/102))
+- Preserve identifier versus string syntax for export names. Add `code.moduleExportName`, `isIdentifierName`, and context-aware `isBindingIdentifier` helpers so plugins can generate names without source parsing or handwritten reserved-word tables, by [@kitten](https://github.com/kitten) (See [#106](https://github.com/expo/noxcturnal/pull/106))
+- Allow child contracts to unwrap parentheses before filtering while preserving the inner node's identity, ancestry, and nested permissions. Cache transparent projections and reject ambiguous fallback contracts, by [@kitten](https://github.com/kitten) (See [#110](https://github.com/expo/noxcturnal/pull/110))
+
+### Patch Changes
+
+- Restore complete declared ancestry after an earlier read-only phase cached a node projection without parent links, by [@kitten](https://github.com/kitten) (See [#121](https://github.com/expo/noxcturnal/pull/121))
+- Make extraction-plan rejection fields describe their complete emission mode: closure transport includes shared snapshot restrictions, and no-transport emission reports when captures require a closure, by [@kitten](https://github.com/kitten) (See [#123](https://github.com/expo/noxcturnal/pull/123))
+- Avoid redundant strict IIFEs when extracted code is committed into an output body already guaranteed strict. Preserve strict wrappers in standalone text snapshots and when extracting strict functions into sloppy programs, by [@kitten](https://github.com/kitten) (See [#122](https://github.com/expo/noxcturnal/pull/122))
+- Recognize parenthesized direct `eval` calls in semantic scope flags while keeping optional and sequence calls indirect, by [@kitten](https://github.com/kitten) (See [#100](https://github.com/expo/noxcturnal/pull/100))
+- Preserve shorthand `__proto__` as an own data property when renaming its binding, by [@kitten](https://github.com/kitten) (See [#99](https://github.com/expo/noxcturnal/pull/99))
+
 ## 0.1.14
 
 ### Patch Changes

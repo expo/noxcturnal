@@ -1,5 +1,7 @@
 # @noxcturnal/noxcturnal-linux-arm64-musl
 
+## 0.2.0
+
 ## 0.1.14
 
 ## 0.1.13
