@@ -1,5 +1,12 @@
 # noxcturnal
 
+## 0.2.1
+
+### Patch Changes
+
+- Reuse a read-only scalar observer's parse in an immediately following native phase when source text and parser settings match. Transfer ownership without retaining semantic indexes, and reparse normally after incompatible language prepasses or parser options, by [@kitten](https://github.com/kitten) (See [#127](https://github.com/expo/noxcturnal/pull/127))
+- Avoid retaining a node index for scalar semantic visitor fields and predicates when no indexed capabilities or later-phase reuse require it. Preserve scope-aware matching, original diagnostic locations, and source/function maps using the existing transient semantic routing path, by [@kitten](https://github.com/kitten) (See [#126](https://github.com/expo/noxcturnal/pull/126))
+
 ## 0.2.0
 
 ### Minor Changes
