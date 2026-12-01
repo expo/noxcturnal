@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use crate::syntax::parsed::{OwnedProgram, parse_owned, take_compatible};
 use napi::{Error, Result, Status, bindgen_prelude::Buffer};
 use napi_derive::napi;
 use oxc_allocator::{Allocator, Box as ArenaBox, CloneIn, TakeIn};
@@ -21,7 +22,7 @@ use oxc_ast::{
 };
 use oxc_ast_visit::{Visit, VisitMut, walk, walk_mut};
 use oxc_codegen::{Codegen, CodegenOptions, CommentOptions};
-use oxc_parser::{ParseOptions, Parser};
+use oxc_parser::Parser;
 #[cfg(feature = "react_compiler")]
 use oxc_react_compiler::{
     CompilationMode, CompilerTarget, PanicThreshold, PluginOptions as ReactCompilerOptions,
@@ -34,7 +35,6 @@ use oxc_transformer::{
     TransformOptions, Transformer,
 };
 use rustc_hash::{FxHashMap, FxHashSet};
-use self_cell::self_cell;
 
 use crate::sourcemap::{DecodedLayer, compose_decoded_layers, pack_decoded_layer};
 use crate::syntax::classification::source_type;
@@ -249,59 +249,11 @@ pub struct NativePreflightResult {
     pub function_map: Option<crate::sourcemap::function_map::FunctionMap>,
 }
 
-struct ParseOwner {
-    allocator: Allocator,
-    source: String,
-    source_type: SourceType,
-}
-
-type ParsedProgram<'a> = oxc_parser::ParserReturn<'a>;
-
-self_cell! {
-    struct OwnedProgram {
-        owner: ParseOwner,
-
-        #[covariant]
-        dependent: ParsedProgram,
-    }
-}
-
-fn parse_owned(
-    source: String,
-    source_type: SourceType,
-    parse_regular_expression: bool,
-) -> OwnedProgram {
-    OwnedProgram::new(
-        ParseOwner {
-            allocator: Allocator::default(),
-            source,
-            source_type,
-        },
-        move |owner| {
-            Parser::new(&owner.allocator, &owner.source, owner.source_type)
-                .with_options(ParseOptions {
-                    parse_regular_expression,
-                    ..ParseOptions::default()
-                })
-                .parse()
-        },
-    )
-}
-
-impl OwnedProgram {
-    fn has_diagnostics(&self) -> bool {
-        !self.borrow_dependent().diagnostics.is_empty()
-    }
-
-    fn with_program_mut<R>(
-        &mut self,
-        use_program: impl for<'a> FnOnce(&'a str, &'a Allocator, Program<'a>) -> R,
-    ) -> R {
-        self.with_dependent_mut(|owner, parsed| {
-            let program = parsed.program.take_in(&&owner.allocator);
-            use_program(&owner.source, &owner.allocator, program)
-        })
-    }
+#[derive(Default)]
+struct ResidentInput {
+    normalized_javascript: bool,
+    resident_jsx: Option<bool>,
+    parsed: Option<OwnedProgram>,
 }
 
 pub fn transform(
@@ -309,7 +261,7 @@ pub fn transform(
     filename: String,
     options: NativePreflightOptions,
 ) -> Result<NativePreflightResult> {
-    transform_impl(source, filename, options, true, false, None)
+    transform_impl(source, filename, options, true, ResidentInput::default())
 }
 
 pub(crate) fn transform_resident(
@@ -318,14 +270,18 @@ pub(crate) fn transform_resident(
     options: NativePreflightOptions,
     normalized_javascript: bool,
     resident_jsx: Option<bool>,
+    parsed: Option<OwnedProgram>,
 ) -> Result<NativePreflightResult> {
     transform_impl(
         source,
         filename,
         options,
         false,
-        normalized_javascript,
-        resident_jsx,
+        ResidentInput {
+            normalized_javascript,
+            resident_jsx,
+            parsed,
+        },
     )
 }
 
@@ -334,8 +290,7 @@ fn transform_impl(
     filename: String,
     options: NativePreflightOptions,
     standalone_identity_map: bool,
-    normalized_javascript: bool,
-    resident_jsx: Option<bool>,
+    input: ResidentInput,
 ) -> Result<NativePreflightResult> {
     let mut function_map = None;
     let mut result = transform_with_function_map(
@@ -343,9 +298,8 @@ fn transform_impl(
         filename,
         options,
         standalone_identity_map,
-        normalized_javascript,
-        resident_jsx,
         &mut function_map,
+        input,
     )?;
     if result.status == "complete" {
         result.function_map = function_map;
@@ -358,10 +312,14 @@ fn transform_with_function_map(
     filename: String,
     mut options: NativePreflightOptions,
     standalone_identity_map: bool,
-    normalized_javascript: bool,
-    resident_jsx: Option<bool>,
     function_map: &mut Option<crate::sourcemap::function_map::FunctionMap>,
+    input: ResidentInput,
 ) -> Result<NativePreflightResult> {
+    let ResidentInput {
+        normalized_javascript,
+        resident_jsx,
+        parsed: pending_parse,
+    } = input;
     validate_option_ownership(&options)?;
     let initial_jsx = resident_jsx.unwrap_or_else(|| {
         let filename = filename.to_ascii_lowercase();
@@ -642,13 +600,20 @@ fn transform_with_function_map(
             }
         }
     }
-    let mut final_program = {
+    let mut final_program = take_compatible(
+        pending_parse,
+        &source,
+        active_source_type,
+        regexp_ast_selected,
+    )
+    .unwrap_or_else(|| {
         parse_owned(
             std::mem::take(&mut source),
             active_source_type,
             regexp_ast_selected,
         )
-    };
+    });
+    drop(source);
     if final_program.has_diagnostics() {
         let parsed = final_program.borrow_dependent();
         if crate::syntax::validation::escaped_regexp_name_boundary(

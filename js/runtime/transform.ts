@@ -15,6 +15,7 @@ import {
 } from '../pipeline/routes';
 import { Bailout, createDispatcher } from './dispatch';
 import { SourceVersionStore } from './source-versions';
+import { ArtifactDemand } from '../pipeline/artifacts';
 import type { IntentRegistration } from './fragments';
 import {
   native,
@@ -527,8 +528,6 @@ export function transform(
       const executionPlan = phasePlan[phaseIndex];
       if (phase.native != null) {
         needsStrictOutput = false;
-        parsedSource?.close();
-        parsedSource = null;
         reusableSession?.close();
         reusableSession = null;
         reusableRoutedBatch = null;
@@ -539,14 +538,17 @@ export function transform(
         // for-loop's `++` resumes at the first non-native phase after the run.
         const batch = nativePhaseBatch(pipeline, phaseIndex);
         phaseIndex = batch.at(-1)!.index;
-        const results = pipelineSession!.runNativePhases(
-          batch.map(({ phase: batchPhase }, index) => ({
-            ...nativePreflightOptions(batchPhase.native!),
-            functionMap: options.functionMap && initialFunctionMap == null && index === 0,
-            sourceFilename: filename,
-            moduleFilename,
-          })),
-        );
+        const nativeOptions = batch.map(({ phase: batchPhase }, index) => ({
+          ...nativePreflightOptions(batchPhase.native!),
+          functionMap: options.functionMap && initialFunctionMap == null && index === 0,
+          sourceFilename: filename,
+          moduleFilename,
+        }));
+        const results = parsedSource
+          ? pipelineSession!.runNativePhasesFromParsed(nativeOptions, parsedSource)
+          : pipelineSession!.runNativePhases(nativeOptions);
+        parsedSource?.close();
+        parsedSource = null;
         // The rendered source stays resident; materialized lazily only if a later
         // visitor phase needs its text, or once at the end.
         applyNativeResults(results, batch);
@@ -671,6 +673,8 @@ export function transform(
         futureSubscriptions.size > 0 ||
         retainedThroughPhase > phaseIndex ||
         executionPlan.requiresFreshSemantics;
+      const preserveParse =
+        !requiresIndex && runtimeEditEffect === 'none' && nextPhase?.native != null;
       // Parsed/index artifacts live exactly as long as their retained native
       // session. If orchestration dropped that owner, the generic planner must
       // not report a logical cache hit for the version.
@@ -711,17 +715,20 @@ export function transform(
           } else {
             const routedBuffer =
               parsedSource != null
-                ? parsedSource.materializeRouted(nativeManifest(manifest))
+                ? preserveParse
+                  ? parsedSource.observeRouted(nativeManifest(manifest))
+                  : parsedSource.materializeRouted(nativeManifest(manifest))
                 : native.materializeRoutedBuffer(
                     observationSource,
                     parseFilename,
                     nativeManifest(manifest),
                   );
-            parsedSource = null;
+            if (!preserveParse) parsedSource = null;
             batch = decodeRoutedEnvelope(routedBuffer);
-            // The routed builder consumed its parse and transient semantics. Only
-            // the event payload survives; it is not a reusable parsed artifact.
+            // Transient semantics expire after projection. Only an explicitly
+            // borrowed parse remains available for the following native phase.
             sourceVersions.dropParsedArtifacts(currentVersion);
+            if (preserveParse) sourceVersions.ensure(currentVersion, ArtifactDemand.SyntaxRoute);
           }
         }
         reusableRoutedBatch = null;

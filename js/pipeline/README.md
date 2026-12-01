@@ -18,7 +18,11 @@ not require another scan of route fields and predicates for every input.
 Scalar semantic projections such as `calleeGlobal` can use transient analysis without
 retaining a node index. Scope, queries, child/ancestor access, and later-phase reuse
 still retain the required index. A transient routed batch retains only its delivered
-payload; its parsed and semantic artifacts expire when the batch is built.
+payload; its semantic artifacts expire when the batch is built. A read-only observer
+immediately followed by native work can keep the parse owner for that boundary.
+Native lowering consumes that owner only when source text, source type, and regexp
+parser options match; otherwise it follows the ordinary parse path. No semantic
+snapshot or node identity is carried across a rewriting phase.
 
 Visitor contracts become routes describing which nodes and facts Rust should collect. Edit effects describe how much a phase may change and help determine when parsed data can be reused. Understating an effect risks invalid reuse; a phase that promises no edits is checked at runtime.
 
