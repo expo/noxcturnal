@@ -1,3 +1,4 @@
+import { basename } from 'node:path';
 import type { ParseClassification, TransformOptions } from '../types';
 
 import { native } from '../native/binding';
@@ -24,7 +25,11 @@ export function sourceHints(source: string): ReadonlySet<string> {
 export function parserFilename(filename: string, parser: TransformOptions['parser']): string {
   if (!parser || parser === 'auto') return filename;
   const extension = parser === 'dts' ? 'd.ts' : parser;
-  return `${filename.replace(/(?:\.d)?\.[^.]+$/, '')}.${extension}`;
+  let stem = filename.replace(/(^|[/\\])([^/\\]+?)(?:\.d)?\.[^./\\]+$/, '$1$2');
+  if (!stem || /[/\\]$/.test(stem) || /^[a-z]:$/i.test(stem)) stem += 'input';
+  // An explicit TypeScript parser must not accidentally select declaration syntax.
+  if (parser === 'ts' && /\.d(?:\.|$)/i.test(basename(stem))) stem = 'input';
+  return `${stem}.${extension}`;
 }
 
 export function classifyForTransform(

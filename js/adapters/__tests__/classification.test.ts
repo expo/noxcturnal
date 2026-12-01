@@ -35,3 +35,26 @@ test('classifies filenames, parser overrides, and lazy source hints', () => {
   hints.forEach(value => visited.push(value));
   assert.deepEqual(visited, ['process.env', 'import']);
 });
+
+test.each([
+  ['/app/.env', '/app/.env.jsx'],
+  ['', 'input.jsx'],
+  ['C:.env', 'C:input.jsx'],
+  ['/dir.with.dots/', '/dir.with.dots/input.jsx'],
+  ['virtual:pkg.part/', 'virtual:pkg.part/input.jsx'],
+  ['/app/.env.local', '/app/.env.jsx'],
+  ['/app/.env.development.local', '/app/.env.development.jsx'],
+  ['/app/.anything.unknown', '/app/.anything.jsx'],
+  ['/dir.with.dots/source', '/dir.with.dots/source.jsx'],
+  ['C:\\dir.with.dots\\.env', 'C:\\dir.with.dots\\.env.jsx'],
+  ['/app/source.es6', '/app/source.jsx'],
+])('parser overrides retain a basename for %s', (filename, expected) => {
+  assert.equal(parserFilename(filename, 'jsx'), expected);
+});
+
+test.each(['/app/.d', 'input.D.TS', 'input.d.d.ts', 'thing.d.css.ts', 'C:\\foo.d.bar\\index.ts'])(
+  'explicit ts does not select declaration syntax for %s',
+  filename => {
+    assert.equal(classifyForTransform(parserFilename(filename, 'ts'), '').syntax, 'ts');
+  },
+);

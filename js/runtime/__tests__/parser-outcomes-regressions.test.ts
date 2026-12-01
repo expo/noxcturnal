@@ -439,3 +439,49 @@ test.each(['ordinary Node', 'separate realm'] as const)(
     expect((caught as TransformSyntaxError).message).not.toContain('__NOXCTURNAL_PARSE_FAILURE__');
   },
 );
+
+for (const parser of ['js', 'jsx'] as const) {
+  test.each([
+    '/app/.env',
+    '/app/.env.local',
+    '/app/.env.development.local',
+    '/app/.anything.unknown',
+    '/dir.with.dots/source',
+    'C:\\app\\.env',
+  ])(`explicit ${parser} accepts arbitrary diagnostic filename %s`, filename => {
+    for (const phases of [[], [{ name: 'language', native: { jsx: 'automatic' as const } }]]) {
+      const result = transform('module.exports = 42;', filename, defineNativePipeline({ phases }), {
+        parser,
+      });
+      expect(result.status).toBe('complete');
+      if (result.status !== 'complete') throw new Error('transform failed');
+      const context = { module: { exports: 0 } };
+      runInNewContext(result.code, context);
+      expect(context.module.exports).toBe(42);
+      expect(() =>
+        transform('const =;', filename, defineNativePipeline({ phases }), { parser }),
+      ).toThrow(filename);
+    }
+  });
+}
+
+test.each([
+  '/app/.d',
+  'input.D.TS',
+  'input.d.d.ts',
+  'thing.d.css.ts',
+  'C:\\foo.d.bar\\index.ts',
+  '/dir.with.dots/',
+])('explicit ts permits executable source for %s', filename => {
+  const result = transform(
+    'let value: number = 42; module.exports = value;',
+    filename,
+    defineNativePipeline({ phases: [{ name: 'language', native: { typescript: 'strip' } }] }),
+    { parser: 'ts' },
+  );
+  expect(result.status).toBe('complete');
+  if (result.status !== 'complete') throw new Error('transform failed');
+  const context = { module: { exports: 0 } };
+  runInNewContext(result.code, context);
+  expect(context.module.exports).toBe(42);
+});
