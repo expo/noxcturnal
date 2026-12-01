@@ -133,6 +133,7 @@ interface NativeBinding {
     syntaxFacts(): string[];
     functionMap(): FunctionMap;
     materializeRouted(manifest: NativeManifest): Buffer;
+    observeRouted(manifest: NativeManifest): Buffer;
     materialize(
       retentionManifest: NativeManifest,
       initialRouteManifest: NativeManifest,
@@ -555,6 +556,10 @@ interface NativeBinding {
     source: string,
   ) => {
     runNativePhases(optionsList: NativePreflightOptionsInput[]): NativePreflightResultOutput[];
+    runNativePhasesFromParsed(
+      optionsList: NativePreflightOptionsInput[],
+      parsedSource: NativeParsedSourceBinding,
+    ): NativePreflightResultOutput[];
     commitDecoded(
       data: Buffer,
       sourceMapMode?: string,

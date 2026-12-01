@@ -1,38 +1,21 @@
 use std::cell::Cell;
 
+use crate::syntax::parsed::{OwnedProgram, parse_owned};
 use napi::{
     Error, Result, Status,
     bindgen_prelude::{Buffer, Either},
 };
 use napi_derive::napi;
-use oxc_allocator::Allocator;
 use oxc_ast::{AstKind, ast::TSEnumMemberName};
 use oxc_ast_visit::{Visit, walk};
-use oxc_parser::{Parser, ParserReturn};
 use oxc_semantic::Stats;
-use oxc_span::SourceType;
 use oxc_syntax::scope::{ScopeFlags, ScopeId};
-use self_cell::self_cell;
 
 use crate::generated::event_schema::{NODE_TYPE_COUNT, ast_kind_protocol_id, node_type_name};
 use crate::syntax::{classification::source_type, validation::validate_program};
 
 use super::manifest::ResolvedManifest;
 use super::{NativeCompiledManifest, collect::materialize_program, session::NativeIndexedSession};
-
-struct ParseOwner {
-    allocator: Allocator,
-    source: String,
-    source_type: SourceType,
-}
-
-self_cell! {
-    struct OwnedProgram {
-        owner: ParseOwner,
-        #[covariant]
-        dependent: ParserReturn,
-    }
-}
 
 struct SyntaxFacts {
     // Protocol node IDs are one-based; reserve slot zero as well.
@@ -93,14 +76,7 @@ impl NativeParsedSource {
         {
             source_type = source_type.with_module(true);
         }
-        let parsed = OwnedProgram::new(
-            ParseOwner {
-                allocator: Allocator::default(),
-                source,
-                source_type,
-            },
-            |owner| Parser::new(&owner.allocator, &owner.source, owner.source_type).parse(),
-        );
+        let parsed = parse_owned(source, source_type, false);
         if !parsed.borrow_dependent().diagnostics.is_empty() {
             return Err(crate::parse_failure::error(
                 &parsed.borrow_owner().source,
@@ -202,16 +178,18 @@ impl NativeParsedSource {
     ) -> Result<Buffer> {
         let manifest = ResolvedManifest::new(manifest)?;
         let parsed = self.parsed.take().ok_or_else(consumed)?;
-        parsed.with_dependent(|owner, parsed| {
-            super::routed::materialize_routed_program(
-                &owner.source,
-                &owner.allocator,
-                &parsed.program,
-                manifest.compiled(),
-                None,
-                self.semantic_stats.get(),
-            )
-        })
+        project_routed(&parsed, manifest.compiled(), self.semantic_stats.get())
+    }
+
+    /// Borrow the pristine parse for a scalar observer immediately before native work.
+    #[napi]
+    pub fn observe_routed(
+        &self,
+        manifest: Either<Buffer, &NativeCompiledManifest>,
+    ) -> Result<Buffer> {
+        let manifest = ResolvedManifest::new(manifest)?;
+        let parsed = self.parsed.as_ref().ok_or_else(consumed)?;
+        project_routed(parsed, manifest.compiled(), self.semantic_stats.get())
     }
 
     /// A file with no applicable plugins still needs all ordinary early-error checks.
@@ -236,6 +214,29 @@ impl NativeParsedSource {
     pub fn close(&mut self) {
         self.parsed = None;
     }
+}
+
+impl NativeParsedSource {
+    pub(super) fn take_program(&mut self) -> Result<OwnedProgram> {
+        self.parsed.take().ok_or_else(consumed)
+    }
+}
+
+fn project_routed(
+    parsed: &OwnedProgram,
+    manifest: &crate::protocol::manifest::CompiledManifest,
+    stats: Option<Stats>,
+) -> Result<Buffer> {
+    parsed.with_dependent(|owner, parsed| {
+        super::routed::materialize_routed_program(
+            &owner.source,
+            &owner.allocator,
+            &parsed.program,
+            manifest,
+            None,
+            stats,
+        )
+    })
 }
 
 fn consumed() -> Error {

@@ -1,6 +1,7 @@
 use napi::{Error, Result, Status, bindgen_prelude::Buffer};
 use napi_derive::napi;
 
+use super::parsed::NativeParsedSource;
 use crate::edit::commit::commit_output;
 use crate::event_types::NativeVlqMap;
 use crate::preflight::transform::transform_resident as preflight_transform;
@@ -69,6 +70,27 @@ impl NativePipelineSession {
         &mut self,
         options_list: Vec<NativePreflightOptions>,
     ) -> Result<Vec<NativePreflightResult>> {
+        self.run_phases(options_list, None)
+    }
+
+    /// Transfer an observed parse into the first native phase when its parser settings match.
+    #[napi]
+    pub fn run_native_phases_from_parsed(
+        &mut self,
+        options_list: Vec<NativePreflightOptions>,
+        parsed_source: &mut NativeParsedSource,
+    ) -> Result<Vec<NativePreflightResult>> {
+        if options_list.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.run_phases(options_list, Some(parsed_source.take_program()?))
+    }
+
+    fn run_phases(
+        &mut self,
+        options_list: Vec<NativePreflightOptions>,
+        mut pending_parse: Option<crate::syntax::parsed::OwnedProgram>,
+    ) -> Result<Vec<NativePreflightResult>> {
         let mut results = Vec::with_capacity(options_list.len());
         for options in options_list {
             let source = self.take_source()?;
@@ -78,6 +100,7 @@ impl NativePipelineSession {
                 options,
                 self.normalized_javascript,
                 self.resident_jsx,
+                pending_parse.take(),
             )?;
             if let Some(location) = result.error_location.take() {
                 result.error_location = crate::sourcemap::trace_position(
@@ -305,6 +328,75 @@ fn incomplete(message: &str) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn consumes_compatible_pristine_parse_without_parsing_again() {
+        let source = "const value = 1 + 2;";
+        let mut parsed = NativeParsedSource::new(source.into(), "fixture.js".into(), None).unwrap();
+        let before = crate::syntax::parsed::parse_count();
+        let mut session = NativePipelineSession::new("fixture.js".into(), source.into());
+        assert!(
+            session
+                .run_native_phases_from_parsed(Vec::new(), &mut parsed)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(parsed.syntax_facts().is_ok());
+        let result = session
+            .run_native_phases_from_parsed(
+                vec![NativePreflightOptions {
+                    constant_folding: Some(true),
+                    ..NativePreflightOptions::default()
+                }],
+                &mut parsed,
+            )
+            .unwrap();
+        assert_eq!(crate::syntax::parsed::parse_count(), before);
+        assert_eq!(result[0].status, "complete");
+        assert!(session.current.as_ref().unwrap().contains("3"));
+        assert!(parsed.syntax_facts().is_err());
+        let mut next = NativePipelineSession::new("fixture.js".into(), source.into());
+        let error = match next.run_native_phases_from_parsed(
+            vec![NativePreflightOptions::default()],
+            &mut parsed,
+        ) {
+            Ok(_) => panic!("consumed parse was accepted"),
+            Err(error) => error,
+        };
+        assert!(error.to_string().contains("parsed-source-consumed"));
+        assert_eq!(next.current.as_deref(), Some(source));
+    }
+
+    #[test]
+    fn incompatible_pristine_source_or_grammar_uses_the_ordinary_parse() {
+        for (observed, actual, typescript) in [
+            ("const old = 1;", "const fresh = 2;", None),
+            (
+                "const value = 1;",
+                "const value = 1;",
+                Some("strip".to_owned()),
+            ),
+        ] {
+            let mut parsed =
+                NativeParsedSource::new(observed.into(), "fixture.js".into(), None).unwrap();
+            let before = crate::syntax::parsed::parse_count();
+            let mut session = NativePipelineSession::new("fixture.js".into(), actual.into());
+            let result = session
+                .run_native_phases_from_parsed(
+                    vec![NativePreflightOptions {
+                        typescript,
+                        constant_folding: Some(true),
+                        ..NativePreflightOptions::default()
+                    }],
+                    &mut parsed,
+                )
+                .unwrap();
+            assert_eq!(crate::syntax::parsed::parse_count(), before + 1);
+            assert_eq!(result[0].status, "complete");
+            assert!(!session.current.as_ref().unwrap().contains("old"));
+            assert!(parsed.syntax_facts().is_err());
+        }
+    }
 
     #[test]
     fn empty_native_pipeline_returns_source_unchanged() {
