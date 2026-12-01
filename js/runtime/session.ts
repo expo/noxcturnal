@@ -239,6 +239,8 @@ export class NativeTransformSession {
   #programBodyOffsets: readonly [number, number, boolean, boolean, boolean] | null = null;
   #bindingIndex: { scopes: Uint32Array; names: Map<string, number | Uint32Array> } | null = null;
   #bindingFacts = new Map<number, QueryResult['bindings'][number]>();
+  /** The output assembler guarantees strictness for code committed into this body. */
+  outputIsStrict = false;
   get phaseToken(): object {
     return this.#phaseToken;
   }
