@@ -536,6 +536,14 @@ Object extraction adds `extracted.methodReplacement(factory)` for simple scalar 
 Owner operations preserve actual super homes, accessor pairs, duplicate definitions, computed
 key/value order, prototype setters and property-spread semantics.
 
+`extracted.methodValueReplacement(value)` builds an ordinary object property's replacement
+with its original key and any `Code` value, without instantiating an environment. Pass it to
+`extracted.hoist({ target: property, replacement, declaration })`, where `property` is the
+extracted method's enclosing `ObjectProperty`. Computed keys stay at their original evaluation
+site and compose with same-phase edits; static keys use computed string syntax so `__proto__`
+remains an own data property. Accessors and class methods are rejected. This helper does not
+register server references or transport captures; those remain consumer policy.
+
 Extraction plans expose complete structural rejection reasons per emission mode:
 `unsupported` for `emit()`, `unsupportedWithClosure` for `emit({ closure })`, and
 `unsupportedWithEnvironment` for environment emission. A null reason assumes valid caller

@@ -209,6 +209,7 @@ interface NativeBinding {
         inferredClassNameDynamic: boolean;
         kind: 'object' | 'class';
         name?: string;
+        keyRange?: { start: number; end: number };
         methodKind: 'method' | 'get' | 'set';
         static: boolean;
         private: boolean;

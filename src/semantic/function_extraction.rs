@@ -281,6 +281,7 @@ fn contextual_name(parent: Option<AstKind<'_>>, scoping: &Scoping, node_id: u32)
 pub struct ExtractionMethodOwner {
     pub kind: String,
     pub name: Option<String>,
+    pub key_range: Option<ExtractionRange>,
     pub method_kind: String,
     pub r#static: bool,
     pub private: bool,
@@ -675,6 +676,7 @@ impl ExtractionCollector {
                     ExtractionMethodOwner {
                         class_contextual_key: class_contextual_key.clone(),
                         kind: "class".into(),
+                        key_range: None,
                         dynamic: name.is_none(),
                         name,
                         method_kind: method_slot.into(),
@@ -822,6 +824,7 @@ impl ExtractionCollector {
                     Some(ExtractionMethodOwner {
                         class_contextual_key: None,
                         kind: "object".into(),
+                        key_range: property.computed.then(|| range(property.key.span())),
                         name: inferred_name.clone(),
                         method_kind: method_kind.clone().unwrap(),
                         r#static: false,

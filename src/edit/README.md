@@ -10,8 +10,9 @@ Use relocation for moving source. Removing and reinserting text can lose interio
 
 Structured extraction groups use semantic node ancestry to choose their owners. Explicit owner
 bounds validate composition; they do not establish identity. An owned `selfCopy` replacement
-may reconstruct its own range while composing contained edits. Other recursive copies remain
-invalid. `copyAtStart` marks a local insertion that travels with a copy beginning at that
+may reconstruct its own range while composing contained edits and disjoint external copies.
+Copies crossing its replacement boundary and other recursive copies remain invalid.
+`copyAtStart` marks a local insertion that travels with a copy beginning at that
 boundary; ordinary global prologues do not travel. Scope prologues and extraction of the same
 node have separate roles so initialization stays inside the reconstructed scope.
 

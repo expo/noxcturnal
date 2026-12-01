@@ -249,6 +249,18 @@ type EnvironmentHandle = {
   claim(): void;
 };
 const ENVIRONMENT_FACTORY_HANDLES = new WeakMap<CompositeFragment, EnvironmentHandle>();
+const METHOD_VALUE_REPLACEMENTS = new WeakMap<CodeFragment, number>();
+
+function containsMethodValueReplacement(value: Code, owner: number): boolean {
+  if (typeof value === 'string') return false;
+  const identity = 'code' in value ? METHOD_VALUE_REPLACEMENTS.get(value) : undefined;
+  if (identity != null && identity !== owner)
+    throw new Error('method value replacement belongs to a different property');
+  let found = identity != null;
+  if ('kind' in value && value.kind === 'composite')
+    for (const part of value.parts) found = containsMethodValueReplacement(part, owner) || found;
+  return found;
+}
 const ENVIRONMENT_FACTORY_MARKERS = new WeakMap<
   CodeFragment,
   { handle: EnvironmentHandle; parts: CompositeFragment['parts'] }
@@ -502,6 +514,25 @@ export class NodePathImpl implements NativeNodePath {
     return this.planFunctionExtraction({ removeDirectives: options.removeDirectives }).emit({
       closure: options.closure,
     });
+  }
+
+  private extractionMethodValueReplacement(
+    plan: ReturnType<NativeTransformSession['functionExtractionPlan']>,
+    value: Code,
+  ): Code {
+    const session = this.runtime.session;
+    session.assertActive(this.runtime.phaseToken);
+    validateCodePhase(session, value);
+    const owner = plan.methodOwner;
+    if (owner?.kind !== 'object' || owner.methodKind !== 'method')
+      throw this.buildCodeFrameError('method value replacement requires an ordinary object method');
+    const key = owner.keyRange
+      ? makeSourceFragment(session, owner.keyRange.start, owner.keyRange.end)
+      : this.runtime.context.code.stringLiteral(owner.name!);
+    // Computed spelling keeps __proto__ an own data property.
+    const anchor = makePhaseAnchor(session);
+    METHOD_VALUE_REPLACEMENTS.set(anchor, owner.targetId);
+    return this.runtime.context.code.template`${anchor}[${key}]:(${value}\n)`;
   }
 
   planFunctionExtraction(options: FunctionExtractionPlanOptions = {}): FunctionExtractionPlan {
@@ -1374,6 +1405,9 @@ export class NodePathImpl implements NativeNodePath {
     ) => {
       const target = validateOperation(operation, internal?.target);
       const replacement = realizeContent(this.runtime.session, operation.replacement);
+      const selfCopy =
+        plan.methodOwner?.kind === 'object' &&
+        containsMethodValueReplacement(operation.replacement, target.id);
       const before = this.runtime.edits.length;
       if (operation.placement === 'end')
         this.runtime.context.appendToProgram(operation.declaration);
@@ -1385,6 +1419,7 @@ export class NodePathImpl implements NativeNodePath {
         start: target.start,
         end: target.end,
         ...replacement,
+        selfCopy,
         owner: this.runtime.owner,
         order: insertion.order,
         [EDIT_OWNER]: this.runtime.ownerIdentity,
@@ -1561,6 +1596,7 @@ export class NodePathImpl implements NativeNodePath {
       },
       code,
       captures: Object.freeze(captures.map(capture => capture.name)),
+      methodValueReplacement: (value: Code) => this.extractionMethodValueReplacement(plan, value),
       hoist: commit,
     };
     Object.defineProperty(extracted, 'environment', {
@@ -1759,6 +1795,9 @@ export class NodePathImpl implements NativeNodePath {
     const commit = (operation: Operation) => {
       const target = validateOperation(operation);
       const replacement = realizeContent(this.runtime.session, operation.replacement);
+      const selfCopy =
+        plan.methodOwner?.kind === 'object' &&
+        containsMethodValueReplacement(operation.replacement, target.id);
       const before = this.runtime.edits.length;
       if (operation.placement === 'end')
         this.runtime.context.appendToProgram(operation.declaration);
@@ -1770,6 +1809,7 @@ export class NodePathImpl implements NativeNodePath {
         start: target.start,
         end: target.end,
         ...replacement,
+        selfCopy,
         owner: this.runtime.owner,
         order: insertion.order,
         [EDIT_OWNER]: this.runtime.ownerIdentity,
@@ -1789,6 +1829,7 @@ export class NodePathImpl implements NativeNodePath {
     return Object.freeze({
       code,
       captures: Object.freeze(captures.map(capture => capture.name)),
+      methodValueReplacement: (value: Code) => this.extractionMethodValueReplacement(plan, value),
       hoist: commit,
     });
   }
