@@ -71,7 +71,9 @@ test('fresh semantics require scopes, syntax and rendered input across printed a
         prerequisites | (requiresRealizedMap ? ArtifactDemand.RealizedMap : 0),
       );
       expect(plan.requiresFreshSemantics).toBe(true);
-      expect(planArtifacts(plan.artifactDemand)).toBe('retained-semantic');
+      expect(planArtifacts(plan.artifactDemand, ArtifactDemand.None, true)).toBe(
+        'retained-semantic',
+      );
       expect(planArtifacts(plan.artifactDemand, prerequisites)).toBe(
         requiresRealizedMap ? 'render-and-map' : 'cached',
       );
