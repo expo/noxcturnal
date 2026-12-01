@@ -75,7 +75,11 @@ test('closes artifact implications and chooses the minimal construction path', (
     planArtifacts(ArtifactDemand.StructuralParents, ArtifactDemand.None, true),
     'retained-syntax',
   );
-  assert.equal(planArtifacts(ArtifactDemand.LexicalScopes), 'retained-semantic');
+  assert.equal(planArtifacts(ArtifactDemand.LexicalScopes), 'stateless-semantic');
+  assert.equal(
+    planArtifacts(ArtifactDemand.LexicalScopes, ArtifactDemand.None, true),
+    'retained-semantic',
+  );
   assert.equal(
     planArtifacts(
       ArtifactDemand.StructuralParents,

@@ -33,6 +33,7 @@ export type ArtifactPlan =
   | 'render-only'
   | 'render-and-map'
   | 'stateless-syntax'
+  | 'stateless-semantic'
   | 'retained-syntax'
   | 'retained-semantic';
 
@@ -53,14 +54,10 @@ export function planArtifacts(
 ): ArtifactPlan {
   const missing = closeArtifactDemand(demand) & ~closeArtifactDemand(available);
   if (missing === ArtifactDemand.None) return 'cached';
-  if (missing & SEMANTICS) return 'retained-semantic';
+  if (missing & SEMANTICS) return retain ? 'retained-semantic' : 'stateless-semantic';
   if (missing & SYNTAX) return retain ? 'retained-syntax' : 'stateless-syntax';
   if (missing & ArtifactDemand.RealizedMap) return 'render-and-map';
   return 'render-only';
-}
-
-export function hasSemanticDemand(demand: ArtifactDemand): boolean {
-  return (closeArtifactDemand(demand) & SEMANTICS) !== 0;
 }
 
 const SEMANTIC_ROUTE_FIELDS = new Set([

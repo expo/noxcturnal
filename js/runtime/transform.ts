@@ -15,7 +15,6 @@ import {
 } from '../pipeline/routes';
 import { Bailout, createDispatcher } from './dispatch';
 import { SourceVersionStore } from './source-versions';
-import { hasSemanticDemand } from '../pipeline/artifacts';
 import type { IntentRegistration } from './fragments';
 import {
   native,
@@ -662,6 +661,8 @@ export function transform(
           nextPhase?.native == null &&
           !phasePlan[phaseIndex + 1].requiresPrintedInput);
       const artifactDemand = executionPlan.artifactDemand | prepared.artifactDemand;
+      // Scalar semantic fields can be projected by the transient routed builder.
+      // Retain an index only for declared indexed capabilities or session reuse.
       const requiresIndex =
         retainedSession != null ||
         requiresIndexBase ||
@@ -669,7 +670,7 @@ export function transform(
         includeScope ||
         futureSubscriptions.size > 0 ||
         retainedThroughPhase > phaseIndex ||
-        hasSemanticDemand(artifactDemand);
+        executionPlan.requiresFreshSemantics;
       // Parsed/index artifacts live exactly as long as their retained native
       // session. If orchestration dropped that owner, the generic planner must
       // not report a logical cache hit for the version.
@@ -718,6 +719,9 @@ export function transform(
                   );
             parsedSource = null;
             batch = decodeRoutedEnvelope(routedBuffer);
+            // The routed builder consumed its parse and transient semantics. Only
+            // the event payload survives; it is not a reusable parsed artifact.
+            sourceVersions.dropParsedArtifacts(currentVersion);
           }
         }
         reusableRoutedBatch = null;

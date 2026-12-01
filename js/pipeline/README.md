@@ -15,6 +15,11 @@ retention capabilities. Execution combines that bitmask with the phase boundary'
 base demand. Source-version availability remains per file; fixed requirements do
 not require another scan of route fields and predicates for every input.
 
+Scalar semantic projections such as `calleeGlobal` can use transient analysis without
+retaining a node index. Scope, queries, child/ancestor access, and later-phase reuse
+still retain the required index. A transient routed batch retains only its delivered
+payload; its parsed and semantic artifacts expire when the batch is built.
+
 Visitor contracts become routes describing which nodes and facts Rust should collect. Edit effects describe how much a phase may change and help determine when parsed data can be reused. Understating an effect risks invalid reuse; a phase that promises no edits is checked at runtime.
 
 ## Cache identity
