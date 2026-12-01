@@ -1,5 +1,7 @@
 # @noxcturnal/noxcturnal-win32-arm64-msvc
 
+## 0.2.2
+
 ## 0.2.1
 
 ## 0.2.0
