@@ -291,9 +291,12 @@ pub(crate) fn build_with_roots(
         .filter(|(_, command)| command.self_copy)
     {
         let group = &grouped_orders[&command.order.unwrap_or(index as u32)];
-        let contained = command.parts.iter().all(|part| match part {
+        let noncrossing = command.parts.iter().all(|part| match part {
             RawContentPart::Copy { start, end } => {
-                command.start <= *start && start <= end && *end <= command.end
+                start <= end
+                    && ((command.start <= *start && *end <= command.end)
+                        || *end <= command.start
+                        || command.end <= *start)
             }
             _ => true,
         });
@@ -301,11 +304,11 @@ pub(crate) fn build_with_roots(
             || command.start >= command.end
             || group.count < 2
             || !group.has_parts
-            || !contained
+            || !noncrossing
         {
             return Err(Error::new(
                 Status::InvalidArg,
-                "owned reconstruction requires a compound replacement with contained source copies",
+                "owned reconstruction requires a compound replacement with contained source copies or disjoint external copies",
             ));
         }
     }
@@ -1556,6 +1559,27 @@ mod tests {
             crate::sourcemap::render_code("abcd", &pieces),
             "init;(bC,bC)"
         );
+    }
+
+    #[test]
+    fn owned_reconstruction_composes_disjoint_external_copies() {
+        let mut owner = command(EditKind::Replace, 0, 2, "", 0);
+        owner.self_copy = true;
+        owner.parts = vec![
+            RawContentPart::Copy { start: 0, end: 1 },
+            RawContentPart::Text(":".into()),
+            RawContentPart::Copy { start: 3, end: 4 },
+        ];
+        let pieces = build(
+            "abcd",
+            vec![
+                command(EditKind::Prologue, 0, 0, "init;", 0),
+                owner,
+                command(EditKind::Replace, 3, 4, "D", 1),
+            ],
+        )
+        .unwrap();
+        assert_eq!(crate::sourcemap::render_code("abcd", &pieces), "init;a:DcD");
     }
 
     #[test]

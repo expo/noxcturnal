@@ -366,6 +366,11 @@ export interface FunctionExtractionPlan {
 export interface ExtractedFunction {
   readonly code: CompositeFragment;
   readonly captures: readonly string[];
+  /** Property syntax for an ordinary object method with its original key and an arbitrary value.
+   * Use as the replacement when hoisting with target set to the enclosing property.
+   * Rejects accessors and class methods; does not instantiate an extraction environment.
+   */
+  methodValueReplacement(value: Code): Code;
   /** Commit the replacement and program insertion as one native structured operation. */
   hoist(options: {
     replacement: Code;
