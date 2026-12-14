@@ -1785,6 +1785,12 @@ pub(super) struct BlockScopingPlan {
     read_only_temp: Option<String>,
 }
 
+impl BlockScopingPlan {
+    pub(super) fn has_read_only_writes(&self) -> bool {
+        !self.const_write_expressions.is_empty()
+    }
+}
+
 struct BlockScopingLowerer<'a> {
     allocator: &'a Allocator,
     plan: BlockScopingPlan,

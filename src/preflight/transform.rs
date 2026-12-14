@@ -1137,6 +1137,7 @@ fn transform_with_function_map(
                 return Ok(fatal("parameters-postcondition-failed", [] as [String; 0]));
             }
         }
+        let mut had_block_scoping_read_only_writes = false;
         if had_block_scoping_syntax {
             // Plan block scoping from the AST after Parameters, ForOf, and
             // Destructuring have introduced bindings. The earlier semantic
@@ -1189,6 +1190,7 @@ fn transform_with_function_map(
                     Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
                 }
             };
+            had_block_scoping_read_only_writes = plan.has_read_only_writes();
             let requests = block_scoping::run(
                 allocator,
                 &mut program,
@@ -1197,7 +1199,11 @@ fn transform_with_function_map(
             );
             structural_custom_helper_requests.prepend(requests);
         }
+        // `_readOnlyError` calls are new references with no `ReferenceId`. Oxc
+        // reads that ID (for example in the static block lowering), so it needs
+        // fresh scoping.
         if had_classes_ast_syntax
+            || had_block_scoping_read_only_writes
             || had_for_of_syntax
             || had_parameters_ast_syntax
             || had_destructuring_ast_syntax
