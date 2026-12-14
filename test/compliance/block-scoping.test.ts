@@ -1,6 +1,9 @@
+import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import { expect, test } from 'vitest';
 import { compile, execute, importCode } from './runtime';
+import { nativePreflightOptions } from '../../js/native/binding';
 
 // Unlike the transform corpus, these cases execute the output. Check the source
 // too so each expected value is independently grounded in JavaScript semantics.
@@ -1081,3 +1084,59 @@ for (const forOf of [false, true]) {
     },
   );
 }
+
+test('read-only writes in a lowered static block throw a TypeError', () => {
+  const cases = {
+    'const binding': `
+      const value = 1;
+      class Example { static { value = 2; } }
+    `,
+    'private method': `
+      (() => { class Example { static #method() {} static { Example.#method = 1; } } })();
+    `,
+    'getter-only private accessor': `
+      (() => { class Example { static get #value() { return 1; } static { Example.#value = 2; } } })();
+    `,
+  };
+  for (const source of Object.values(cases)) {
+    expect(() => new Function(source)()).toThrow(TypeError);
+  }
+  const require = createRequire(import.meta.url);
+  const binding = Object.keys(require.cache).find(filename =>
+    /noxcturnal\.[^/]+\.node$/.test(filename),
+  );
+  expect(binding).toBeTypeOf('string');
+  const options = nativePreflightOptions({
+    transforms: { blockScoping: true, classStaticBlock: true },
+    helpers: { mode: 'inline' },
+  });
+  // Keep a native abort outside the Vitest worker.
+  const child = spawnSync(process.execPath, [], {
+    encoding: 'utf8',
+    timeout: 10_000,
+    input: `
+      const { nativePreflightTransform } = require(${JSON.stringify(binding)});
+      const results = {};
+      for (const [name, source] of Object.entries(${JSON.stringify(cases)})) {
+        const output = nativePreflightTransform(source, 'input.js', ${JSON.stringify(options)});
+        if (output.status !== 'complete') throw new Error(name + ': ' + JSON.stringify(output));
+        if (/static\s*\{/.test(output.code)) throw new Error(name + ': static block was not lowered');
+        try {
+          new Function(output.code)();
+          results[name] = 'no error';
+        } catch (error) {
+          results[name] = error.constructor.name;
+        }
+      }
+      process.stdout.write(JSON.stringify(results));
+    `,
+  });
+  expect(child.error, child.stderr).toBeUndefined();
+  expect(child.signal, child.stderr).toBeNull();
+  expect(child.status, child.stderr).toBe(0);
+  expect(JSON.parse(child.stdout)).toEqual({
+    'const binding': 'TypeError',
+    'private method': 'TypeError',
+    'getter-only private accessor': 'TypeError',
+  });
+});
