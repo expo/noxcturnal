@@ -1,5 +1,11 @@
 # noxcturnal
 
+## 0.2.3
+
+### Patch Changes
+
+- ⚠️ Fix a native abort when block scoping and class static block lowering both run on a static block that writes to a `const` binding, a private method, or a getter-only private accessor. The write still throws a `TypeError` at runtime, by [@gabrieldonadel](https://github.com/gabrieldonadel) (See [#133](https://github.com/expo/noxcturnal/pull/133))
+
 ## 0.2.2
 
 ### Patch Changes
