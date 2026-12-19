@@ -13,9 +13,9 @@ archive omits it.
 
 Local patches:
 
-- `common/helper_loader.rs` and `lib.rs`: return the exact semantic reference IDs
-  created for external helper objects, so host materialization does not infer
-  helper ownership from a name or synthetic source anchor.
+- `common/helper_loader.rs` and `lib.rs`: return the arena addresses of generated
+  external helper objects so the host can identify them after semantic rebuilds
+  without matching names or synthetic source anchors.
 
 - `typescript/class.rs`: initialize parameter properties and loose fields after a
   successful try-wrapped or conditional super call. Keep one initializer AST and
@@ -91,7 +91,7 @@ result exposes its effective JSX runtime so local classic props completion honor
 runtime directives without implementing a second directive parser.
 
 Runtime helper loading exposes the generated binding IDs alongside external helper
-reference IDs, so host loose-rest completion can select imports and requires without
+object addresses, so host loose-rest completion can select imports and requires without
 matching source anchors or user-written module strings.
 
 Compiler-introduced dependency emission has an optional import/require policy on

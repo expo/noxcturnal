@@ -1,4 +1,4 @@
-use oxc_allocator::{GetAddress, GetAllocator};
+use oxc_allocator::{Address, GetAddress, GetAllocator};
 use oxc_ast::builder::GetAstBuilder;
 use std::collections::VecDeque;
 use std::fmt::Write as _;
@@ -2284,7 +2284,7 @@ fn decorator_helpers(
 }
 
 struct DecoratorHelperReferenceRewriter<'a, 'n> {
-    references: &'n FxHashSet<ReferenceId>,
+    references: &'n FxHashSet<Address>,
     allocator: &'a Allocator,
     decorate_name: &'n str,
     decorate_param_name: &'n str,
@@ -2296,15 +2296,7 @@ impl<'a> VisitMut<'a> for DecoratorHelperReferenceRewriter<'a, '_> {
             walk_mut::walk_expression(self, expression);
             return;
         };
-        let Expression::Identifier(object) = &member.object else {
-            walk_mut::walk_expression(self, expression);
-            return;
-        };
-        if !object
-            .reference_id
-            .get()
-            .is_some_and(|id| self.references.contains(&id))
-        {
+        if !self.references.contains(&member.object.address()) {
             walk_mut::walk_expression(self, expression);
             return;
         }
@@ -2778,7 +2770,7 @@ fn protect_helper_globals<'a>(
 }
 
 struct InlineHelperRenamer<'a, 'r> {
-    references: &'r FxHashSet<ReferenceId>,
+    references: &'r FxHashSet<Address>,
     binding: &'a str,
 }
 
@@ -2820,7 +2812,7 @@ fn is_safe_helper_preamble(
 
 struct ObjectRestLooseCompletionRewriter<'a> {
     allocator: &'a Allocator,
-    references: FxHashSet<ReferenceId>,
+    references: FxHashSet<Address>,
     runtime_bindings: FxHashSet<oxc_semantic::SymbolId>,
 }
 
@@ -2878,11 +2870,7 @@ impl<'a> VisitMut<'a> for ObjectRestLooseCompletionRewriter<'a> {
 
     fn visit_static_member_expression(&mut self, member: &mut StaticMemberExpression<'a>) {
         if member.property.name == "objectWithoutProperties"
-            && matches!(
-                &member.object,
-                Expression::Identifier(identifier)
-                    if identifier.reference_id.get().is_some_and(|id| self.references.contains(&id))
-            )
+            && self.references.contains(&member.object.address())
         {
             member.property.name = self
                 .allocator
@@ -2894,20 +2882,18 @@ impl<'a> VisitMut<'a> for ObjectRestLooseCompletionRewriter<'a> {
 }
 
 impl<'a> VisitMut<'a> for InlineHelperRenamer<'a, '_> {
-    fn visit_identifier_reference(&mut self, identifier: &mut IdentifierReference<'a>) {
-        if identifier
-            .reference_id
-            .get()
-            .is_some_and(|id| self.references.contains(&id))
+    fn visit_static_member_expression(&mut self, member: &mut StaticMemberExpression<'a>) {
+        if self.references.contains(&member.object.address())
+            && let Expression::Identifier(identifier) = &mut member.object
         {
             identifier.name = self.binding.into();
         }
-        walk_mut::walk_identifier_reference(self, identifier);
+        walk_mut::walk_static_member_expression(self, member);
     }
 }
 
 struct MixedHelperReferenceRewriter<'a, 'n> {
-    references: &'n FxHashSet<ReferenceId>,
+    references: &'n FxHashSet<Address>,
     allocator: &'a Allocator,
     fallback: Option<&'n str>,
     replacements: &'n [(&'static str, Option<String>)],
@@ -2927,15 +2913,7 @@ impl<'a> VisitMut<'a> for MixedHelperReferenceRewriter<'a, '_> {
             walk_mut::walk_expression(self, expression);
             return;
         };
-        let Expression::Identifier(object) = &member.object else {
-            walk_mut::walk_expression(self, expression);
-            return;
-        };
-        if !object
-            .reference_id
-            .get()
-            .is_some_and(|id| self.references.contains(&id))
-        {
+        if !self.references.contains(&member.object.address()) {
             walk_mut::walk_expression(self, expression);
             return;
         }
@@ -3156,6 +3134,84 @@ mod tests {
         edit::{EditCommand, EditKind, MappingPolicy, build},
         sourcemap::{compose, compose_layer_chain, render},
     };
+
+    #[test]
+    fn generated_helper_ownership_survives_reference_id_reuse() {
+        // The authored and generated calls have identical names. Move the
+        // generated call in front and make every source location coincide.
+        let source = "babelHelpers.asyncToGenerator(7); async () => value;";
+        for inline in [false, true] {
+            let allocator = Allocator::default();
+            let mut parsed = Parser::new(&allocator, source, SourceType::cjs()).parse();
+            assert!(parsed.diagnostics.is_empty());
+            let built = SemanticBuilder::new().build(&parsed.program);
+            let mut options = TransformOptions::default();
+            options.helper_loader.mode = HelperLoaderMode::External;
+            options.env.es2017.async_to_generator = true;
+            let transformed = Transformer::new(&allocator, Path::new("input.js"), &options)
+                .build_with_scoping(built.semantic.into_scoping(), &mut parsed.program);
+            assert!(transformed.diagnostics.is_empty());
+            let references = transformed
+                .external_helper_references
+                .into_iter()
+                .collect::<FxHashSet<_>>();
+            assert_eq!(references.len(), 1);
+
+            fn object(program: &Program<'_>, index: usize) -> (Address, oxc_semantic::ReferenceId) {
+                let Statement::ExpressionStatement(statement) = &program.body[index] else {
+                    panic!()
+                };
+                let Expression::CallExpression(call) = &statement.expression else {
+                    panic!()
+                };
+                let Expression::StaticMemberExpression(member) = &call.callee else {
+                    panic!()
+                };
+                let Expression::Identifier(id) = &member.object else {
+                    panic!()
+                };
+                (member.object.address(), id.reference_id())
+            }
+            let (generated, before) = object(&parsed.program, 1);
+            assert!(references.contains(&generated));
+            parsed.program.body.swap(0, 1);
+            SyntheticSpanZeroer.visit_program(&mut parsed.program);
+            let rebuilt = SemanticBuilder::new().build(&parsed.program);
+            assert!(rebuilt.diagnostics.is_empty());
+            let (same_object, after) = object(&parsed.program, 0);
+            assert_eq!(same_object, generated);
+            assert_ne!(before, after);
+            assert_eq!(
+                object(&parsed.program, 1).1,
+                before,
+                "the authored call must reuse the old ID"
+            );
+
+            if inline {
+                InlineHelperRenamer {
+                    references: &references,
+                    binding: "owned",
+                }
+                .visit_program(&mut parsed.program);
+            } else {
+                MixedHelperReferenceRewriter {
+                    references: &references,
+                    allocator: &allocator,
+                    fallback: None,
+                    replacements: &[("asyncToGenerator", Some("owned".into()))],
+                }
+                .visit_program(&mut parsed.program);
+            }
+            let code = Codegen::new().build(&parsed.program).code;
+            assert!(code.contains("babelHelpers.asyncToGenerator(7)"), "{code}");
+            let callee = if inline {
+                "owned.asyncToGenerator("
+            } else {
+                "owned("
+            };
+            assert!(code.contains(callee), "{code}");
+        }
+    }
 
     #[test]
     fn loose_rest_completion_preserves_user_nodes_across_source_anchors() {
