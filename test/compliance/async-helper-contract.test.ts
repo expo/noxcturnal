@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, test } from 'vitest';
 import { compile } from './runtime';
 
@@ -288,3 +289,46 @@ test.each(['inline', 'runtime'] as const)(
     expect(await observe(code)).toBe(true);
   },
 );
+
+test('one native phase binds the runtime helper for an async destructured arrow', async () => {
+  const code = compile('module.exports = async ({x}) => x', {
+    helpers: { mode: 'runtime', version: '7.23.9' },
+    injectedDependencies: 'require',
+    compact: true,
+    comments: false,
+    transforms: {
+      blockScoping: true,
+      classes: true,
+      destructuring: true,
+      parameters: true,
+      asyncFunctions: true,
+      asyncGeneratorFunctions: true,
+      objectRestSpread: { loose: true, useBuiltIns: true },
+    },
+  });
+  expect(code).toContain('@babel/runtime/helpers/asyncToGenerator');
+  const module = { exports: {} };
+  runInNewContext(code, { module, require });
+  const read = module.exports as (input: { x: number }) => Promise<number>;
+  await expect(read({ x: 42 })).resolves.toBe(42);
+});
+
+test('inline async lowering preserves authored helper calls across block scoping', async () => {
+  const code = compile(
+    `const babelHelpers = { asyncToGenerator: x => x + 1 };
+     module.exports = async ({x}) => babelHelpers.asyncToGenerator(x);`,
+    {
+      transforms: {
+        parameters: true,
+        destructuring: true,
+        blockScoping: true,
+        asyncFunctions: true,
+      },
+      helpers: { mode: 'inline' },
+    },
+  );
+  const module = { exports: {} };
+  runInNewContext(code, { module });
+  const read = module.exports as (input: { x: number }) => Promise<number>;
+  await expect(read({ x: 42 })).resolves.toBe(43);
+});
