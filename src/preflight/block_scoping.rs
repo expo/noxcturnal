@@ -1433,6 +1433,7 @@ pub(super) fn prepare_with_reserved<'a>(
                 .and_modify(|parent_end| *parent_end = (*parent_end).max(child_end));
         }
     }
+    let mut hoists_bindings = false;
     let mut ancestor_collisions = FxHashSet::default();
     let mut symbols_by_name = FxHashMap::<&str, Vec<SymbolId>>::default();
     for symbol_id in scoping.symbol_ids() {
@@ -1473,6 +1474,10 @@ pub(super) fn prepare_with_reserved<'a>(
     for symbol_id in scoping.symbol_ids() {
         let scope_id = scoping.symbol_scope_id(symbol_id);
         let target_scope = target_scopes[&scope_id];
+        hoists_bindings |= target_scope != scope_id
+            && scoping
+                .symbol_flags(symbol_id)
+                .contains(SymbolFlags::BlockScopedVariable);
         let name = scoping.symbol_name(symbol_id);
         groups
             .entry((target_scope, name))
@@ -1583,6 +1588,7 @@ pub(super) fn prepare_with_reserved<'a>(
         )
     };
     Ok(BlockScopingPlan {
+        hoists_bindings,
         binding_renames: renames,
         reference_renames,
         loop_reset_declarations,
@@ -1777,6 +1783,7 @@ fn has_captured_loop_binding(semantic: &Semantic<'_>) -> bool {
 }
 
 pub(super) struct BlockScopingPlan {
+    hoists_bindings: bool,
     binding_renames: FxHashMap<SymbolId, String>,
     reference_renames: FxHashMap<ReferenceId, String>,
     loop_reset_declarations: FxHashSet<NodeId>,
@@ -1786,8 +1793,10 @@ pub(super) struct BlockScopingPlan {
 }
 
 impl BlockScopingPlan {
-    pub(super) fn has_read_only_writes(&self) -> bool {
-        !self.const_write_expressions.is_empty()
+    pub(super) fn invalidates_scoping(&self) -> bool {
+        self.hoists_bindings
+            || !self.binding_renames.is_empty()
+            || !self.const_write_expressions.is_empty()
     }
 }
 
