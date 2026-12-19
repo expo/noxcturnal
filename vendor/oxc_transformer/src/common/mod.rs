@@ -44,7 +44,6 @@ impl<'a> Traverse<'a, TransformState<'a>> for Common<'a> {
                     .collect();
                 ctx.state.top_level_statements.insert_statements(stmts);
             } else {
-                ctx.state.module_imports.emitted_requires = true;
                 // The host protects authored bindings after transformation. Forced
                 // runtime dependencies refer to the ambient loader, not a local.
                 let require_symbol_id =

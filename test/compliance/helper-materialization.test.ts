@@ -403,3 +403,50 @@ test('block scoping protects inline helpers from globals hoisted out of a block'
   expect(context.saved).toBeNull();
   await expect(context.result).resolves.toBe(42);
 });
+
+test.each(['7.23.9', '7.29.7'])(
+  'authored require survives async parameter lowering with runtime %s',
+  async version => {
+    const code = compile(
+      `function require() { return 'authored'; }
+     globalThis.result = (async ({x}) => [x, require()])({x: 42});`,
+      {
+        helpers: { mode: 'runtime', version },
+        injectedDependencies: 'require',
+        transforms: {
+          parameters: true,
+          destructuring: true,
+          asyncFunctions: true,
+          blockScoping: true,
+        },
+      },
+    );
+    const context = { require, result: undefined };
+    runInNewContext(code, context);
+    await expect(context.result).resolves.toEqual([42, 'authored']);
+  },
+);
+
+test('DCE preserves generated and authored require calls in deferred async lowering', async () => {
+  const code = compile(
+    `function require() { return 'authored'; }
+     async function read() { return [<View/>, require()]; }
+     globalThis.result = read();`,
+    {
+      helpers: { mode: 'runtime', version: '7.29.7' },
+      injectedDependencies: 'require',
+      jsx: 'automatic',
+      reactRefresh: {},
+      transforms: { asyncFunctions: true },
+      optimize: { deadCodeElimination: true },
+    },
+    'input.jsx',
+  );
+  const context = {
+    View: 'View',
+    require: (name: string) => (name === 'react/jsx-runtime' ? { jsx: () => 42 } : require(name)),
+    result: undefined,
+  };
+  runInNewContext(code, context);
+  await expect(context.result).resolves.toEqual([42, 'authored']);
+});
