@@ -19,7 +19,13 @@ const root = path.resolve(import.meta.dirname, '..');
 const command = process.argv[2];
 
 if (command === 'build') buildDevelopment();
-else if (command === 'build-target') buildTarget();
+else if (command === 'test-rebuild') {
+  execFileSync('pnpm', ['test', ...process.argv.slice(3)], {
+    cwd: root,
+    stdio: 'inherit',
+    env: { ...process.env, NOXCTURNAL_TEST_REBUILD_SEMANTICS: '1' },
+  });
+} else if (command === 'build-target') buildTarget();
 else if (command === 'materialize') materialize();
 else if (command === 'check') {
   assertNativeSourceRoots();
@@ -27,7 +33,7 @@ else if (command === 'check') {
 } else if (command === 'smoke') smoke();
 else
   throw new Error(
-    'use native.mjs build [--release] | build-target | materialize --artifact-root <directory> | check | smoke <artifact> <target>',
+    'use native.mjs build [--release] | test-rebuild [filters] | build-target | materialize --artifact-root <directory> | check | smoke <artifact> <target>',
   );
 
 function buildDevelopment() {
@@ -144,6 +150,8 @@ function checkDevelopment() {
   };
   if (!fs.existsSync(manifestPath)) fail('development native build manifest is missing');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  if (process.env.NOXCTURNAL_TEST_REBUILD_SEMANTICS === '1' && manifest.profile !== 'debug')
+    fail('semantic rebuild tests require a debug addon');
   if (!fs.existsSync(path.join(root, target.binary)))
     fail(`development addon ${target.binary} is missing`);
   if (

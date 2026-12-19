@@ -91,6 +91,26 @@ Measure before pruning. Fixture and corpus modes cover distinct source, filename
 output combinations, including identity and bailout cases. Combine split assertions about one
 execution before removing modes; use the survivor requirements above for any coverage deletion.
 
+### Semantic rebuilds
+
+Run `pnpm test:rebuild` with the development addon from `pnpm build:native` to
+repeat the JavaScript suites with fresh native semantic analysis immediately before
+helper materialization. The command accepts the same filters as `pnpm test`, for
+example `pnpm test:rebuild test/compliance/helper-materialization.test.ts`.
+The debug-only switch applies to all tests reaching that point in native lowering,
+including the shared compliance and alignment helpers. It leaves the requested
+transforms and optimization settings unchanged. Parser-only paths, early returns,
+and optimization-only phases bypass this point.
+
+Run the normal path too. A fresh analysis can fix a stale scope as well as expose
+a stale reference ID. `pnpm check` runs the normal suite and repeats the focused
+helper, capture, and loader tests with the rebuild enabled. An unchanged tree can
+receive identical IDs on a second pass. The Rust regression
+`generated_helper_ownership_survives_reference_id_reuse` moves calls and verifies
+that an authored call actually receives the generated call's old ID.
+
+### Running the suites
+
 Run a focused suite with `pnpm test test/alignment` (or another owning directory). To compare whole
 suite costs on a constrained machine, use the same worker count and built addon for both revisions:
 

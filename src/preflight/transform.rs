@@ -1488,7 +1488,11 @@ fn transform_with_function_map(
         let needs_reservations = !requests.is_empty() || (!oxc_runtime_loader && !contracts.is_empty())
             || (injected_requires && options.injected_dependencies.as_deref() == Some("require"));
         // Hoisting and renaming change the names available to the shared registry.
-        if post_block_invalidated && needs_reservations {
+        // Also exercise this boundary in debug tests with no natural rebuild.
+        let force_rebuild = cfg!(debug_assertions)
+            && std::env::var_os("NOXCTURNAL_TEST_REBUILD_SEMANTICS").as_deref() == Some("1".as_ref());
+        let refreshed = force_rebuild || (post_block_invalidated && needs_reservations);
+        if refreshed {
             let rebuilt = SemanticBuilder::new().build(&program);
             if !rebuilt.diagnostics.is_empty() {
                 return Ok(fatal("helper-global-semantic-error", rebuilt.diagnostics));
@@ -1527,7 +1531,7 @@ fn transform_with_function_map(
             helper_globals.insert("require");
         }
         // DCE can reassign IDs, but only collision renames need its live IDs.
-        if !post_block_invalidated && options.dead_code_elimination == Some(true)
+        if !refreshed && options.dead_code_elimination == Some(true)
             && !helper_globals.is_empty()
             && transformed.scoping.symbol_names().any(|name| helper_globals.contains(name))
         {
