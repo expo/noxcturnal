@@ -390,3 +390,16 @@ globalThis.result = (async () => 42)();`,
     expect(await context.result).toBe(42);
   },
 );
+
+test('block scoping protects inline helpers from globals hoisted out of a block', async () => {
+  const code = compile(
+    `{ const Promise = null; globalThis.saved = Promise; }
+     globalThis.result = (async () => 42)();`,
+    { transforms: { asyncFunctions: true, blockScoping: true } },
+  );
+  expect(code).not.toContain('const Promise');
+  const context = { saved: undefined, result: undefined };
+  runInNewContext(code, context);
+  expect(context.saved).toBeNull();
+  await expect(context.result).resolves.toBe(42);
+});
