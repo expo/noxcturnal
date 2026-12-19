@@ -1573,7 +1573,11 @@ fn transform_with_function_map(
         }
         // Hoisting and renaming change which names are available for helpers.
         // DCE can also reassign IDs, but only collision renames need its live IDs.
-        if (post_block_invalidated && (materializes_helpers || protect_require))
+        // Exercise the same boundary in tests even when the selected transforms
+        // happen to preserve the original semantic snapshot.
+        let force_rebuild = cfg!(debug_assertions)
+            && std::env::var_os("NOXCTURNAL_TEST_REBUILD_SEMANTICS").as_deref() == Some("1".as_ref());
+        if force_rebuild || (post_block_invalidated && (materializes_helpers || protect_require))
             || (options.dead_code_elimination == Some(true)
                 && !helper_globals.is_empty()
                 && transformed.scoping.symbol_names().any(|name| helper_globals.contains(name)))
