@@ -97,11 +97,13 @@ matching source anchors or user-written module strings.
 Compiler-introduced dependency emission has an optional import/require policy on
 `TransformOptions`, shared by the JSX bindings, helper loader and module import
 store. It does not change the authored program's module syntax or parser mode.
-The transformer reports actual generated require emission, and forced loader
-references stay unbound so the host can protect them from authored root bindings
-using semantic symbol identities. Default dependency emission is unchanged.
+The transformer records the arena addresses of generated require callees.
+The host protects explicitly requested CommonJS loaders from authored root
+bindings using the current semantic snapshot. Default script emission retains
+Babel’s loader shadowing behavior.
 
 React Compiler dependency overrides share the native generated-loader ownership channel: compiler
-output reports loader arena identities, resolved to ReferenceIds at its immediate semantic rebuild.
+output reports loader arena identities, validated at its immediate semantic rebuild and retained
+across later semantic rebuilds on the same tree.
 The host excludes these generated references when renaming authored root `require` bindings; authored
 imports and ambient-only declarations keep their existing behavior.

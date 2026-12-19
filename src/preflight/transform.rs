@@ -27,7 +27,7 @@ use oxc_parser::Parser;
 use oxc_react_compiler::{
     CompilationMode, CompilerTarget, PanicThreshold, PluginOptions as ReactCompilerOptions,
 };
-use oxc_semantic::{NodeId, ReferenceId, Scoping, SemanticBuilder, SymbolFlags};
+use oxc_semantic::{NodeId, Scoping, SemanticBuilder, SymbolFlags};
 use oxc_span::{GetSpan, SourceType, Span};
 use oxc_syntax::scope::ScopeFlags;
 use oxc_transformer::{
@@ -1296,7 +1296,7 @@ fn transform_with_function_map(
             transformed.helpers_used.extend(async_pass.helpers_used);
             transformed.external_helper_references.extend(async_pass.external_helper_references);
             transformed.runtime_helper_bindings.extend(async_pass.runtime_helper_bindings);
-            transformed.injected_requires |= async_pass.injected_requires;
+            transformed.injected_dependency_references.extend(async_pass.injected_dependency_references);
         }
         if !transformed.generated_async_iterators.is_empty() && transformed.diagnostics.is_empty() {
             let requests = validate_generated_async_iterator_results(
@@ -1369,6 +1369,9 @@ fn transform_with_function_map(
                 ));
             }
         }
+        let runtime_declarations =
+            runtime_helper_declarations(&program, &transformed.runtime_helper_bindings);
+        let mut post_block_invalidated = false;
         if options.block_scoping == Some(true) && block_scoping::has_remaining_syntax(&program) {
             // The pass above runs before the Oxc transformer, and the transformer
             // lowers TypeScript enums and namespaces into `let` bindings of its own
@@ -1392,6 +1395,8 @@ fn transform_with_function_map(
             }
             match block_scoping::prepare(&semantic.semantic) {
                 Ok(plan) => {
+                    post_block_invalidated = plan.invalidates_scoping();
+                    transformed.scoping = semantic.semantic.into_scoping();
                     let requests = block_scoping::run(
                         allocator,
                         &mut program,
@@ -1422,11 +1427,6 @@ fn transform_with_function_map(
         }
         #[expect(deprecated)]
         let helper_requests: Vec<_> = transformed.helpers_used.into_iter().collect();
-        let helper_scope_names = transformed
-            .scoping
-            .symbol_names()
-            .map(str::to_owned)
-            .collect::<Vec<_>>();
         let oxc_codegen_only_transform_selected = options.explicit_resource_management
             == Some(true)
             || options.logical_assignment_operators == Some(true)
@@ -1566,22 +1566,34 @@ fn transform_with_function_map(
             || !custom_helper_fragments.is_empty();
         let protect_require = options.injected_dependencies.as_deref() == Some("require")
             && !inject_imports
-            && (transformed.injected_requires || (helper_mode == "runtime" && materializes_helpers));
+            && (!transformed.injected_dependency_references.is_empty()
+                || (helper_mode == "runtime" && materializes_helpers));
         if protect_require {
             helper_globals.insert("require");
         }
+        // Hoisting and renaming change which names are available for helpers.
+        // DCE can also reassign IDs, but only collision renames need its live IDs.
+        if (post_block_invalidated && (materializes_helpers || protect_require))
+            || (options.dead_code_elimination == Some(true)
+                && !helper_globals.is_empty()
+                && transformed.scoping.symbol_names().any(|name| helper_globals.contains(name)))
+        {
+            let rebuilt = SemanticBuilder::new().build(&program);
+            if !rebuilt.diagnostics.is_empty() {
+                return Ok(fatal("helper-global-semantic-error", rebuilt.diagnostics));
+            }
+            transformed.scoping = rebuilt.semantic.into_scoping();
+        }
         if materializes_helpers {
             let mut reservations = SourceNameReservations::new(source);
-            reservations.include(helper_scope_names);
+            reservations.include(transformed.scoping.symbol_names().map(str::to_owned));
             let unavailable_names = unavailable_helpers
                 .iter()
                 .map(|helper| helper.name())
                 .collect::<rustc_hash::FxHashSet<_>>();
-            let runtime_bindings = transformed.runtime_helper_bindings.iter()
-                .map(|(_, symbol)| *symbol).collect::<FxHashSet<_>>();
             let insertion = program.body.iter().take_while(|statement| {
                 !input_statements.contains(&statement.address())
-                    && is_safe_helper_preamble(statement, &runtime_bindings)
+                    && is_safe_helper_preamble(statement, &runtime_declarations)
             }).count();
             // Generated fragments are already formatted by our code generator.
             // Keep them opaque, as with Oxc's inline bundle. Runtime module
@@ -1716,7 +1728,7 @@ fn transform_with_function_map(
             }
         } else if protect_require {
             let mut reservations = SourceNameReservations::new(source);
-            reservations.include(helper_scope_names);
+            reservations.include(transformed.scoping.symbol_names().map(str::to_owned));
             protect_helper_globals(allocator, &mut program, &helper_globals, &mut reservations, &transformed.scoping, &transformed.injected_dependency_references);
         }
         let (generated_code, codegen_layer) = render_program(
@@ -2622,7 +2634,7 @@ fn protect_helper_globals<'a>(
     globals: &rustc_hash::FxHashSet<&str>,
     reservations: &mut SourceNameReservations,
     scoping: &Scoping,
-    generated_references: &[ReferenceId],
+    generated_references: &[Address],
 ) {
     let mut renames = FxHashMap::default();
     let bindings = scoping.get_bindings(scoping.root_scope_id());
@@ -2715,7 +2727,7 @@ fn protect_helper_globals<'a>(
         allocator: &'a Allocator,
         scoping: &'s Scoping,
         renames: &'s FxHashMap<oxc_semantic::SymbolId, String>,
-        generated_references: &'s FxHashSet<ReferenceId>,
+        generated_references: &'s FxHashSet<Address>,
     }
     impl<'a> VisitMut<'a> for Renamer<'a, '_> {
         fn visit_binding_identifier(&mut self, id: &mut oxc_ast::ast::BindingIdentifier<'a>) {
@@ -2727,7 +2739,9 @@ fn protect_helper_globals<'a>(
         }
         fn visit_identifier_reference(&mut self, id: &mut IdentifierReference<'a>) {
             if let Some(reference) = id.reference_id.get()
-                && !self.generated_references.contains(&reference)
+                && !self
+                    .generated_references
+                    .contains(&AstKind::IdentifierReference(id).address())
                 && let Some(symbol) = self.scoping.get_reference(reference).symbol_id()
                 && let Some(name) = self.renames.get(&symbol)
             {
@@ -2758,9 +2772,41 @@ struct InlineHelperRenamer<'a, 'r> {
     binding: &'a str,
 }
 
+// Consume Oxc's symbol IDs before block scoping or DCE can reassign them.
+// Imports are always safe. Only generated variable declarations need tracking.
+fn runtime_helper_declarations(
+    program: &Program<'_>,
+    bindings: &[(oxc_transformer::Helper, oxc_semantic::SymbolId)],
+) -> FxHashSet<Address> {
+    if bindings.is_empty() {
+        return FxHashSet::default();
+    }
+    let symbols = bindings
+        .iter()
+        .map(|(_, symbol)| *symbol)
+        .collect::<FxHashSet<_>>();
+    let mut declarations = FxHashSet::default();
+    for statement in &program.body {
+        let Statement::VariableDeclaration(declaration) = statement else {
+            continue;
+        };
+        for declarator in &declaration.declarations {
+            if let oxc_ast::ast::BindingPattern::BindingIdentifier(binding) = &declarator.id
+                && binding
+                    .symbol_id
+                    .get()
+                    .is_some_and(|id| symbols.contains(&id))
+            {
+                declarations.insert(declarator.id.address());
+            }
+        }
+    }
+    declarations
+}
+
 fn is_safe_helper_preamble(
     statement: &Statement<'_>,
-    runtime_bindings: &FxHashSet<oxc_semantic::SymbolId>,
+    runtime_declarations: &FxHashSet<Address>,
 ) -> bool {
     fn constant(expression: &Expression<'_>) -> bool {
         match expression {
@@ -2782,8 +2828,7 @@ fn is_safe_helper_preamble(
         | Statement::EmptyStatement(_) => true,
         Statement::VariableDeclaration(declaration) => {
             declaration.declarations.iter().all(|declarator| {
-                matches!(&declarator.id, oxc_ast::ast::BindingPattern::BindingIdentifier(binding)
-                if binding.symbol_id.get().is_some_and(|id| runtime_bindings.contains(&id)))
+                runtime_declarations.contains(&declarator.id.address())
                     || (matches!(
                         declarator.id,
                         oxc_ast::ast::BindingPattern::BindingIdentifier(_)

@@ -32,7 +32,7 @@
 
 use indexmap::{IndexMap, map::Entry as IndexMapEntry};
 
-use oxc_allocator::ArenaVec;
+use oxc_allocator::{Address, ArenaVec, GetAddress};
 use oxc_ast::ast::*;
 use oxc_semantic::ReferenceFlags;
 use oxc_span::SPAN;
@@ -60,14 +60,14 @@ pub enum Import<'a> {
 pub struct ModuleImportsStore<'a> {
     pub(crate) imports: IndexMap<Str<'a>, Vec<Import<'a>>>,
     pub(crate) injected_dependencies: Option<bool>,
-    pub(crate) emitted_requires: bool,
+    pub(crate) emitted_requires: Vec<Address>,
 }
 
 // Public methods
 impl<'a> ModuleImportsStore<'a> {
     /// Create new `ModuleImportsStore`.
     pub fn new(injected_dependencies: Option<bool>) -> Self {
-        Self { imports: IndexMap::default(), injected_dependencies, emitted_requires: false }
+        Self { imports: IndexMap::default(), injected_dependencies, emitted_requires: Vec::new() }
     }
 
     pub fn uses_imports(&self, source_type: oxc_span::SourceType) -> bool {
@@ -189,6 +189,7 @@ impl<'a> ModuleImportsStore<'a> {
             ReferenceFlags::read(),
         );
 
+        ctx.state.module_imports.emitted_requires.push(callee.address());
         let args = {
             let arg = Argument::new_string_literal(SPAN, source, None, ctx);
             [arg]
