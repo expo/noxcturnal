@@ -332,3 +332,32 @@ test('inline async lowering preserves authored helper calls across block scoping
   const read = module.exports as (input: { x: number }) => Promise<number>;
   await expect(read({ x: 42 })).resolves.toBe(43);
 });
+
+test.each([false, true])(
+  'for-await validates only generated iterator calls, refresh=%s',
+  async refresh => {
+    const code = compile(
+      `const _iterator = { next: () => 7, return: () => 8 };
+     const _iteratorResult = value => value + 1;
+     async function read() {
+       const calls = [await _iterator.next(), await _iterator.return(), _iteratorResult(8)];
+       const source = { [Symbol.asyncIterator]() { return { next: () => 1 }; } };
+       try {
+         for await (const item of source) { calls.push(item); break; }
+       } catch (error) {
+         calls.push(error.name);
+       }
+       return calls;
+     }
+     globalThis.result = read();`,
+      {
+        transforms: { asyncFunctions: true, asyncGeneratorFunctions: true, blockScoping: true },
+        helpers: { mode: 'runtime', version: '7.23.9' },
+        reactRefresh: refresh ? {} : undefined,
+        optimize: { deadCodeElimination: true },
+      },
+    );
+    expect(code).not.toMatch(/for\s+await/);
+    expect(await observe(code)).toEqual([7, 8, 9, 'TypeError']);
+  },
+);

@@ -327,3 +327,71 @@ test('React Compiler loader stays free when require is an authored import', () =
   expect(result.code).toMatch(/require\(["']react\/compiler-runtime["']\)/);
   expect(result.code).toMatch(/require\(["']react\/jsx-runtime["']\)/);
 });
+
+for (const version of ['7.23.9', '7.29.7']) {
+  for (const blockScoping of [false, true]) {
+    for (const refresh of [false, true]) {
+      test.each([
+        { name: 'hoisted', declaration: 'function require(name) { return name; }' },
+        { name: 'lexical', declaration: 'const require = name => name;' },
+        {
+          name: 'reserved alias',
+          declaration: 'const _require = 42; const require = name => name;',
+        },
+      ])(
+        `$name loader with compiler, JSX and async runtime ${version}, blockScoping=${blockScoping}, refresh=${refresh}`,
+        async ({ name, declaration }) => {
+          const result = complete(
+            `${declaration}
+             ${component}
+             async function read() {
+               return [Component({value: ${name === 'reserved alias' ? '_require' : '42'}}),
+                       require('react/jsx-runtime'), (require => require('nested'))(x => x)];
+             }
+             globalThis.result = read();`,
+            {
+              reactCompiler,
+              reactRefresh: refresh ? {} : undefined,
+              jsx: 'automatic',
+              helpers: { mode: 'runtime', version },
+              injectedDependencies: 'require',
+              transforms: { asyncFunctions: true, blockScoping },
+              optimize: { deadCodeElimination: true },
+            },
+          );
+          const loads: string[] = [];
+          const target = { result: undefined };
+          new Function(
+            'require',
+            'View',
+            'globalThis',
+            '$RefreshReg$',
+            '$RefreshSig$',
+            result.code,
+          )(
+            (name: string) => {
+              loads.push(name);
+              if (name === 'react/compiler-runtime')
+                return {
+                  c: (size: number) => Array(size).fill(Symbol.for('react.memo_cache_sentinel')),
+                };
+              if (name === 'react/jsx-runtime')
+                return { jsx: (_type: unknown, props: { value: number }) => props.value };
+              return require(name);
+            },
+            () => null,
+            target,
+            () => {},
+            () => (value: unknown) => value,
+          );
+          await expect(target.result).resolves.toEqual([42, 'react/jsx-runtime', 'nested']);
+          expect(loads.sort()).toEqual([
+            '@babel/runtime/helpers/asyncToGenerator',
+            'react/compiler-runtime',
+            'react/jsx-runtime',
+          ]);
+        },
+      );
+    }
+  }
+}
