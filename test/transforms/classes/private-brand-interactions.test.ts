@@ -20,20 +20,13 @@ test('lowers inherited private brands referenced from a static block', async () 
     }),
   ).toMatchInlineSnapshot(`
     "'use strict';
-    import _babelHelper from '@babel/runtime/helpers/classPrivateFieldLooseBase';
-    import _babelHelper2 from '@babel/runtime/helpers/classPrivateFieldLooseKey';
-    import _babelHelper3 from '@babel/runtime/helpers/checkInRHS';
-    var _classPrivateFieldLooseBase2 = {
-      classPrivateFieldLooseBase: _babelHelper,
-      classPrivateFieldLooseKey: _babelHelper2,
-    };
-    function _classPrivateFieldLooseBase(e, s, a) {
-      return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-    }
-    var _checkInRHS = _babelHelper3;
+    import _babelHelper from '@babel/runtime/helpers/classPrivateFieldLooseKey';
+    import _babelHelper2 from '@babel/runtime/helpers/checkInRHS';
+    var _classPrivateFieldLooseKey = _babelHelper;
+    var _checkInRHS = _babelHelper2;
     export let Base = (() => {
       'use strict';
-      var _value = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Base_value');
+      var _value = _classPrivateFieldLooseKey('__private_Base_value');
       function _initialize() {
         Object.defineProperty(this, _value, {
           writable: true,

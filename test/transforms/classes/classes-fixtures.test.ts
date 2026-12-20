@@ -7388,7 +7388,29 @@ expect(Object.getOwnPropertyDescriptors(A.prototype)).toMatchObject({
 }
 `,
     filename: 'input.js',
-    output: `var _classKey = require('@babel/runtime/helpers/toPropertyKey');
+    output: `function _methodConstructError() {
+  throw new TypeError("Class methods cannot be invoked with 'new'");
+}
+function _defineAccessor(target, key, fn, name, set) {
+  Object.defineProperty(fn, 'name', {
+    value: name,
+    configurable: true,
+  });
+  Object.defineProperty(
+    target,
+    key,
+    set
+      ? {
+          set: fn,
+          configurable: true,
+        }
+      : {
+          get: fn,
+          configurable: true,
+        },
+  );
+}
+var _classKey = require('@babel/runtime/helpers/toPropertyKey');
 let A = ((_key, _key12) => {
   'use strict';
   _key = _classKey(_key);
@@ -7398,104 +7420,81 @@ let A = ((_key, _key12) => {
   };
   Object.defineProperty(A.prototype, 1, {
     get: function () {
-      if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
+      if (new.target) _methodConstructError();
     },
     configurable: true,
   });
-  Object.defineProperty(A.prototype, _key, {
-    set: Object.defineProperty(
-      function (_) {
-        if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-      },
-      'name',
-      {
-        value:
-          'set ' +
-          (typeof _key === 'symbol' ? { [_key]: function () {} }[_key].name : String(_key)),
-        configurable: true,
-      },
-    ),
-    configurable: true,
-  });
+  _defineAccessor(
+    A.prototype,
+    _key,
+    function (_) {
+      if (new.target) _methodConstructError();
+    },
+    'set ' + (typeof _key === 'symbol' ? { [_key]: function () {} }[_key].name : String(_key)),
+    true,
+  );
   Object.defineProperty(A.prototype, 2, {
     get: function () {
-      if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
+      if (new.target) _methodConstructError();
     },
     configurable: true,
   });
-  Object.defineProperty(A.prototype, '2', {
-    set: Object.defineProperty(
-      function (_) {
-        if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-      },
-      'name',
-      {
-        value: 'set 2',
-        configurable: true,
-      },
-    ),
-    configurable: true,
-  });
+  _defineAccessor(
+    A.prototype,
+    '2',
+    function (_) {
+      if (new.target) _methodConstructError();
+    },
+    'set 2',
+    true,
+  );
   Object.defineProperty(A.prototype, 3n, {
     get: function () {
-      if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
+      if (new.target) _methodConstructError();
     },
     configurable: true,
   });
   Object.defineProperty(A.prototype, 3, {
     set: function (_) {
-      if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
+      if (new.target) _methodConstructError();
     },
     configurable: true,
   });
-  Object.defineProperty(A.prototype, _key12, {
-    get: Object.defineProperty(
-      function () {
-        if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-      },
-      'name',
-      {
-        value:
-          'get ' +
-          (typeof _key12 === 'symbol' ? { [_key12]: function () {} }[_key12].name : String(_key12)),
-        configurable: true,
-      },
-    ),
-    configurable: true,
-  });
-  Object.defineProperty(A.prototype, '4', {
-    set: Object.defineProperty(
-      function (_) {
-        if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-      },
-      'name',
-      {
-        value: 'set 4',
-        configurable: true,
-      },
-    ),
-    configurable: true,
-  });
+  _defineAccessor(
+    A.prototype,
+    _key12,
+    function () {
+      if (new.target) _methodConstructError();
+    },
+    'get ' +
+      (typeof _key12 === 'symbol' ? { [_key12]: function () {} }[_key12].name : String(_key12)),
+    false,
+  );
+  _defineAccessor(
+    A.prototype,
+    '4',
+    function (_) {
+      if (new.target) _methodConstructError();
+    },
+    'set 4',
+    true,
+  );
   Object.defineProperty(A.prototype, 5n, {
     get: function () {
       // Different keys
-      if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
+      if (new.target) _methodConstructError();
     },
     configurable: true,
   });
-  Object.defineProperty(A.prototype, '5n', {
-    set: Object.defineProperty(
-      function (_) {
-        if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-      },
-      'name',
-      {
-        value: 'set 5n',
-        configurable: true,
-      },
-    ),
-    configurable: true,
-  });
+  _defineAccessor(
+    A.prototype,
+    '5n',
+    function (_) {
+      if (new.target) _methodConstructError();
+    },
+    'set 5n',
+    true,
+  );
   Object.defineProperty(A, 'prototype', { writable: false });
   return A;
 })(1, 4n);`,
@@ -16008,11 +16007,17 @@ class TestMultipleMethods extends (class {
 }) {}
 `,
     filename: 'input.js',
-    output: `var _construct = require('@babel/runtime/helpers/construct');
+    output: `function _classCallError() {
+  throw new TypeError('Cannot call a class as a function');
+}
+function _lockPrototype(cls) {
+  Object.defineProperty(cls, 'prototype', { writable: false });
+}
+var _construct = require('@babel/runtime/helpers/construct');
 let TestEmpty = (__nox_super_0_38 => {
   'use strict';
   const TestEmpty = function TestEmpty() {
-    if (!new.target) throw new TypeError('Cannot call a class as a function');
+    if (!new.target) _classCallError();
     var _this = _construct(Object.getPrototypeOf(TestEmpty), arguments, new.target || TestEmpty);
     return _this;
   };
@@ -16028,22 +16033,22 @@ let TestEmpty = (__nox_super_0_38 => {
   if (__nox_super_0_38 !== null)
     if (Object.setPrototypeOf) Object.setPrototypeOf(TestEmpty, __nox_super_0_38);
     else TestEmpty.__proto__ = __nox_super_0_38;
-  Object.defineProperty(TestEmpty, 'prototype', { writable: false });
+  _lockPrototype(TestEmpty);
   return TestEmpty;
 })(
   (() => {
     'use strict';
     const _Class = function _Class() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class, 'prototype', { writable: false });
+    _lockPrototype(_Class);
     return _Class;
   })(),
 );
 let TestConstructorOnly = (__nox_super_40_106 => {
   'use strict';
   const TestConstructorOnly = function TestConstructorOnly() {
-    if (!new.target) throw new TypeError('Cannot call a class as a function');
+    if (!new.target) _classCallError();
     var _this = _construct(
       Object.getPrototypeOf(TestConstructorOnly),
       arguments,
@@ -16066,22 +16071,22 @@ let TestConstructorOnly = (__nox_super_40_106 => {
   if (__nox_super_40_106 !== null)
     if (Object.setPrototypeOf) Object.setPrototypeOf(TestConstructorOnly, __nox_super_40_106);
     else TestConstructorOnly.__proto__ = __nox_super_40_106;
-  Object.defineProperty(TestConstructorOnly, 'prototype', { writable: false });
+  _lockPrototype(TestConstructorOnly);
   return TestConstructorOnly;
 })(
   (() => {
     'use strict';
     const _Class21 = function _Class21() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class21, 'prototype', { writable: false });
+    _lockPrototype(_Class21);
     return _Class21;
   })(),
 );
 let TestMethodOnly = (__nox_super_108_164 => {
   'use strict';
   const TestMethodOnly = function TestMethodOnly() {
-    if (!new.target) throw new TypeError('Cannot call a class as a function');
+    if (!new.target) _classCallError();
     var _this = _construct(
       Object.getPrototypeOf(TestMethodOnly),
       arguments,
@@ -16101,13 +16106,13 @@ let TestMethodOnly = (__nox_super_108_164 => {
   if (__nox_super_108_164 !== null)
     if (Object.setPrototypeOf) Object.setPrototypeOf(TestMethodOnly, __nox_super_108_164);
     else TestMethodOnly.__proto__ = __nox_super_108_164;
-  Object.defineProperty(TestMethodOnly, 'prototype', { writable: false });
+  _lockPrototype(TestMethodOnly);
   return TestMethodOnly;
 })(
   (() => {
     'use strict';
     const _Class26 = function _Class26() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+      if (!new.target) _classCallError();
     };
     Object.defineProperty(_Class26.prototype, 'method', {
       value: Object.defineProperty(
@@ -16123,14 +16128,14 @@ let TestMethodOnly = (__nox_super_108_164 => {
       writable: true,
       configurable: true,
     });
-    Object.defineProperty(_Class26, 'prototype', { writable: false });
+    _lockPrototype(_Class26);
     return _Class26;
   })(),
 );
 let TestConstructorAndMethod = (__nox_super_166_253 => {
   'use strict';
   const TestConstructorAndMethod = function TestConstructorAndMethod() {
-    if (!new.target) throw new TypeError('Cannot call a class as a function');
+    if (!new.target) _classCallError();
     var _this = _construct(
       Object.getPrototypeOf(TestConstructorAndMethod),
       arguments,
@@ -16153,13 +16158,13 @@ let TestConstructorAndMethod = (__nox_super_166_253 => {
   if (__nox_super_166_253 !== null)
     if (Object.setPrototypeOf) Object.setPrototypeOf(TestConstructorAndMethod, __nox_super_166_253);
     else TestConstructorAndMethod.__proto__ = __nox_super_166_253;
-  Object.defineProperty(TestConstructorAndMethod, 'prototype', { writable: false });
+  _lockPrototype(TestConstructorAndMethod);
   return TestConstructorAndMethod;
 })(
   (() => {
     'use strict';
     const _Class31 = function _Class31() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+      if (!new.target) _classCallError();
     };
     Object.defineProperty(_Class31.prototype, 'method', {
       value: Object.defineProperty(
@@ -16175,14 +16180,14 @@ let TestConstructorAndMethod = (__nox_super_166_253 => {
       writable: true,
       configurable: true,
     });
-    Object.defineProperty(_Class31, 'prototype', { writable: false });
+    _lockPrototype(_Class31);
     return _Class31;
   })(),
 );
 let TestMultipleMethods = (__nox_super_255_323 => {
   'use strict';
   const TestMultipleMethods = function TestMultipleMethods() {
-    if (!new.target) throw new TypeError('Cannot call a class as a function');
+    if (!new.target) _classCallError();
     var _this = _construct(
       Object.getPrototypeOf(TestMultipleMethods),
       arguments,
@@ -16205,13 +16210,13 @@ let TestMultipleMethods = (__nox_super_255_323 => {
   if (__nox_super_255_323 !== null)
     if (Object.setPrototypeOf) Object.setPrototypeOf(TestMultipleMethods, __nox_super_255_323);
     else TestMultipleMethods.__proto__ = __nox_super_255_323;
-  Object.defineProperty(TestMultipleMethods, 'prototype', { writable: false });
+  _lockPrototype(TestMultipleMethods);
   return TestMultipleMethods;
 })(
   (() => {
     'use strict';
     const _Class36 = function _Class36() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+      if (!new.target) _classCallError();
     };
     Object.defineProperty(_Class36.prototype, 'm1', {
       value: Object.defineProperty(
@@ -16241,7 +16246,7 @@ let TestMultipleMethods = (__nox_super_255_323 => {
       writable: true,
       configurable: true,
     });
-    Object.defineProperty(_Class36, 'prototype', { writable: false });
+    _lockPrototype(_Class36);
     return _Class36;
   })(),
 );`,

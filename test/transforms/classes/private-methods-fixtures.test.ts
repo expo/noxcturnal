@@ -328,16 +328,10 @@ expect(new oldA().getA).toBe(oldA);`,
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
 let A = (() => {
   'use strict';
-  var _getA = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_A_getA');
+  var _getA = _classPrivateFieldLooseKey('__private_A_getA');
   function _initialize() {
     Object.defineProperty(this, _getA, {
       get: function () {
@@ -608,16 +602,10 @@ expect(foo).toBe(2);`,
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
 let C = (() => {
   'use strict';
-  var _a = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_C_a');
+  var _a = _classPrivateFieldLooseKey('__private_C_a');
   function _initialize() {
     /* before get a */
     Object.defineProperty(this, _a, {
@@ -3794,16 +3782,10 @@ expect(new oldA().getA()).toBe(oldA);`,
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
 let A = (() => {
   'use strict';
-  var _getA = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_A_getA');
+  var _getA = _classPrivateFieldLooseKey('__private_A_getA');
   var _privateMethod = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     return A;
@@ -4524,16 +4506,10 @@ let Cl = (() => {
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
 let C = (() => {
   'use strict';
-  var _a = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_C_a');
+  var _a = _classPrivateFieldLooseKey('__private_C_a');
   /* before a */
   var _privateMethod = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -6327,16 +6303,10 @@ let Cl = (() => {
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
 let C = (() => {
   'use strict';
-  var _a = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_C_a');
+  var _a = _classPrivateFieldLooseKey('__private_C_a');
   /* before a */
   var _privateMethod = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -8139,16 +8109,10 @@ let Cl = (() => {
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
 let C = (() => {
   'use strict';
-  var _a = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_C_a');
+  var _a = _classPrivateFieldLooseKey('__private_C_a');
   const C = function C() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
   };

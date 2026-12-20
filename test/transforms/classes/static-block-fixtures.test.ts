@@ -1226,17 +1226,11 @@ expect(Foo.foo).toBe(42);`,
 expect(Foo.foo).toBe(true);
 `,
     filename: 'exec.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
 var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let Foo = (() => {
   'use strict';
-  var _bar = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_bar');
+  var _bar = _classPrivateFieldLooseKey('__private_Foo_bar');
   const Foo = function Foo() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
   };

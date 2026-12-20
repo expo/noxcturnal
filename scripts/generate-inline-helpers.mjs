@@ -187,6 +187,10 @@ const adapterBundles = {
     adapter:
       'var _superReference={set:function(base,key,receiver,value){return _superReference2.set(base,key,value,receiver,true)}};',
   },
+  INLINE_CLASS_PRIVATE_KEY_HELPER: callable(
+    'classPrivateFieldLooseKey',
+    '_classPrivateFieldLooseKey',
+  ),
   INLINE_DESTRUCTURING_ALL_HELPER: callable('toConsumableArray', '_toConsumableArray'),
   INLINE_CLASS_PRIVATE_HELPERS: {
     roots: ['classPrivateFieldLooseBase', 'classPrivateFieldLooseKey'],

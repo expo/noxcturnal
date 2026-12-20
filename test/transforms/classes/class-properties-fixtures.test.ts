@@ -28150,20 +28150,12 @@ expect(method_shadowed()()).toBe(3);`,
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
 const f = (() => {
   'use strict';
-  var _method_shadowed = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey(
-    '__private_Foo_method_shadowed',
-  );
-  var _method = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_method');
-  var _bar = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_bar');
+  var _method_shadowed = _classPrivateFieldLooseKey('__private_Foo_method_shadowed');
+  var _method = _classPrivateFieldLooseKey('__private_Foo_method');
+  var _bar = _classPrivateFieldLooseKey('__private_Foo_bar');
   var _privateMethod17 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     return Foo;

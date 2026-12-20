@@ -6,20 +6,107 @@ use crate::preflight::helpers::GeneratedHelperFragment;
 use crate::preflight::helpers::{GeneratedFactory, GeneratedSource};
 #[derive(Clone, Copy)]
 pub(crate) enum CustomHelper {
+    DefineMethod,
+    InheritClass,
+    ClassCallError,
+    MethodConstructError,
     IteratorResult,
     LegacyDecorate,
     LegacyDecorateParam,
     RestArgs,
+    FinishConstructor,
+    LockPrototype,
+    DefineField,
+    DefinePrivate,
+    DefineAccessor,
+    ComputedName,
+    GetHasOwn,
 }
 #[cfg(test)]
 pub(crate) const LOCAL_HELPERS: &[CustomHelper] = &[
+    CustomHelper::DefineMethod,
+    CustomHelper::InheritClass,
+    CustomHelper::ClassCallError,
+    CustomHelper::MethodConstructError,
     CustomHelper::IteratorResult,
     CustomHelper::LegacyDecorate,
     CustomHelper::LegacyDecorateParam,
     CustomHelper::RestArgs,
+    CustomHelper::FinishConstructor,
+    CustomHelper::LockPrototype,
+    CustomHelper::DefineField,
+    CustomHelper::DefinePrivate,
+    CustomHelper::DefineAccessor,
+    CustomHelper::ComputedName,
+    CustomHelper::GetHasOwn,
 ];
 pub(crate) const fn custom_helper_spec(helper: CustomHelper) -> CustomHelperSpec {
     match helper {
+        CustomHelper::DefineMethod => CustomHelperSpec {
+            name: "_defineMethod",
+            owner: "class lowering",
+            rationale: "Babel createClass batches descriptors and locks the prototype before subsequent definitions",
+            behavioral_tests: &["shared class helpers preserve class semantics"],
+            compact: r#"function _defineMethod(t,e,i,r){Object.defineProperty(t,e,{value:Object.defineProperty(i,"name",{value:r===void 0?e:r,configurable:!0}),writable:!0,configurable:!0})}"#,
+            pretty: r#"function _defineMethod(target, key, method, name) {
+	Object.defineProperty(target, key, {
+		value: Object.defineProperty(method, "name", {
+			value: name === void 0 ? key : name,
+			configurable: true
+		}),
+		writable: true,
+		configurable: true
+	});
+}
+"#,
+            globals: &["Object"],
+        },
+        CustomHelper::InheritClass => CustomHelperSpec {
+            name: "_inheritClass",
+            owner: "class lowering",
+            rationale: "Defer prototype locking and retain Function.prototype for extends null",
+            behavioral_tests: &["shared class helpers preserve class semantics"],
+            compact: r#"function _inheritClass(e,t){"use strict";if(t!==null&&typeof t!="function")throw new TypeError("Super expression must either be null or a function");e.prototype=Object.create(t&&t.prototype,{constructor:{value:e,writable:!0,configurable:!0}}),t!==null&&(Object.setPrototypeOf?Object.setPrototypeOf(e,t):e.__proto__=t)}"#,
+            pretty: r#"function _inheritClass(child, parent) {
+	"use strict";
+	if (parent !== null && typeof parent !== "function") throw new TypeError("Super expression must either be null or a function");
+	child.prototype = Object.create(parent && parent.prototype, { constructor: {
+		value: child,
+		writable: true,
+		configurable: true
+	} });
+	if (parent !== null) {
+		if (Object.setPrototypeOf) Object.setPrototypeOf(child, parent);
+		else child.__proto__ = parent;
+	}
+}
+"#,
+            globals: &["Object", "TypeError"],
+        },
+        CustomHelper::ClassCallError => CustomHelperSpec {
+            name: "_classCallError",
+            owner: "class lowering",
+            rationale: "Babel instanceof checks do not implement new.target semantics",
+            behavioral_tests: &["shared class helpers preserve class semantics"],
+            compact: r#"function _classCallError(){throw new TypeError("Cannot call a class as a function")}"#,
+            pretty: r#"function _classCallError() {
+	throw new TypeError("Cannot call a class as a function");
+}
+"#,
+            globals: &["TypeError"],
+        },
+        CustomHelper::MethodConstructError => CustomHelperSpec {
+            name: "_methodConstructError",
+            owner: "class lowering",
+            rationale: "Babel instanceof checks do not implement new.target semantics",
+            behavioral_tests: &["shared class helpers preserve class semantics"],
+            compact: r#"function _methodConstructError(){throw new TypeError("Class methods cannot be invoked with 'new'")}"#,
+            pretty: r#"function _methodConstructError() {
+	throw new TypeError("Class methods cannot be invoked with 'new'");
+}
+"#,
+            globals: &["TypeError"],
+        },
         CustomHelper::IteratorResult => CustomHelperSpec {
             name: "_iteratorResult",
             owner: "async iterator result validation",
@@ -79,6 +166,113 @@ pub(crate) const fn custom_helper_spec(helper: CustomHelper) -> CustomHelperSpec
 }
 "#,
             globals: &[],
+        },
+        CustomHelper::FinishConstructor => CustomHelperSpec {
+            name: "_finishConstructor",
+            owner: "class lowering",
+            rationale: "Validate the result with native typeof and check the receiver after continuation evaluation",
+            behavioral_tests: &["frequent derived returns and field definitions"],
+            compact: r#"function _finishConstructor(e,n){if(n!==void 0){if(typeof n=="object"&&n!==null||typeof n=="function")return n;throw new TypeError("Derived constructors may only return object or undefined")}if(e===void 0)throw new ReferenceError("this hasn't been initialised - super() hasn't been called");return e}"#,
+            pretty: r#"function _finishConstructor(receiver, result) {
+	if (result !== void 0) {
+		if (typeof result === "object" && result !== null || typeof result === "function") return result;
+		throw new TypeError("Derived constructors may only return object or undefined");
+	}
+	if (receiver === void 0) throw new ReferenceError("this hasn't been initialised - super() hasn't been called");
+	return receiver;
+}
+"#,
+            globals: &["ReferenceError", "TypeError"],
+        },
+        CustomHelper::LockPrototype => CustomHelperSpec {
+            name: "_lockPrototype",
+            owner: "class lowering",
+            rationale: "Lock after definitions and before static initialization",
+            behavioral_tests: &["frequent derived returns and field definitions"],
+            compact: r#"function _lockPrototype(e){Object.defineProperty(e,"prototype",{writable:!1})}"#,
+            pretty: r#"function _lockPrototype(cls) {
+	Object.defineProperty(cls, "prototype", { writable: false });
+}
+"#,
+            globals: &["Object"],
+        },
+        CustomHelper::DefineField => CustomHelperSpec {
+            name: "_defineField",
+            owner: "class lowering",
+            rationale: "Babel defineProperty can invoke a proxy has trap or an inherited setter",
+            behavioral_tests: &["frequent derived returns and field definitions"],
+            compact: r#"function _defineField(e,r,t){Object.defineProperty(e,r,{value:t,enumerable:!0,configurable:!0,writable:!0})}"#,
+            pretty: r#"function _defineField(target, key, value) {
+	Object.defineProperty(target, key, {
+		value,
+		enumerable: true,
+		configurable: true,
+		writable: true
+	});
+}
+"#,
+            globals: &["Object"],
+        },
+        CustomHelper::DefinePrivate => CustomHelperSpec {
+            name: "_definePrivate",
+            owner: "class lowering",
+            rationale: "Loose private keys require non-enumerable definitions",
+            behavioral_tests: &["frequent derived returns and field definitions"],
+            compact: r#"function _definePrivate(t,i,e,r){Object.defineProperty(t,i,r?{value:e,writable:!0}:{value:e})}"#,
+            pretty: r#"function _definePrivate(target, key, value, writable) {
+	Object.defineProperty(target, key, writable ? {
+		value,
+		writable: true
+	} : { value });
+}
+"#,
+            globals: &["Object"],
+        },
+        CustomHelper::DefineAccessor => CustomHelperSpec {
+            name: "_defineAccessor",
+            owner: "class lowering",
+            rationale: "Omitting the complementary accessor preserves its descriptor",
+            behavioral_tests: &["frequent derived returns and field definitions"],
+            compact: r#"function _defineAccessor(r,t,e,c,u){Object.defineProperty(e,"name",{value:c,configurable:!0}),Object.defineProperty(r,t,u?{set:e,configurable:!0}:{get:e,configurable:!0})}"#,
+            pretty: r#"function _defineAccessor(target, key, fn, name, set) {
+	Object.defineProperty(fn, "name", {
+		value: name,
+		configurable: true
+	});
+	Object.defineProperty(target, key, set ? {
+		set: fn,
+		configurable: true
+	} : {
+		get: fn,
+		configurable: true
+	});
+}
+"#,
+            globals: &["Object"],
+        },
+        CustomHelper::ComputedName => CustomHelperSpec {
+            name: "_computedName",
+            owner: "class lowering",
+            rationale: "Native computed names preserve symbol internal descriptions",
+            behavioral_tests: &["frequent derived returns and field definitions"],
+            compact: r#"function _computedName(n){return typeof n=="symbol"?{[n]:function(){}}[n].name:String(n)}"#,
+            pretty: r#"function _computedName(key) {
+	return typeof key === "symbol" ? { [key]: function() {} }[key].name : String(key);
+}
+"#,
+            globals: &["String"],
+        },
+        CustomHelper::GetHasOwn => CustomHelperSpec {
+            name: "_getHasOwn",
+            owner: "class lowering",
+            rationale: "Resolve hasOwnProperty and its call method before evaluating the brand operand",
+            behavioral_tests: &["frequent derived returns and field definitions"],
+            compact: r#"function _getHasOwn(){return Object.prototype.hasOwnProperty}"#,
+            pretty: r#"function _getHasOwn() {
+	return Object.prototype.hasOwnProperty;
+}
+"#,
+            globals: &["Object"],
         },
     }
 }
@@ -1046,6 +1240,26 @@ pub static INLINE_CLASS_SUPER_SET_HELPER_DESCRIPTOR: GeneratedHelperFragment =
 } };
 "#,
             bindings: &["_superReference", "_superReference2"],
+            globals: &[],
+        },
+    };
+pub static INLINE_CLASS_PRIVATE_KEY_HELPER_DESCRIPTOR: GeneratedHelperFragment =
+    GeneratedHelperFragment {
+        roots: 1024,
+        babel_dependencies: &["classPrivateFieldLooseKey"],
+        direct: None,
+        inline: GeneratedSource {
+            compact: r#"var _classPrivateFieldLooseKey=__registry.classPrivateFieldLooseKey;"#,
+            pretty: r#"var _classPrivateFieldLooseKey = __registry.classPrivateFieldLooseKey;
+"#,
+            bindings: &["_classPrivateFieldLooseKey"],
+            globals: &[],
+        },
+        runtime: GeneratedSource {
+            compact: r#"var _classPrivateFieldLooseKey=require("@babel/runtime/helpers/classPrivateFieldLooseKey");"#,
+            pretty: r#"var _classPrivateFieldLooseKey = require("@babel/runtime/helpers/classPrivateFieldLooseKey");
+"#,
+            bindings: &["_classPrivateFieldLooseKey"],
             globals: &[],
         },
     };

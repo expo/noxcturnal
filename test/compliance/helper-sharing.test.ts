@@ -62,6 +62,9 @@ test('single inline requests omit unrelated helpers', () => {
   expect(
     compile('async function* g(){yield 1}', { transforms: { asyncGeneratorFunctions: true } }),
   ).not.toContain('asyncGeneratorDelegate');
+  expect(compile('class C{#m(){}}', { transforms: { privateMethods: true } })).not.toContain(
+    'classPrivateFieldLooseBase',
+  );
 });
 
 test('array patterns select only the required consumption modes', () => {
@@ -119,6 +122,50 @@ test('rest-heavy functions share copying while preserving arity and offsets', ()
   expect(out).toEqual([1, [1, 2], []]);
 });
 
+test('frequent derived returns and field definitions retain descriptor and receiver semantics', () => {
+  const source =
+    `class Base{set x(v){throw Error('setter')}}` +
+    Array.from(
+      { length: 12 },
+      (_, i) => `
+    class C${i} extends Base {x=4; #v=1; get v(){return this.#v} set v(x){this.#v=x} has(o){return #v in o}
+    constructor(value,skip){if(!skip)super();return value}}
+  `,
+    ).join('\n') +
+    `
+    const c=new C0();c.v=3;const other={};const errors=[];
+    for(const v of [null,1,undefined])try{new C2(v,true)}catch(e){errors.push(e.name)}
+    globalThis.out=[c.x,c.v,c.has(c),c.has(other),new C1(other,true)===other,errors,Object.keys(c),Object.getOwnPropertyDescriptor(C1,'prototype').writable];
+  `;
+  const { out } = execute(
+    source,
+    {
+      transforms: {
+        classes: true,
+        classProperties: { loose: false },
+        privateMethods: true,
+        privatePropertyInObject: true,
+      },
+    },
+    {},
+    'input.js',
+    code => {
+      expect(code.match(/Derived constructors may only return/g)).toHaveLength(1);
+      expect(code.match(/"prototype",\s*\{\s*writable/g)).toHaveLength(1);
+    },
+  );
+  expect(out).toEqual([
+    4,
+    3,
+    true,
+    false,
+    true,
+    ['TypeError', 'TypeError', 'ReferenceError'],
+    ['x'],
+    false,
+  ]);
+});
+
 test('inline structural and Oxc helpers coexist in ESM without CommonJS export markers', async () => {
   const code = compile(
     'export async function read([value]){return value}',
@@ -139,6 +186,27 @@ test('mixed array consumption shares inline dependencies', () => {
   expect(inlineFactoryCalls(code, 'unsupportedIterableToArray')).toHaveLength(1);
 });
 
+test('shared computed names preserve internal symbol descriptions', () => {
+  const source = `const keys=[Symbol(),Symbol(''),Symbol('named')];
+    const original=Object.getOwnPropertyDescriptor(Symbol.prototype,'description');
+    Object.defineProperty(Symbol.prototype,'description',{configurable:true,get(){throw Error('observable')}});
+    try {
+      class C {
+        ${Array.from({ length: 12 }, (_, i) => `[keys[${i % 3}]](){return ${i}}`).join('\n')}
+      }
+      globalThis.out=keys.map(k=>[C.prototype[k].name,new C()[k]()]);
+    }finally{Object.defineProperty(Symbol.prototype,'description',original)}`;
+  const { out } = execute(source, { transforms: { classes: true } }, {}, 'input.js', code => {
+    expect(code.match(/function _computedName\(/g)).toHaveLength(1);
+    expect(code.match(/function _defineMethod\(/g)).toHaveLength(1);
+  });
+  expect(out).toEqual([
+    ['', 9],
+    ['[]', 10],
+    ['[named]', 11],
+  ]);
+});
+
 test('the static-block name path uses native symbol naming for computed keys', () => {
   const source = `const key=Symbol(''); class C { static { this.x=1 } static [key]=()=>1 }
     globalThis.out=C[key].name;`;
@@ -150,6 +218,32 @@ test('the static-block name path uses native symbol naming for computed keys', (
     );
     expect(out).toBe('[]');
   }
+});
+
+test('field helpers keep defineProperty lookup before effectful initializers', () => {
+  const source = `
+    const define = Object.defineProperty;
+    function change() {
+      Object.defineProperty = () => { throw Error('late lookup') };
+      return 42;
+    }
+    class C {
+      ${Array.from({ length: 12 }, (_, i) => `a${i}=1;#b${i}=2;`).join('')}
+      last = change();
+    }
+    try { globalThis.out = new C().last } finally { Object.defineProperty = define }
+  `;
+  const { out } = execute(
+    source,
+    { transforms: { classes: true, classProperties: { loose: false }, privateMethods: true } },
+    {},
+    'input.js',
+    code => {
+      expect(code).toContain('function _defineField(');
+      expect(code).toContain('function _definePrivate(');
+    },
+  );
+  expect(out).toBe(42);
 });
 
 test.each([{ mode: 'inline' }, { ...runtime, version: '8.0.0' }] as const)(
@@ -272,4 +366,103 @@ test('rest copying preserves strict and sloppy writes in the same script', () =>
   const context = { out: undefined };
   runInNewContext(code, context);
   expect(context.out).toEqual(['TypeError', 0]);
+});
+
+test('brand checks look up hasOwnProperty before evaluating the right operand', () => {
+  const source = `
+    class C { #x;
+      ${Array.from({ length: 10 }, (_, i) => `m${i}(f){return #x in f()}`).join('\n')}
+    }
+    const c = new C(), has = Object.prototype.hasOwnProperty;
+    try {
+      globalThis.out = c.m0(() => { Object.prototype.hasOwnProperty = () => false; return c });
+    } finally { Object.prototype.hasOwnProperty = has }
+  `;
+  const code = compile(source, {
+    transforms: {
+      classes: true,
+      classProperties: { loose: true },
+      privateMethods: true,
+      privatePropertyInObject: true,
+    },
+  });
+  const context = { out: undefined };
+  runInNewContext(code, context);
+  expect(context.out).toBe(true);
+});
+
+test('with cannot intercept shared class or rest helpers in nested functions', () => {
+  const methods = Array.from({ length: 10 }, (_, i) => `m${i}(){return ${i}}`).join('\n');
+  const functions = Array.from({ length: 10 }, (_, i) => `function f${i}(...xs){return xs}`).join(
+    '\n',
+  );
+  const source = `
+    class Outside { ${methods} }
+    ${functions}
+    with ({_defineMethod(){throw Error('intercepted method')}, _restArgs(){throw Error('intercepted rest')}}) {
+      globalThis.make = function(...args) {
+        class Inside { ${methods} }
+        return [new Inside().m9(), args[0]];
+      };
+    }
+    globalThis.out = globalThis.make(42);
+  `;
+  const code = compile(source, { transforms: { classes: true, parameters: true } }, 'input.cjs');
+  expect(code).toContain('function _defineMethod(');
+  expect(code).toContain('function _restArgs(');
+  const context = { out: undefined };
+  runInNewContext(code, context);
+  expect(context.out).toEqual([9, 42]);
+});
+
+test.each([1, 10])('with keeps builtin lookups at the class site for %i fields', count => {
+  const source = `
+    const real = Object;
+    let writes = 0;
+    with ({Object:{defineProperty(target,key,desc){
+      if (desc.enumerable) writes++;
+      return real.defineProperty(target,key,desc);
+    }}}) {
+      class C { ${Array.from({ length: count }, (_, i) => `x${i}=1;`).join('')} }
+      new C();
+    }
+    globalThis.out = writes;
+  `;
+  const code = compile(
+    source,
+    { transforms: { classes: true, classProperties: { loose: false } } },
+    'input.cjs',
+  );
+  const context = { out: undefined };
+  runInNewContext(code, context);
+  expect(context.out).toBe(count);
+});
+
+test('with keeps derived construction and private brand checks local above the sharing threshold', () => {
+  const source = `
+    class Base {}
+    const intercepted = () => { throw Error('intercepted class helper') };
+    with ({_inheritClass:intercepted, _getHasOwn:intercepted}) {
+      ${Array.from({ length: 10 }, (_, i) => `class C${i} extends Base { #x; has(o){return #x in o} }`).join('\n')}
+      const c = new C0();
+      globalThis.out = [c instanceof Base, c.has(c), c.has(new C9())];
+    }
+  `;
+  const code = compile(
+    source,
+    {
+      transforms: {
+        classes: true,
+        classProperties: { loose: true },
+        privateMethods: true,
+        privatePropertyInObject: true,
+      },
+    },
+    'input.cjs',
+  );
+  expect(code).not.toContain('function _inheritClass(');
+  expect(code).not.toContain('function _getHasOwn(');
+  const context = { out: undefined };
+  runInNewContext(code, context);
+  expect(context.out).toEqual([true, true, false]);
 });
