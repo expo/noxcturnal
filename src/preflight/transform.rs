@@ -1163,7 +1163,10 @@ fn transform_with_function_map(
                     Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
                 }
             };
-            block_scoping_invalidated = plan.invalidates_scoping();
+            // A standalone block-scoping pass has no later transform reading
+            // binding names. Read-only writes still introduce fresh references.
+            block_scoping_invalidated = plan.has_read_only_writes()
+                || (plan.invalidates_scoping() && requires_pipeline_beyond_block_scoping(&options));
             let requests = block_scoping::run(
                 allocator,
                 &mut program,
@@ -1767,12 +1770,15 @@ fn validate_option_ownership(options: &NativePreflightOptions) -> Result<()> {
 }
 
 fn requires_generic_pipeline(options: &NativePreflightOptions) -> bool {
+    options.block_scoping == Some(true) || requires_pipeline_beyond_block_scoping(options)
+}
+
+fn requires_pipeline_beyond_block_scoping(options: &NativePreflightOptions) -> bool {
     options.react_compiler == Some(true)
         || options.react_refresh == Some(true)
         || options.typescript.is_some()
         || options.jsx.is_some()
         || [
-            options.block_scoping,
             options.classes,
             options.legacy_decorators,
             options.destructuring,

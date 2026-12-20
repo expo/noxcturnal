@@ -1787,10 +1787,14 @@ pub(super) struct BlockScopingPlan {
 }
 
 impl BlockScopingPlan {
+    pub(super) fn has_read_only_writes(&self) -> bool {
+        !self.const_write_expressions.is_empty()
+    }
+
     pub(super) fn invalidates_scoping(&self) -> bool {
         self.hoists_bindings
             || !self.binding_renames.is_empty()
-            || !self.const_write_expressions.is_empty()
+            || self.has_read_only_writes()
     }
 }
 
