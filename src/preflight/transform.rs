@@ -2747,6 +2747,41 @@ fn protect_helper_globals<'a>(
         generated_references: &'s FxHashSet<Address>,
         inner_class: Option<oxc_semantic::SymbolId>,
     }
+    impl<'a> Renamer<'a, '_> {
+        // Property initialization performs NamedEvaluation without introducing
+        // a self-binding or changing the lexical environment of an arrow.
+        fn preserve_name(&self, init: &mut Expression<'a>, name: &'a str) {
+            if init
+                .get_inner_expression()
+                .is_anonymous_function_definition()
+            {
+                let ast = AstBuilder::new(self.allocator);
+                let span = init.span();
+                let property = oxc_ast::ast::ObjectPropertyKind::new_object_property(
+                    span,
+                    oxc_ast::ast::PropertyKind::Init,
+                    PropertyKey::new_static_identifier(span, name, ast.builder()),
+                    init.take_in(&ast),
+                    false,
+                    false,
+                    false,
+                    ast.builder(),
+                );
+                let object = Expression::new_object_expression(
+                    span,
+                    oxc_allocator::Vec::from_array_in([property], &ast),
+                    ast.builder(),
+                );
+                *init = Expression::new_static_member_expression(
+                    span,
+                    object,
+                    oxc_ast::ast::IdentifierName::new(span, name, ast.builder()),
+                    false,
+                    ast.builder(),
+                );
+            }
+        }
+    }
     impl<'a> VisitMut<'a> for Renamer<'a, '_> {
         fn visit_class(&mut self, class: &mut Class<'a>) {
             let previous = self.inner_class;
@@ -2757,6 +2792,32 @@ fn protect_helper_globals<'a>(
             }
             walk_mut::walk_class(self, class);
             self.inner_class = previous;
+        }
+        fn visit_variable_declarator(&mut self, decl: &mut VariableDeclarator<'a>) {
+            if let oxc_ast::ast::BindingPattern::BindingIdentifier(id) = &decl.id
+                && id
+                    .symbol_id
+                    .get()
+                    .is_some_and(|symbol| self.renames.contains_key(&symbol))
+                && let Some(init) = &mut decl.init
+            {
+                self.preserve_name(init, id.name.as_str());
+            }
+            walk_mut::walk_variable_declarator(self, decl);
+        }
+        fn visit_assignment_expression(
+            &mut self,
+            expr: &mut oxc_ast::ast::AssignmentExpression<'a>,
+        ) {
+            if (expr.operator.is_assign() || expr.operator.is_logical())
+                && let oxc_ast::ast::AssignmentTarget::AssignmentTargetIdentifier(id) = &expr.left
+                && let Some(reference) = id.reference_id.get()
+                && let Some(symbol) = self.scoping.get_reference(reference).symbol_id()
+                && self.renames.contains_key(&symbol)
+            {
+                self.preserve_name(&mut expr.right, id.name.as_str());
+            }
+            walk_mut::walk_assignment_expression(self, expr);
         }
         fn visit_binding_identifier(&mut self, id: &mut oxc_ast::ast::BindingIdentifier<'a>) {
             if let Some(symbol) = id.symbol_id.get()

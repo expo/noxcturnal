@@ -633,3 +633,41 @@ test.each(['inline', 'runtime'] as const)(
     await expect(context.result).resolves.toEqual([true, 'authored', 42]);
   },
 );
+
+test.each(['() => 1', 'function () {}', 'class {}'])(
+  'hoisted helper collisions preserve the inferred name of %s',
+  async initializer => {
+    const code = compile(
+      `{ const require = ${initializer}; globalThis.inferred = require.name; }
+       globalThis.result = (async () => 42)();`,
+      {
+        helpers: { mode: 'runtime', version: '7.23.9' },
+        injectedDependencies: 'require',
+        transforms: { asyncFunctions: true, blockScoping: true },
+      },
+    );
+    expect(code).not.toContain('const require');
+    expect(code).not.toContain('catch');
+    const context = { require, inferred: undefined, result: undefined };
+    runInNewContext(code, context);
+    expect(context.inferred).toBe('require');
+    await expect(context.result).resolves.toBe(42);
+  },
+);
+
+test('assignments preserve inferred names and live references after a helper rename', async () => {
+  const code = compile(
+    `{ let Promise;
+       Promise = function () { return Promise; };
+       globalThis.saved = Promise;
+       Promise = 9;
+     }
+     globalThis.result = (async () => 42)();`,
+    { transforms: { asyncFunctions: true, blockScoping: true }, helpers: { mode: 'inline' } },
+  );
+  const context = { saved: () => 0, result: undefined };
+  runInNewContext(code, context);
+  expect(context.saved.name).toBe('Promise');
+  expect(context.saved()).toBe(9);
+  await expect(context.result).resolves.toBe(42);
+});
