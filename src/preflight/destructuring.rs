@@ -24,7 +24,8 @@ use oxc_syntax::operator::{AssignmentOperator, BinaryOperator};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::generated::inline_helpers::{
-    INLINE_DESTRUCTURING_ITER_HELPER_DESCRIPTOR, INLINE_DESTRUCTURING_LOOSE_REST_HELPER_DESCRIPTOR,
+    INLINE_DESTRUCTURING_ALL_HELPER_DESCRIPTOR, INLINE_DESTRUCTURING_ITER_HELPER_DESCRIPTOR,
+    INLINE_DESTRUCTURING_LOOSE_REST_HELPER_DESCRIPTOR,
     INLINE_DESTRUCTURING_OBJECT_HELPER_DESCRIPTOR, INLINE_DESTRUCTURING_REST_HELPER_DESCRIPTOR,
     INLINE_EXTENDS_HELPER_DESCRIPTOR, INLINE_TO_PROPERTY_KEY_HELPER_DESCRIPTOR,
 };
@@ -268,14 +269,12 @@ pub(super) fn prepare_ast(
     let mut reserved = PlanningReservations::new(super::reserved_names(semantic.scoping()));
     let mut helper_names = HelperNames {
         iter: reserve("_toArray", &mut reserved),
-        iter_runtime: reserve("_toArray2", &mut reserved),
+        all: reserve("_toConsumableArray", &mut reserved),
         object: reserve("_objectDestructuringEmpty", &mut reserved),
         object_runtime: reserve("_objectDestructuringEmpty2", &mut reserved),
         rest: reserve("_objectWithoutProperties", &mut reserved),
-        rest_runtime: reserve("_objectWithoutProperties2", &mut reserved),
         copy: String::new(),
         property_key: String::new(),
-        property_key_runtime: String::new(),
     };
     let mut declarations: FxHashMap<Address, AstDeclaratorPlan> = FxHashMap::default();
     let mut catches = FxHashMap::default();
@@ -382,17 +381,20 @@ pub(super) fn prepare_ast(
     }
     if helper_usage.property_key {
         helper_names.property_key = reserve("_toPropertyKey", &mut reserved);
-        helper_names.property_key_runtime = reserve("_toPropertyKey2", &mut reserved);
     }
     let mut helper_requests = CustomHelperRequests::default();
     if helper_usage.iter {
         helper_requests.materialize_generated(
             &INLINE_DESTRUCTURING_ITER_HELPER_DESCRIPTOR,
             inline_helpers,
-            &[
-                ("_toArray", &helper_names.iter),
-                ("_toArray2", &helper_names.iter_runtime),
-            ],
+            &[("_slicedToArray", &helper_names.iter)],
+        );
+    }
+    if helper_usage.all {
+        helper_requests.materialize_generated(
+            &INLINE_DESTRUCTURING_ALL_HELPER_DESCRIPTOR,
+            inline_helpers,
+            &[("_toConsumableArray", &helper_names.all)],
         );
     }
     if helper_usage.object {
@@ -422,19 +424,13 @@ pub(super) fn prepare_ast(
         helper_requests.materialize_generated(
             descriptor,
             inline_helpers,
-            &[
-                ("_objectWithoutProperties", &helper_names.rest),
-                ("_objectWithoutProperties2", &helper_names.rest_runtime),
-            ],
+            &[("_objectWithoutProperties", &helper_names.rest)],
         );
         if helper_usage.property_key {
             helper_requests.materialize_generated(
                 &INLINE_TO_PROPERTY_KEY_HELPER_DESCRIPTOR,
                 inline_helpers,
-                &[
-                    ("_toPropertyKey", &helper_names.property_key),
-                    ("_toPropertyKey2", &helper_names.property_key_runtime),
-                ],
+                &[("_toPropertyKey", &helper_names.property_key)],
             );
         }
     }
@@ -719,19 +715,15 @@ impl<'a> DestructuringDeclaratorLowerer<'a> {
                 let pattern = pattern.unbox();
                 let array = reserve("_arr", reserved);
                 let element_count = pattern.elements.len();
-                let converted = self.call(
-                    anchor,
-                    &self.helper_names.iter,
-                    [
-                        value,
-                        self.number(anchor, element_count),
-                        oxc_ast::ast::Expression::new_boolean_literal(
-                            anchor,
-                            pattern.rest.is_some(),
-                            self.ast().builder(),
-                        ),
-                    ],
-                );
+                let converted = if pattern.rest.is_some() {
+                    self.call(anchor, &self.helper_names.all, [value])
+                } else {
+                    self.call(
+                        anchor,
+                        &self.helper_names.iter,
+                        [value, self.number(anchor, element_count)],
+                    )
+                };
                 output.push(self.assign_name(anchor, &array, converted));
                 for (index, element) in pattern.elements.into_iter().enumerate() {
                     if let Some(element) = element {
@@ -875,19 +867,15 @@ impl<'a> DestructuringDeclaratorLowerer<'a> {
                 let pattern = pattern.unbox();
                 let array = reserve("_arr", reserved);
                 let element_count = pattern.elements.len();
-                let converted = self.call(
-                    anchor,
-                    &self.helper_names.iter,
-                    [
-                        value,
-                        self.number(anchor, element_count),
-                        oxc_ast::ast::Expression::new_boolean_literal(
-                            anchor,
-                            pattern.rest.is_some(),
-                            self.ast().builder(),
-                        ),
-                    ],
-                );
+                let converted = if pattern.rest.is_some() {
+                    self.call(anchor, &self.helper_names.all, [value])
+                } else {
+                    self.call(
+                        anchor,
+                        &self.helper_names.iter,
+                        [value, self.number(anchor, element_count)],
+                    )
+                };
                 output.push(self.declarator(anchor, kind, &array, Some(converted)));
                 for (index, element) in pattern.elements.into_iter().enumerate() {
                     if let Some(element) = element {
@@ -1485,19 +1473,18 @@ fn ast_eligible_declarator(
 #[derive(Default)]
 struct HelperNames {
     iter: String,
-    iter_runtime: String,
+    all: String,
     object: String,
     object_runtime: String,
     rest: String,
-    rest_runtime: String,
     copy: String,
     property_key: String,
-    property_key_runtime: String,
 }
 
 #[derive(Default)]
 struct HelperUsage {
     iter: bool,
+    all: bool,
     object: bool,
     rest: bool,
     copy: bool,
@@ -1516,7 +1503,8 @@ fn plan_binding_names(
             plan_binding_names(&pattern.left, reserved, helpers);
         }
         BindingPattern::ArrayPattern(pattern) => {
-            helpers.iter = true;
+            helpers.iter |= pattern.rest.is_none();
+            helpers.all |= pattern.rest.is_some();
             reserve("_arr", reserved);
             for element in pattern.elements.iter().flatten() {
                 plan_binding_names(element, reserved, helpers);
@@ -1557,7 +1545,8 @@ fn plan_assignment_names(
 ) {
     match target {
         AssignmentTarget::ArrayAssignmentTarget(pattern) => {
-            helpers.iter = true;
+            helpers.iter |= pattern.rest.is_none();
+            helpers.all |= pattern.rest.is_some();
             reserve("_arr", reserved);
             for element in pattern.elements.iter().flatten() {
                 plan_assignment_maybe_names(element, reserved, helpers);
@@ -1760,14 +1749,22 @@ mod tests {
         assert_eq!(plan.declarations.len(), 1);
         let (changed, requests) = run_ast(&allocator, &mut program, plan).unwrap();
         assert!(changed);
-        let mut names = Vec::new();
-        let mut fragments = Vec::new();
         let runtime_policy =
             crate::preflight::helpers::RuntimeHelperPolicy::parse(Some("7.29.7")).unwrap();
-        requests.extend_into(&mut names, &mut fragments, false, Some(&runtime_policy));
-        assert!(names.contains(&"slicedToArray"));
+        let emitted = requests
+            .emit(
+                Default::default(),
+                &mut Default::default(),
+                crate::preflight::helpers::EmissionOptions {
+                    policy: Some(&runtime_policy),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert!(emitted.names.contains("slicedToArray"));
         assert!(
-            fragments
+            emitted
+                .fragments
                 .concat()
                 .contains("require(\"@babel/runtime/helpers/slicedToArray\")")
         );
@@ -1808,15 +1805,23 @@ mod tests {
         let plan = prepare_ast(&semantic.semantic, false, true, true).unwrap();
         let (changed, requests) = run_ast(&allocator, &mut program, plan).unwrap();
         assert!(changed);
-        let mut names = Vec::new();
-        let mut fragments = Vec::new();
         let runtime_policy =
             crate::preflight::helpers::RuntimeHelperPolicy::parse(Some("7.29.7")).unwrap();
-        requests.extend_into(&mut names, &mut fragments, false, Some(&runtime_policy));
-        assert!(names.contains(&"objectWithoutPropertiesLoose"));
-        assert!(!names.contains(&"objectWithoutProperties"));
+        let emitted = requests
+            .emit(
+                Default::default(),
+                &mut Default::default(),
+                crate::preflight::helpers::EmissionOptions {
+                    policy: Some(&runtime_policy),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert!(emitted.names.contains("objectWithoutPropertiesLoose"));
+        assert!(!emitted.names.contains("objectWithoutProperties"));
         assert!(
-            fragments
+            emitted
+                .fragments
                 .concat()
                 .contains("require(\"@babel/runtime/helpers/objectWithoutPropertiesLoose\")")
         );

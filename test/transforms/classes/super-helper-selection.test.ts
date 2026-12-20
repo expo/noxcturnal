@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { expect, test } from 'vitest';
-import { compile } from '../../compliance/runtime';
+import { compile, inlineFactoryCalls } from '../../compliance/runtime';
 
 const require = createRequire(import.meta.url);
 const cases = [
@@ -82,13 +82,11 @@ for (const mode of ['inline', 'runtime'] as const) {
     new Function('require', 'globalThis', code)(require, context);
     expect(context.result).toBe(entry.expected);
     for (const helper of ['get', 'set'] as const) {
-      // Each inline bundle has a named factory for each Babel dependency.
-      // Runtime mode must likewise import each helper only once.
-      const pattern =
+      const calls =
         mode === 'runtime'
-          ? new RegExp(`@babel/runtime/helpers/${helper}["']`, 'g')
-          : new RegExp(`\\b${helper}:\\s*function\\s*\\([^,()]+,[^,()]+\\)`, 'g');
-      expect(code.match(pattern) ?? []).toHaveLength(entry[helper] ? 1 : 0);
+          ? (code.match(new RegExp(`@babel/runtime/helpers/${helper}["']`, 'g')) ?? [])
+          : inlineFactoryCalls(code, helper);
+      expect(calls).toHaveLength(entry[helper] ? 1 : 0);
     }
     if (entry.set) expect(code).not.toMatch(/\b_get2\b/);
     const accessor = ['compound', 'logical assignment', 'update', 'destructuring target'].includes(

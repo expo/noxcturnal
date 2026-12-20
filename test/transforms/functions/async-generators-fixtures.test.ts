@@ -31,207 +31,81 @@ return test();
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (r, n) {
+    var t = r.OverloadYield;
+    function a(i) {
+      return new t(i, 0);
+    }
+    ((r[n] = a), (r[n].__esModule = !0), (r[n].default = r[n]));
+  })(c, 'awaitAsyncGenerator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
+  return { awaitAsyncGenerator: c.awaitAsyncGenerator, wrapAsyncGenerator: c.wrapAsyncGenerator };
 })();
 (function () {
   function createAsyncGenerator() {
@@ -294,207 +168,81 @@ return test();
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (r, n) {
+    var t = r.OverloadYield;
+    function a(i) {
+      return new t(i, 0);
+    }
+    ((r[n] = a), (r[n].__esModule = !0), (r[n].default = r[n]));
+  })(c, 'awaitAsyncGenerator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
+  return { awaitAsyncGenerator: c.awaitAsyncGenerator, wrapAsyncGenerator: c.wrapAsyncGenerator };
 })();
 class C {
   g() {
@@ -534,207 +282,81 @@ class C {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (r, n) {
+    var t = r.OverloadYield;
+    function a(i) {
+      return new t(i, 0);
+    }
+    ((r[n] = a), (r[n].__esModule = !0), (r[n].default = r[n]));
+  })(c, 'awaitAsyncGenerator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
+  return { awaitAsyncGenerator: c.awaitAsyncGenerator, wrapAsyncGenerator: c.wrapAsyncGenerator };
 })();
 class C {
   #g() {
@@ -793,207 +415,81 @@ return main().then(() => {
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (r, n) {
+    var t = r.OverloadYield;
+    function a(i) {
+      return new t(i, 0);
+    }
+    ((r[n] = a), (r[n].__esModule = !0), (r[n].default = r[n]));
+  })(c, 'awaitAsyncGenerator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
+  return { awaitAsyncGenerator: c.awaitAsyncGenerator, wrapAsyncGenerator: c.wrapAsyncGenerator };
 })();
 (function () {
   'use strict';
@@ -1048,207 +544,81 @@ return main().then(() => {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (r, n) {
+    var t = r.OverloadYield;
+    function a(i) {
+      return new t(i, 0);
+    }
+    ((r[n] = a), (r[n].__esModule = !0), (r[n].default = r[n]));
+  })(c, 'awaitAsyncGenerator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
+  return { awaitAsyncGenerator: c.awaitAsyncGenerator, wrapAsyncGenerator: c.wrapAsyncGenerator };
 })();
 function agf() {
   return _agf.apply(this, arguments);
@@ -1287,207 +657,81 @@ function _agf() {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (r, n) {
+    var t = r.OverloadYield;
+    function a(i) {
+      return new t(i, 0);
+    }
+    ((r[n] = a), (r[n].__esModule = !0), (r[n].default = r[n]));
+  })(c, 'awaitAsyncGenerator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
+  return { awaitAsyncGenerator: c.awaitAsyncGenerator, wrapAsyncGenerator: c.wrapAsyncGenerator };
 })();
 /* @__PURE__ */ (function () {
   var _agf = babelHelpers.wrapAsyncGenerator(function* () {
@@ -1528,207 +772,81 @@ function _agf() {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (r, n) {
+    var t = r.OverloadYield;
+    function a(i) {
+      return new t(i, 0);
+    }
+    ((r[n] = a), (r[n].__esModule = !0), (r[n].default = r[n]));
+  })(c, 'awaitAsyncGenerator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
+  return { awaitAsyncGenerator: c.awaitAsyncGenerator, wrapAsyncGenerator: c.wrapAsyncGenerator };
 })();
 ({
   g() {
@@ -1768,207 +886,81 @@ function _agf() {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (r, n) {
+    var t = r.OverloadYield;
+    function a(i) {
+      return new t(i, 0);
+    }
+    ((r[n] = a), (r[n].__esModule = !0), (r[n].default = r[n]));
+  })(c, 'awaitAsyncGenerator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
+  return { awaitAsyncGenerator: c.awaitAsyncGenerator, wrapAsyncGenerator: c.wrapAsyncGenerator };
 })();
 class C {
   static g() {
@@ -2008,207 +1000,81 @@ class C {
 }`,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (r, n) {
+    var t = r.OverloadYield;
+    function a(i) {
+      return new t(i, 0);
+    }
+    ((r[n] = a), (r[n].__esModule = !0), (r[n].default = r[n]));
+  })(c, 'awaitAsyncGenerator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
+  return { awaitAsyncGenerator: c.awaitAsyncGenerator, wrapAsyncGenerator: c.wrapAsyncGenerator };
 })();
 function fn() {
   return _fn.apply(this, arguments);
@@ -2270,207 +1136,81 @@ return main().then(() => {
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (r, n) {
+    var t = r.OverloadYield;
+    function a(i) {
+      return new t(i, 0);
+    }
+    ((r[n] = a), (r[n].__esModule = !0), (r[n].default = r[n]));
+  })(c, 'awaitAsyncGenerator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
+  return { awaitAsyncGenerator: c.awaitAsyncGenerator, wrapAsyncGenerator: c.wrapAsyncGenerator };
 })();
 (function () {
   'use strict';
@@ -2522,206 +1262,162 @@ return main().then(() => {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (t, o) {
+    var a = t.OverloadYield;
+    function l(u) {
+      var e = {},
+        r = !1;
+      function i(n, f) {
+        return (
+          (r = !0),
+          (f = new Promise(function (d) {
+            d(u[n](f));
+          })),
+          { done: !1, value: new a(f, 1) }
+        );
+      }
+      return (
+        (e[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
+          return this;
+        }),
+        (e.next = function (n) {
+          return r ? ((r = !1), n) : i('next', n);
+        }),
+        typeof u.throw == 'function' &&
+          (e.throw = function (n) {
+            if (r) throw ((r = !1), n);
+            return i('throw', n);
           }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
+        typeof u.return == 'function' &&
+          (e.return = function (n) {
+            return r ? ((r = !1), n) : i('return', n);
           }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+        e
+      );
+    }
+    ((t[o] = l), (t[o].__esModule = !0), (t[o].default = t[o]));
+  })(c, 'asyncGeneratorDelegate');
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
   return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
+    asyncGeneratorDelegate: c.asyncGeneratorDelegate,
+    asyncIterator: c.asyncIterator,
+    wrapAsyncGenerator: c.wrapAsyncGenerator,
   };
 })();
 function g() {
@@ -2758,207 +1454,58 @@ function _g() {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
-              }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+  var c = { __proto__: null };
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  return { asyncIterator: c.asyncIterator };
 })();
 function _iteratorResult(value) {
   if (Object(value) !== value) throw new TypeError('Iterator result is not an object');
@@ -3016,207 +1563,58 @@ async () => {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
-              }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+  var c = { __proto__: null };
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  return { asyncIterator: c.asyncIterator };
 })();
 function _iteratorResult(value) {
   if (Object(value) !== value) throw new TypeError('Iterator result is not an object');
@@ -3273,207 +1671,58 @@ async function foo() {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
-              }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+  var c = { __proto__: null };
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  return { asyncIterator: c.asyncIterator };
 })();
 function _iteratorResult(value) {
   if (Object(value) !== value) throw new TypeError('Iterator result is not an object');
@@ -3557,206 +1806,134 @@ return forEach(genAnswers(), function(val) { output += val.value })
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  (function (r, n) {
+    var t = r.OverloadYield;
+    function a(i) {
+      return new t(i, 0);
+    }
+    ((r[n] = a), (r[n].__esModule = !0), (r[n].default = r[n]));
+  })(c, 'awaitAsyncGenerator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
   return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
+    asyncIterator: c.asyncIterator,
+    awaitAsyncGenerator: c.awaitAsyncGenerator,
+    wrapAsyncGenerator: c.wrapAsyncGenerator,
   };
 })();
 (function () {
@@ -3841,206 +2018,134 @@ return forEach(genAnswers(), function(val) { output += val.value })
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  (function (r, n) {
+    var t = r.OverloadYield;
+    function a(i) {
+      return new t(i, 0);
+    }
+    ((r[n] = a), (r[n].__esModule = !0), (r[n].default = r[n]));
+  })(c, 'awaitAsyncGenerator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
   return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
+    asyncIterator: c.asyncIterator,
+    awaitAsyncGenerator: c.awaitAsyncGenerator,
+    wrapAsyncGenerator: c.wrapAsyncGenerator,
   };
 })();
 function g() {
@@ -4115,206 +2220,134 @@ return fn().next().then(result => {
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  (function (r, n) {
+    var t = r.OverloadYield;
+    function a(i) {
+      return new t(i, 0);
+    }
+    ((r[n] = a), (r[n].__esModule = !0), (r[n].default = r[n]));
+  })(c, 'awaitAsyncGenerator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
   return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
+    asyncIterator: c.asyncIterator,
+    awaitAsyncGenerator: c.awaitAsyncGenerator,
+    wrapAsyncGenerator: c.wrapAsyncGenerator,
   };
 })();
 (function () {
@@ -4389,206 +2422,134 @@ return fn().next().then(result => {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  (function (r, n) {
+    var t = r.OverloadYield;
+    function a(i) {
+      return new t(i, 0);
+    }
+    ((r[n] = a), (r[n].__esModule = !0), (r[n].default = r[n]));
+  })(c, 'awaitAsyncGenerator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
   return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
+    asyncIterator: c.asyncIterator,
+    awaitAsyncGenerator: c.awaitAsyncGenerator,
+    wrapAsyncGenerator: c.wrapAsyncGenerator,
   };
 })();
 function fn() {
@@ -4653,207 +2614,58 @@ function _fn() {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
-              }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+  var c = { __proto__: null };
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  return { asyncIterator: c.asyncIterator };
 })();
 function _iteratorResult(value) {
   if (Object(value) !== value) throw new TypeError('Iterator result is not an object');
@@ -4920,207 +2732,58 @@ return async function () {
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
-              }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+  var c = { __proto__: null };
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  return { asyncIterator: c.asyncIterator };
 })();
 function _iteratorResult(value) {
   if (Object(value) !== value) throw new TypeError('Iterator result is not an object');
@@ -5179,207 +2842,58 @@ function _iteratorResult(value) {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
-              }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+  var c = { __proto__: null };
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  return { asyncIterator: c.asyncIterator };
 })();
 function _iteratorResult(value) {
   if (Object(value) !== value) throw new TypeError('Iterator result is not an object');
@@ -5434,207 +2948,58 @@ function _iteratorResult(value) {
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
-              }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+  var c = { __proto__: null };
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  return { asyncIterator: c.asyncIterator };
 })();
 function _iteratorResult(value) {
   if (Object(value) !== value) throw new TypeError('Iterator result is not an object');
@@ -5692,207 +3057,58 @@ async () => {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
-              }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+  var c = { __proto__: null };
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  return { asyncIterator: c.asyncIterator };
 })();
 function _iteratorResult(value) {
   if (Object(value) !== value) throw new TypeError('Iterator result is not an object');
@@ -5981,207 +3197,58 @@ return Promise.all([
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
-              }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+  var c = { __proto__: null };
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  return { asyncIterator: c.asyncIterator };
 })();
 function _iteratorResult(value) {
   if (Object(value) !== value) throw new TypeError('Iterator result is not an object');
@@ -6292,207 +3359,58 @@ return async function () {
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
-              }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+  var c = { __proto__: null };
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  return { asyncIterator: c.asyncIterator };
 })();
 function _iteratorResult(value) {
   if (Object(value) !== value) throw new TypeError('Iterator result is not an object');
@@ -6586,207 +3504,58 @@ return async function () {
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
-              }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+  var c = { __proto__: null };
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  return { asyncIterator: c.asyncIterator };
 })();
 function _iteratorResult(value) {
   if (Object(value) !== value) throw new TypeError('Iterator result is not an object');
@@ -6866,207 +3635,81 @@ function _iteratorResult(value) {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (r, n) {
+    var t = r.OverloadYield;
+    function a(i) {
+      return new t(i, 0);
+    }
+    ((r[n] = a), (r[n].__esModule = !0), (r[n].default = r[n]));
+  })(c, 'awaitAsyncGenerator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
+  return { awaitAsyncGenerator: c.awaitAsyncGenerator, wrapAsyncGenerator: c.wrapAsyncGenerator };
 })();
 function g() {
   return _g.apply(this, arguments);
@@ -7108,207 +3751,81 @@ function _g() {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (r, n) {
+    var t = r.OverloadYield;
+    function a(i) {
+      return new t(i, 0);
+    }
+    ((r[n] = a), (r[n].__esModule = !0), (r[n].default = r[n]));
+  })(c, 'awaitAsyncGenerator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
+  return { awaitAsyncGenerator: c.awaitAsyncGenerator, wrapAsyncGenerator: c.wrapAsyncGenerator };
 })();
 function g() {
   return _g.apply(this, arguments);
@@ -7350,207 +3867,81 @@ function _g() {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (r, n) {
+    var t = r.OverloadYield;
+    function a(i) {
+      return new t(i, 0);
+    }
+    ((r[n] = a), (r[n].__esModule = !0), (r[n].default = r[n]));
+  })(c, 'awaitAsyncGenerator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
+  return { awaitAsyncGenerator: c.awaitAsyncGenerator, wrapAsyncGenerator: c.wrapAsyncGenerator };
 })();
 async function f() {
   await 1;
@@ -7595,207 +3986,58 @@ async function f() {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
-              }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+  var c = { __proto__: null };
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  return { asyncIterator: c.asyncIterator };
 })();
 function _iteratorResult(value) {
   if (Object(value) !== value) throw new TypeError('Iterator result is not an object');
@@ -7858,207 +4100,58 @@ async function main() {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
-              }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+  var c = { __proto__: null };
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  return { asyncIterator: c.asyncIterator };
 })();
 function _iteratorResult(value) {
   if (Object(value) !== value) throw new TypeError('Iterator result is not an object');
@@ -8113,207 +4206,74 @@ expect(ref.length).toBe(1);
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
-          }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
-          }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
-  return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
-  };
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
+  return { wrapAsyncGenerator: c.wrapAsyncGenerator };
 })();
 var ref = /* @__PURE__ */ (function () {
   var _ref = babelHelpers.wrapAsyncGenerator(function* (a) {});
@@ -8363,206 +4323,162 @@ return (async () => {
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (t, o) {
+    var a = t.OverloadYield;
+    function l(u) {
+      var e = {},
+        r = !1;
+      function i(n, f) {
+        return (
+          (r = !0),
+          (f = new Promise(function (d) {
+            d(u[n](f));
+          })),
+          { done: !1, value: new a(f, 1) }
+        );
+      }
+      return (
+        (e[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
+          return this;
+        }),
+        (e.next = function (n) {
+          return r ? ((r = !1), n) : i('next', n);
+        }),
+        typeof u.throw == 'function' &&
+          (e.throw = function (n) {
+            if (r) throw ((r = !1), n);
+            return i('throw', n);
           }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
+        typeof u.return == 'function' &&
+          (e.return = function (n) {
+            return r ? ((r = !1), n) : i('return', n);
           }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+        e
+      );
+    }
+    ((t[o] = l), (t[o].__esModule = !0), (t[o].default = t[o]));
+  })(c, 'asyncGeneratorDelegate');
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
   return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
+    asyncGeneratorDelegate: c.asyncGeneratorDelegate,
+    asyncIterator: c.asyncIterator,
+    wrapAsyncGenerator: c.wrapAsyncGenerator,
   };
 })();
 (function () {
@@ -8651,206 +4567,162 @@ return (async () => {
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (t, o) {
+    var a = t.OverloadYield;
+    function l(u) {
+      var e = {},
+        r = !1;
+      function i(n, f) {
+        return (
+          (r = !0),
+          (f = new Promise(function (d) {
+            d(u[n](f));
+          })),
+          { done: !1, value: new a(f, 1) }
+        );
+      }
+      return (
+        (e[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
+          return this;
+        }),
+        (e.next = function (n) {
+          return r ? ((r = !1), n) : i('next', n);
+        }),
+        typeof u.throw == 'function' &&
+          (e.throw = function (n) {
+            if (r) throw ((r = !1), n);
+            return i('throw', n);
           }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
+        typeof u.return == 'function' &&
+          (e.return = function (n) {
+            return r ? ((r = !1), n) : i('return', n);
           }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+        e
+      );
+    }
+    ((t[o] = l), (t[o].__esModule = !0), (t[o].default = t[o]));
+  })(c, 'asyncGeneratorDelegate');
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
   return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
+    asyncGeneratorDelegate: c.asyncGeneratorDelegate,
+    asyncIterator: c.asyncIterator,
+    wrapAsyncGenerator: c.wrapAsyncGenerator,
   };
 })();
 (function () {
@@ -8964,206 +4836,162 @@ return (async () => {
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (t, o) {
+    var a = t.OverloadYield;
+    function l(u) {
+      var e = {},
+        r = !1;
+      function i(n, f) {
+        return (
+          (r = !0),
+          (f = new Promise(function (d) {
+            d(u[n](f));
+          })),
+          { done: !1, value: new a(f, 1) }
+        );
+      }
+      return (
+        (e[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
+          return this;
+        }),
+        (e.next = function (n) {
+          return r ? ((r = !1), n) : i('next', n);
+        }),
+        typeof u.throw == 'function' &&
+          (e.throw = function (n) {
+            if (r) throw ((r = !1), n);
+            return i('throw', n);
           }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
+        typeof u.return == 'function' &&
+          (e.return = function (n) {
+            return r ? ((r = !1), n) : i('return', n);
           }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+        e
+      );
+    }
+    ((t[o] = l), (t[o].__esModule = !0), (t[o].default = t[o]));
+  })(c, 'asyncGeneratorDelegate');
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
   return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
+    asyncGeneratorDelegate: c.asyncGeneratorDelegate,
+    asyncIterator: c.asyncIterator,
+    wrapAsyncGenerator: c.wrapAsyncGenerator,
   };
 })();
 (function () {
@@ -9279,206 +5107,162 @@ return (async () => {
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (t, o) {
+    var a = t.OverloadYield;
+    function l(u) {
+      var e = {},
+        r = !1;
+      function i(n, f) {
+        return (
+          (r = !0),
+          (f = new Promise(function (d) {
+            d(u[n](f));
+          })),
+          { done: !1, value: new a(f, 1) }
+        );
+      }
+      return (
+        (e[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
+          return this;
+        }),
+        (e.next = function (n) {
+          return r ? ((r = !1), n) : i('next', n);
+        }),
+        typeof u.throw == 'function' &&
+          (e.throw = function (n) {
+            if (r) throw ((r = !1), n);
+            return i('throw', n);
           }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
+        typeof u.return == 'function' &&
+          (e.return = function (n) {
+            return r ? ((r = !1), n) : i('return', n);
           }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+        e
+      );
+    }
+    ((t[o] = l), (t[o].__esModule = !0), (t[o].default = t[o]));
+  })(c, 'asyncGeneratorDelegate');
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
   return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
+    asyncGeneratorDelegate: c.asyncGeneratorDelegate,
+    asyncIterator: c.asyncIterator,
+    wrapAsyncGenerator: c.wrapAsyncGenerator,
   };
 })();
 (function () {
@@ -9588,206 +5372,162 @@ return (async () => {
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (t, o) {
+    var a = t.OverloadYield;
+    function l(u) {
+      var e = {},
+        r = !1;
+      function i(n, f) {
+        return (
+          (r = !0),
+          (f = new Promise(function (d) {
+            d(u[n](f));
+          })),
+          { done: !1, value: new a(f, 1) }
+        );
+      }
+      return (
+        (e[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
+          return this;
+        }),
+        (e.next = function (n) {
+          return r ? ((r = !1), n) : i('next', n);
+        }),
+        typeof u.throw == 'function' &&
+          (e.throw = function (n) {
+            if (r) throw ((r = !1), n);
+            return i('throw', n);
           }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
+        typeof u.return == 'function' &&
+          (e.return = function (n) {
+            return r ? ((r = !1), n) : i('return', n);
           }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+        e
+      );
+    }
+    ((t[o] = l), (t[o].__esModule = !0), (t[o].default = t[o]));
+  })(c, 'asyncGeneratorDelegate');
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
   return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
+    asyncGeneratorDelegate: c.asyncGeneratorDelegate,
+    asyncIterator: c.asyncIterator,
+    wrapAsyncGenerator: c.wrapAsyncGenerator,
   };
 })();
 (function () {
@@ -9897,206 +5637,162 @@ return (async () => {
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (t, o) {
+    var a = t.OverloadYield;
+    function l(u) {
+      var e = {},
+        r = !1;
+      function i(n, f) {
+        return (
+          (r = !0),
+          (f = new Promise(function (d) {
+            d(u[n](f));
+          })),
+          { done: !1, value: new a(f, 1) }
+        );
+      }
+      return (
+        (e[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
+          return this;
+        }),
+        (e.next = function (n) {
+          return r ? ((r = !1), n) : i('next', n);
+        }),
+        typeof u.throw == 'function' &&
+          (e.throw = function (n) {
+            if (r) throw ((r = !1), n);
+            return i('throw', n);
           }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
+        typeof u.return == 'function' &&
+          (e.return = function (n) {
+            return r ? ((r = !1), n) : i('return', n);
           }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+        e
+      );
+    }
+    ((t[o] = l), (t[o].__esModule = !0), (t[o].default = t[o]));
+  })(c, 'asyncGeneratorDelegate');
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
   return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
+    asyncGeneratorDelegate: c.asyncGeneratorDelegate,
+    asyncIterator: c.asyncIterator,
+    wrapAsyncGenerator: c.wrapAsyncGenerator,
   };
 })();
 (function () {
@@ -10212,206 +5908,162 @@ return (async () => {
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (t, o) {
+    var a = t.OverloadYield;
+    function l(u) {
+      var e = {},
+        r = !1;
+      function i(n, f) {
+        return (
+          (r = !0),
+          (f = new Promise(function (d) {
+            d(u[n](f));
+          })),
+          { done: !1, value: new a(f, 1) }
+        );
+      }
+      return (
+        (e[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
+          return this;
+        }),
+        (e.next = function (n) {
+          return r ? ((r = !1), n) : i('next', n);
+        }),
+        typeof u.throw == 'function' &&
+          (e.throw = function (n) {
+            if (r) throw ((r = !1), n);
+            return i('throw', n);
           }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
+        typeof u.return == 'function' &&
+          (e.return = function (n) {
+            return r ? ((r = !1), n) : i('return', n);
           }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+        e
+      );
+    }
+    ((t[o] = l), (t[o].__esModule = !0), (t[o].default = t[o]));
+  })(c, 'asyncGeneratorDelegate');
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
   return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
+    asyncGeneratorDelegate: c.asyncGeneratorDelegate,
+    asyncIterator: c.asyncIterator,
+    wrapAsyncGenerator: c.wrapAsyncGenerator,
   };
 })();
 (function () {
@@ -10494,206 +6146,162 @@ return fn().next().then(result => {
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (t, o) {
+    var a = t.OverloadYield;
+    function l(u) {
+      var e = {},
+        r = !1;
+      function i(n, f) {
+        return (
+          (r = !0),
+          (f = new Promise(function (d) {
+            d(u[n](f));
+          })),
+          { done: !1, value: new a(f, 1) }
+        );
+      }
+      return (
+        (e[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
+          return this;
+        }),
+        (e.next = function (n) {
+          return r ? ((r = !1), n) : i('next', n);
+        }),
+        typeof u.throw == 'function' &&
+          (e.throw = function (n) {
+            if (r) throw ((r = !1), n);
+            return i('throw', n);
           }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
+        typeof u.return == 'function' &&
+          (e.return = function (n) {
+            return r ? ((r = !1), n) : i('return', n);
           }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+        e
+      );
+    }
+    ((t[o] = l), (t[o].__esModule = !0), (t[o].default = t[o]));
+  })(c, 'asyncGeneratorDelegate');
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
   return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
+    asyncGeneratorDelegate: c.asyncGeneratorDelegate,
+    asyncIterator: c.asyncIterator,
+    wrapAsyncGenerator: c.wrapAsyncGenerator,
   };
 })();
 (function () {
@@ -10739,206 +6347,162 @@ return fn().next().then(result => {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (t, o) {
+    var a = t.OverloadYield;
+    function l(u) {
+      var e = {},
+        r = !1;
+      function i(n, f) {
+        return (
+          (r = !0),
+          (f = new Promise(function (d) {
+            d(u[n](f));
+          })),
+          { done: !1, value: new a(f, 1) }
+        );
+      }
+      return (
+        (e[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
+          return this;
+        }),
+        (e.next = function (n) {
+          return r ? ((r = !1), n) : i('next', n);
+        }),
+        typeof u.throw == 'function' &&
+          (e.throw = function (n) {
+            if (r) throw ((r = !1), n);
+            return i('throw', n);
           }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
+        typeof u.return == 'function' &&
+          (e.return = function (n) {
+            return r ? ((r = !1), n) : i('return', n);
           }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+        e
+      );
+    }
+    ((t[o] = l), (t[o].__esModule = !0), (t[o].default = t[o]));
+  })(c, 'asyncGeneratorDelegate');
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
   return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
+    asyncGeneratorDelegate: c.asyncGeneratorDelegate,
+    asyncIterator: c.asyncIterator,
+    wrapAsyncGenerator: c.wrapAsyncGenerator,
   };
 })();
 function fn() {
@@ -10997,206 +6561,162 @@ return (async function () {
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var _ = {
-      OverloadYield: function (t, f) {
-        function c(s, a) {
-          ((this.v = s), (this.k = a));
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      awaitAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          return new c(a, 0);
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncGeneratorDelegate: function (t, f) {
-        var c = f('OverloadYield');
-        function s(a) {
-          var r = {},
-            e = !1;
-          function o(n, l) {
-            return (
-              (e = !0),
-              (l = new Promise(function (i) {
-                i(a[n](l));
-              })),
-              { done: !1, value: new c(l, 1) }
-            );
-          }
-          return (
-            (r[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
-              return this;
-            }),
-            (r.next = function (n) {
-              return e ? ((e = !1), n) : o('next', n);
-            }),
-            typeof a.throw == 'function' &&
-              (r.throw = function (n) {
-                if (e) throw ((e = !1), n);
-                return o('throw', n);
-              }),
-            typeof a.return == 'function' &&
-              (r.return = function (n) {
-                return e ? ((e = !1), n) : o('return', n);
-              }),
-            r
-          );
-        }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      asyncIterator: function (t, f) {
-        function c(a) {
-          var r,
-            e,
-            o,
-            n = 2;
-          for (
-            typeof Symbol != 'undefined' && ((e = Symbol.asyncIterator), (o = Symbol.iterator));
-            n--;
-          ) {
-            if (e && (r = a[e]) != null) return r.call(a);
-            if (o && (r = a[o]) != null) return new s(r.call(a));
-            ((e = '@@asyncIterator'), (o = '@@iterator'));
-          }
-          throw new TypeError('Object is not async iterable');
-        }
-        function s(a) {
-          function r(e) {
-            if (Object(e) !== e) return Promise.reject(new TypeError(e + ' is not an object.'));
-            var o = e.done;
-            return Promise.resolve(e.value).then(function (n) {
-              return { value: n, done: o };
-            });
-          }
-          return (
-            (s = function (o) {
-              ((this.s = o), (this.n = o.next));
-            }),
-            (s.prototype = {
-              s: null,
-              n: null,
-              next: function () {
-                return r(this.n.apply(this.s, arguments));
-              },
-              return: function (o) {
-                var n = this.s.return;
-                return n === void 0
-                  ? Promise.resolve({ value: o, done: !0 })
-                  : r(n.apply(this.s, arguments));
-              },
-              throw: function (o) {
-                var n = this.s.return;
-                return n === void 0 ? Promise.reject(o) : r(n.apply(this.s, arguments));
-              },
-            }),
-            new s(a)
-          );
-        }
-        ((t.exports = c), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-      wrapAsyncGenerator: function (t, f) {
-        var c = f('OverloadYield');
-        function s(r) {
-          return function () {
-            return new a(r.apply(this, arguments));
-          };
-        }
-        function a(r) {
-          var e, o;
-          function n(i, u) {
-            try {
-              var p = r[i](u),
-                y = p.value,
-                h = y instanceof c;
-              Promise.resolve(h ? y.v : y).then(
-                function (v) {
-                  if (h) {
-                    var w = i === 'return' && y.k ? i : 'next';
-                    if (!y.k || v.done) return n(w, v);
-                    v = r[w](v).value;
-                  }
-                  l(!!p.done, v);
-                },
-                function (v) {
-                  n('throw', v);
-                },
-              );
-            } catch (v) {
-              l(2, v);
-            }
-          }
-          function l(i, u) {
-            (i === 2 ? e.reject(u) : e.resolve({ value: u, done: i }),
-              (e = e.next) ? n(e.key, e.arg) : (o = null));
-          }
-          ((this._invoke = function (i, u) {
-            return new Promise(function (p, y) {
-              var h = { key: i, arg: u, resolve: p, reject: y, next: null };
-              o ? (o = o.next = h) : ((e = o = h), n(i, u));
-            });
+  var c = { __proto__: null };
+  (function (t, i) {
+    function f(n, r) {
+      ((this.v = n), (this.k = r));
+    }
+    ((t[i] = f), (t[i].__esModule = !0), (t[i].default = t[i]));
+  })(c, 'OverloadYield');
+  (function (t, o) {
+    var a = t.OverloadYield;
+    function l(u) {
+      var e = {},
+        r = !1;
+      function i(n, f) {
+        return (
+          (r = !0),
+          (f = new Promise(function (d) {
+            d(u[n](f));
+          })),
+          { done: !1, value: new a(f, 1) }
+        );
+      }
+      return (
+        (e[(typeof Symbol != 'undefined' && Symbol.iterator) || '@@iterator'] = function () {
+          return this;
+        }),
+        (e.next = function (n) {
+          return r ? ((r = !1), n) : i('next', n);
+        }),
+        typeof u.throw == 'function' &&
+          (e.throw = function (n) {
+            if (r) throw ((r = !1), n);
+            return i('throw', n);
           }),
-            typeof r.return != 'function' && (this.return = void 0));
-        }
-        ((a.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
-          function () {
-            return this;
+        typeof u.return == 'function' &&
+          (e.return = function (n) {
+            return r ? ((r = !1), n) : i('return', n);
           }),
-          (a.prototype.next = function (r) {
-            return this._invoke('next', r);
-          }),
-          (a.prototype.throw = function (r) {
-            return this._invoke('throw', r);
-          }),
-          (a.prototype.return = function (r) {
-            return this._invoke('return', r);
-          }),
-          (t.exports = s),
-          (t.exports.__esModule = !0),
-          (t.exports.default = t.exports));
-      },
-      asyncToGenerator: function (t, f) {
-        function c(a, r, e, o, n, l, i) {
-          try {
-            var u = a[l](i),
-              p = u.value;
-          } catch (y) {
-            return void e(y);
-          }
-          u.done ? r(p) : Promise.resolve(p).then(o, n);
-        }
-        function s(a) {
-          return function () {
-            var r = this,
-              e = arguments;
-            return new Promise(function (o, n) {
-              var l = a.apply(r, e);
-              function i(p) {
-                c(l, o, n, i, u, 'next', p);
+        e
+      );
+    }
+    ((t[o] = l), (t[o].__esModule = !0), (t[o].default = t[o]));
+  })(c, 'asyncGeneratorDelegate');
+  (function (i, s) {
+    function a(o) {
+      var e,
+        n,
+        t,
+        r = 2;
+      for (
+        typeof Symbol != 'undefined' && ((n = Symbol.asyncIterator), (t = Symbol.iterator));
+        r--;
+      ) {
+        if (n && (e = o[n]) != null) return e.call(o);
+        if (t && (e = o[t]) != null) return new u(e.call(o));
+        ((n = '@@asyncIterator'), (t = '@@iterator'));
+      }
+      throw new TypeError('Object is not async iterable');
+    }
+    function u(o) {
+      function e(n) {
+        if (Object(n) !== n) return Promise.reject(new TypeError(n + ' is not an object.'));
+        var t = n.done;
+        return Promise.resolve(n.value).then(function (r) {
+          return { value: r, done: t };
+        });
+      }
+      return (
+        (u = function (t) {
+          ((this.s = t), (this.n = t.next));
+        }),
+        (u.prototype = {
+          s: null,
+          n: null,
+          next: function () {
+            return e(this.n.apply(this.s, arguments));
+          },
+          return: function (t) {
+            var r = this.s.return;
+            return r === void 0
+              ? Promise.resolve({ value: t, done: !0 })
+              : e(r.apply(this.s, arguments));
+          },
+          throw: function (t) {
+            var r = this.s.return;
+            return r === void 0 ? Promise.reject(t) : e(r.apply(this.s, arguments));
+          },
+        }),
+        new u(o)
+      );
+    }
+    ((i[s] = a), (i[s].__esModule = !0), (i[s].default = i[s]));
+  })(c, 'asyncIterator');
+  (function (u, v) {
+    var h = u.OverloadYield;
+    function k(t) {
+      return function () {
+        return new f(t.apply(this, arguments));
+      };
+    }
+    function f(t) {
+      var e, a;
+      function c(n, o) {
+        try {
+          var l = t[n](o),
+            i = l.value,
+            s = i instanceof h;
+          Promise.resolve(s ? i.v : i).then(
+            function (r) {
+              if (s) {
+                var p = n === 'return' && i.k ? n : 'next';
+                if (!i.k || r.done) return c(p, r);
+                r = t[p](r).value;
               }
-              function u(p) {
-                c(l, o, n, i, u, 'throw', p);
-              }
-              i(void 0);
-            });
-          };
+              y(!!l.done, r);
+            },
+            function (r) {
+              c('throw', r);
+            },
+          );
+        } catch (r) {
+          y(2, r);
         }
-        ((t.exports = s), (t.exports.__esModule = !0), (t.exports.default = t.exports));
-      },
-    },
-    d = {};
-  function x(t) {
-    if (d[t]) return d[t].exports;
-    var f = (d[t] = { exports: {} });
-    return (_[t](f, x), f.exports);
-  }
+      }
+      function y(n, o) {
+        (n === 2 ? e.reject(o) : e.resolve({ value: o, done: n }),
+          (e = e.next) ? c(e.key, e.arg) : (a = null));
+      }
+      ((this._invoke = function (n, o) {
+        return new Promise(function (l, i) {
+          var s = { key: n, arg: o, resolve: l, reject: i, next: null };
+          a ? (a = a.next = s) : ((e = a = s), c(n, o));
+        });
+      }),
+        typeof t.return != 'function' && (this.return = void 0));
+    }
+    ((f.prototype[(typeof Symbol == 'function' && Symbol.asyncIterator) || '@@asyncIterator'] =
+      function () {
+        return this;
+      }),
+      (f.prototype.next = function (t) {
+        return this._invoke('next', t);
+      }),
+      (f.prototype.throw = function (t) {
+        return this._invoke('throw', t);
+      }),
+      (f.prototype.return = function (t) {
+        return this._invoke('return', t);
+      }),
+      (u[v] = k),
+      (u[v].__esModule = !0),
+      (u[v].default = u[v]));
+  })(c, 'wrapAsyncGenerator');
   return {
-    awaitAsyncGenerator: x('awaitAsyncGenerator'),
-    asyncGeneratorDelegate: x('asyncGeneratorDelegate'),
-    asyncIterator: x('asyncIterator'),
-    wrapAsyncGenerator: x('wrapAsyncGenerator'),
-    asyncToGenerator: x('asyncToGenerator'),
+    asyncGeneratorDelegate: c.asyncGeneratorDelegate,
+    asyncIterator: c.asyncIterator,
+    wrapAsyncGenerator: c.wrapAsyncGenerator,
   };
 })();
 function _iteratorResult(value) {

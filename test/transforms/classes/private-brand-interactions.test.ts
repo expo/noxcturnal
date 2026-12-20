@@ -30,8 +30,7 @@ test('lowers inherited private brands referenced from a static block', async () 
     function _classPrivateFieldLooseBase(e, s, a) {
       return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
     }
-    var _checkInRHS2 = { checkInRHS: _babelHelper3 },
-      _checkInRHS = _checkInRHS2.checkInRHS;
+    var _checkInRHS = _babelHelper3;
     export let Base = (() => {
       'use strict';
       var _value = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Base_value');

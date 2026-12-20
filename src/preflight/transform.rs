@@ -41,8 +41,8 @@ use crate::syntax::classification::source_type;
 
 use super::block_scoping;
 use super::helpers::{
-    CustomHelper, CustomHelperRequests, RuntimeAvailability, RuntimeHelperPolicy,
-    SourceNameReservations, compatibility_for_request, inline_helpers,
+    CustomHelper, CustomHelperRequests, EmissionOptions, InlineRegistry, RuntimeAvailability,
+    RuntimeHelperPolicy, SourceNameReservations, compatibility_for_request,
 };
 use super::object_spread;
 use super::optimize;
@@ -1393,11 +1393,6 @@ fn transform_with_function_map(
         }
         #[expect(deprecated)]
         let helper_requests: Vec<_> = transformed.helpers_used.into_iter().collect();
-        let helper_scope_names = transformed
-            .scoping
-            .symbol_names()
-            .map(str::to_owned)
-            .collect::<Vec<_>>();
         let oxc_codegen_only_transform_selected = options.explicit_resource_management
             == Some(true)
             || options.logical_assignment_operators == Some(true)
@@ -1458,83 +1453,56 @@ fn transform_with_function_map(
             None
         };
         let inject_imports = transform_options.injected_dependencies.unwrap_or(program.source_type.is_module());
-        let mut custom_helper_requests = Vec::new();
-        let mut custom_helper_fragments = Vec::new();
         let compact = options.compact.unwrap_or(false);
-        let mut helper_globals = structural_custom_helper_requests.extend_into(
-            &mut custom_helper_requests,
-            &mut custom_helper_fragments,
-            compact,
-            runtime_policy.as_ref(),
-        );
-        helper_globals.extend(destructuring_custom_helper_requests.extend_into(
-            &mut custom_helper_requests,
-            &mut custom_helper_fragments,
-            compact,
-            runtime_policy.as_ref(),
-        ));
-        helper_globals.extend(classes_custom_helper_requests.extend_into(
-            &mut custom_helper_requests,
-            &mut custom_helper_fragments,
-            compact,
-            runtime_policy.as_ref(),
-        ));
-        let unavailable_helpers = helper_requests
-            .iter()
-            .filter_map(|(helper, _)| {
-                let spec = compatibility_for_request(*helper, object_rest_loose)
-                    .expect("reachable Oxc helper has compatibility metadata");
-                (helper_mode == "inline"
-                    || runtime_policy
-                        .as_ref()
-                        .expect("runtime policy exists")
-                        .availability_for(spec)
-                        == RuntimeAvailability::Inline)
-                    .then_some(*helper)
-            })
-            .collect::<Vec<_>>();
-        let inline = if !unavailable_helpers.is_empty() {
-            match inline_helpers(
-                unavailable_helpers.iter().copied(),
-                helper_mode == "runtime"
-                    || (!object_rest_loose
-                        && unavailable_helpers.iter().all(|helper| {
-                            matches!(
-                                helper,
-                                oxc_transformer::Helper::ObjectWithoutProperties
-                                    | oxc_transformer::Helper::ObjectDestructuringEmpty
-                                    | oxc_transformer::Helper::Extends
-                            )
-                        })),
-            ) {
-                Ok(inline) => inline,
-                Err(reason) => return Ok(unsupported(&reason, [] as [String; 0])),
+        let mut requests = classes_custom_helper_requests;
+        requests.prepend(destructuring_custom_helper_requests);
+        requests.prepend(structural_custom_helper_requests);
+        let mut registry = InlineRegistry::default();
+        let mut contracts = Vec::with_capacity(helper_requests.len());
+        for (helper, _) in &helper_requests {
+            let Some(spec) = compatibility_for_request(*helper, object_rest_loose) else {
+                return Ok(fatal("helper-missing-contract", [helper.name()]));
+            };
+            let inline = runtime_policy.as_ref().is_none_or(|policy| {
+                policy.availability_for(spec) == RuntimeAvailability::Inline
+            });
+            if inline {
+                registry.include(1 << spec.ordinal);
             }
-        } else {
-            None
-        };
-        if let Some(inline) = &inline {
-            helper_globals.extend(inline.globals.iter().copied());
+            contracts.push((spec, inline));
         }
-        let mut helpers_used: Vec<String> = helper_requests
-            .iter()
-            .map(|(helper, _)| {
-                compatibility_for_request(*helper, object_rest_loose)
-                    .expect("reachable Oxc helper has compatibility metadata")
-                    .oxc_name
-                    .to_string()
-            })
-            .collect();
-        helpers_used.extend(custom_helper_requests.into_iter().map(str::to_string));
-        helpers_used.sort_unstable();
-        helpers_used.dedup();
         let oxc_runtime_loader = helper_mode == "runtime"
             && runtime_policy
                 .as_ref()
                 .is_some_and(RuntimeHelperPolicy::all_generated_available);
+        let mut reservations = SourceNameReservations::default();
+        if !requests.is_empty() || (!oxc_runtime_loader && !contracts.is_empty())
+            || (transformed.injected_requires && options.injected_dependencies.as_deref() == Some("require"))
+        {
+            reservations = SourceNameReservations::new(source);
+            reservations.include(transformed.scoping.symbol_names().map(str::to_owned));
+            reservations.include(requests.scope_names().map(str::to_owned));
+        }
+        let emission = EmissionOptions {
+            policy: runtime_policy.as_ref(),
+            compact,
+            share_runtime: inject_imports || options.injected_dependencies.as_deref() == Some("require"),
+            has_oxc_requests: !contracts.is_empty(),
+        };
+        let emitted = match requests.emit(registry, &mut reservations, emission) {
+            Ok(emitted) => emitted,
+            Err(reason) => return Ok(fatal(reason, ["missing inline registry for structural helper"])),
+        };
+        let mut helper_globals = emitted.globals;
+        let mut helpers_used: Vec<String> = contracts.iter()
+            .map(|(spec, _)| spec.oxc_name.to_string())
+            .collect();
+        helpers_used.extend(emitted.names.into_iter().map(str::to_string));
+        helpers_used.sort_unstable();
+        helpers_used.dedup();
         let mut inline_prefix = None;
         let materializes_helpers = (!oxc_runtime_loader && !helper_requests.is_empty())
-            || !custom_helper_fragments.is_empty();
+            || !emitted.fragments.is_empty();
         let protect_require = options.injected_dependencies.as_deref() == Some("require")
             && !inject_imports
             && (transformed.injected_requires || (helper_mode == "runtime" && materializes_helpers));
@@ -1542,12 +1510,6 @@ fn transform_with_function_map(
             helper_globals.insert("require");
         }
         if materializes_helpers {
-            let mut reservations = SourceNameReservations::new(source);
-            reservations.include(helper_scope_names);
-            let unavailable_names = unavailable_helpers
-                .iter()
-                .map(|helper| helper.name())
-                .collect::<rustc_hash::FxHashSet<_>>();
             let runtime_bindings = transformed.runtime_helper_bindings.iter()
                 .map(|(_, symbol)| *symbol).collect::<FxHashSet<_>>();
             let insertion = program.body.iter().take_while(|statement| {
@@ -1557,61 +1519,52 @@ fn transform_with_function_map(
             // Generated fragments are already formatted by our code generator.
             // Keep them opaque, as with Oxc's inline bundle. Runtime module
             // fragments still need parsing to convert requires into imports.
-            let custom_inline_prefix = (!compact
+            let custom_inline_prefix = ((!compact || (emitted.embedded && helper_mode == "inline"))
                 && (helper_mode == "inline" || !inject_imports)
                 && helper_requests.is_empty()
                 && insertion == 0)
-            .then(|| custom_helper_fragments.concat());
+            .then(|| emitted.fragments.concat());
             let mut declarations = if custom_inline_prefix.is_some() {
                 String::new()
             } else {
-                custom_helper_fragments.concat()
+                emitted.fragments.concat()
             };
             let mut replacements = Vec::new();
-            let fallback = (helper_mode == "runtime" && !unavailable_helpers.is_empty())
-                .then(|| reservations.reserve("babelHelpersFallback"));
-            for (helper, _) in helper_requests.iter().filter(|_| !oxc_runtime_loader) {
-                let spec = compatibility_for_request(*helper, object_rest_loose)
-                    .expect("reachable Oxc helper has compatibility metadata");
-                if unavailable_names.contains(helper.name()) {
+            let registry_binding = emitted.registry.as_ref().map(|decl| decl.binding.as_str());
+            let fallback = registry_binding.filter(|_| helper_mode == "runtime");
+            for (spec, inline) in contracts.into_iter().filter(|_| !oxc_runtime_loader) {
+                if inline {
                     replacements.push((spec.oxc_name, None));
-                } else if inject_imports {
-                    let binding = reservations.reserve(&format!(
-                        "_{}",
-                        helper.name().strip_suffix('2').unwrap_or(helper.name())
-                    ));
+                    continue;
+                }
+                let name = spec.oxc_name.strip_suffix('2').unwrap_or(spec.oxc_name);
+                let binding = reservations.reserve(&format!("_{name}"));
+                if inject_imports {
                     let _ = write!(
                         declarations,
                         "import {binding} from \"{helper_module}/helpers/{}\";",
                         spec.babel_path
                     );
-                    replacements.push((spec.oxc_name, Some(binding)));
                 } else {
-                    let binding = reservations.reserve(&format!(
-                        "_{}",
-                        helper.name().strip_suffix('2').unwrap_or(helper.name())
-                    ));
                     let _ = write!(
                         declarations,
                         "var {binding}=require(\"{helper_module}/helpers/{}\");",
                         spec.babel_path
                     );
-                    replacements.push((spec.oxc_name, Some(binding)));
+                }
+                replacements.push((spec.oxc_name, Some(binding)));
+            }
+            // The shared registry must precede any structural aliases, even
+            // for mixed runtime fallback where declarations enter the AST.
+            let inline_binding = registry_binding.filter(|_| helper_mode == "inline");
+            if let Some(decl) = &emitted.registry {
+                let (binding, code) = (&decl.binding, &decl.expression);
+                if fallback.is_some() && custom_inline_prefix.is_none() {
+                    declarations.insert_str(0, &format!("var {binding}={code};"));
+                } else {
+                    inline_prefix = Some(format!("var {binding}={code};\n"));
                 }
             }
-            if let (Some(inline), Some(fallback)) = (&inline, &fallback) {
-                let _ = write!(declarations, "var {fallback}={};", inline.prefix);
-            }
-            let inline_binding =
-                (helper_mode == "inline" && !helper_requests.is_empty() && !oxc_runtime_loader)
-                    .then(|| {
-                        let binding = reservations.reserve("babelHelpers");
-                        inline_prefix = Some(format!(
-                            "var {binding}={};\n",
-                            inline.as_ref().expect("inline helpers exist").prefix
-                        ));
-                        binding
-                    });
             if let Some(custom_prefix) = custom_inline_prefix.filter(|source| !source.is_empty()) {
                 let prefix = inline_prefix.get_or_insert_with(String::new);
                 prefix.push_str(&custom_prefix);
@@ -1673,21 +1626,19 @@ fn transform_with_function_map(
             if let Some(binding) = inline_binding {
                 InlineHelperRenamer {
                     references: &helper_references,
-                    binding: allocator.alloc_str(&binding),
+                    binding: allocator.alloc_str(binding),
                 }
                 .visit_program(&mut program);
             } else {
                 MixedHelperReferenceRewriter {
                     references: &helper_references,
                     allocator,
-                    fallback: fallback.as_deref(),
+                    fallback,
                     replacements: &replacements,
                 }
                 .visit_program(&mut program);
             }
         } else if protect_require {
-            let mut reservations = SourceNameReservations::new(source);
-            reservations.include(helper_scope_names);
             protect_helper_globals(allocator, &mut program, &helper_globals, &mut reservations, &transformed.scoping, &transformed.injected_dependency_references);
         }
         let (generated_code, codegen_layer) = render_program(

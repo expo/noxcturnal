@@ -13,79 +13,72 @@ export const fixtureCases = [
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 async function fn() {
   await 0;
@@ -137,79 +130,72 @@ using x = null;
     filename: 'input.js',
     output: `'use strict';
 var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 import { doSomething } from 'somewhere';
 export * from 'somewhere else';
@@ -264,79 +250,72 @@ try {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 try {
   var _usingCtx = babelHelpers.usingCtx();
@@ -369,79 +348,72 @@ try {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 for (const _x of it)
   try {
@@ -486,79 +458,72 @@ for (const _x of it)
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 function f() {
   switch (v) {
@@ -608,79 +573,72 @@ after;
     filename: 'input.mjs',
     output: `'use strict';
 var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 try {
   var _usingCtx = babelHelpers.usingCtx();
@@ -717,79 +675,72 @@ try {
     filename: 'input.js',
     output: `'use strict';
 var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 try {
   var _usingCtx = babelHelpers.usingCtx();
@@ -827,79 +778,72 @@ try {
     filename: 'input.js',
     output: `'use strict';
 var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 try {
   var _usingCtx = babelHelpers.usingCtx();
@@ -946,79 +890,72 @@ try {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 async function f() {
   switch (v) {
@@ -1067,79 +1004,72 @@ async function f() {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 try {
   var _usingCtx = babelHelpers.usingCtx();
@@ -1198,79 +1128,72 @@ try {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 let log = [];
 {
@@ -1310,79 +1233,72 @@ let log = [];
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 for (const _x of y)
   try {
@@ -1417,79 +1333,72 @@ for (const _x of y)
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 function fn() {
   try {
@@ -1525,79 +1434,72 @@ function fn() {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 if (test)
   try {
@@ -1667,79 +1569,72 @@ if (test)
 }`,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 try {
   var _usingCtx = babelHelpers.usingCtx();
@@ -1799,79 +1694,72 @@ try {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 try {
   var _usingCtx = babelHelpers.usingCtx();
@@ -1913,79 +1801,72 @@ let Symbol$dispose = Symbol.dispose || Symbol.for("Symbol.dispose");
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 let log = [];
 let Symbol$dispose = Symbol.dispose || Symbol.for('Symbol.dispose');
@@ -2029,79 +1910,72 @@ try {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 class A {
   static {
@@ -2140,79 +2014,72 @@ export { x, y };
     filename: 'input.mjs',
     output: `'use strict';
 var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 export { x, y };
 try {
@@ -2246,79 +2113,72 @@ export default class {}
     filename: 'input.mjs',
     output: `'use strict';
 var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 export { _default as default };
 try {
@@ -2352,79 +2212,72 @@ export default class C {}
     filename: 'input.mjs',
     output: `'use strict';
 var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 export { C as default };
 try {
@@ -2458,79 +2311,72 @@ export default doSomething();
     filename: 'input.mjs',
     output: `'use strict';
 var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 export { _default as default };
 try {
@@ -2564,79 +2410,72 @@ export default function fn() {}
     filename: 'input.mjs',
     output: `'use strict';
 var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 export default function fn() {}
 try {
@@ -2678,79 +2517,72 @@ expect(BO.self).toBe(BO);
     filename: 'exec.js',
     output: `'use strict';
 var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 export { A };
 export { B };
@@ -2804,79 +2636,72 @@ A = B = null;
     filename: 'input.js',
     output: `'use strict';
 var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 export { A };
 export { B };
@@ -2937,79 +2762,72 @@ using x = null;
     filename: 'input.mjs',
     output: `'use strict';
 var babelHelpers = (() => {
-  var y = {
-      usingCtx: function (n, l) {
-        function v() {
-          var b =
-              typeof SuppressedError == 'function'
-                ? SuppressedError
-                : function (t, r) {
-                    var e = Error();
-                    return ((e.name = 'SuppressedError'), (e.error = t), (e.suppressed = r), e);
-                  },
-            i = {},
-            u = [];
-          function d(t, r) {
-            if (r != null) {
-              if (Object(r) !== r)
-                throw new TypeError(
-                  'using declarations can only be used with objects, functions, null, or undefined.',
-                );
-              if (t) var e = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
-              if (e === void 0 && ((e = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), t))
-                var o = e;
-              if (typeof e != 'function') throw new TypeError('Object is not disposable.');
-              (o &&
-                (e = function () {
-                  try {
-                    o.call(r);
-                  } catch (f) {
-                    return Promise.reject(f);
-                  }
-                }),
-                u.push({ v: r, d: e, a: t }));
-            } else t && u.push({ d: r, a: t });
-            return r;
+  var c = { __proto__: null };
+  (function (s, i) {
+    function c() {
+      var d =
+          typeof SuppressedError == 'function'
+            ? SuppressedError
+            : function (e, r) {
+                var n = Error();
+                return ((n.name = 'SuppressedError'), (n.error = e), (n.suppressed = r), n);
+              },
+        u = {},
+        f = [];
+      function p(e, r) {
+        if (r != null) {
+          if (Object(r) !== r)
+            throw new TypeError(
+              'using declarations can only be used with objects, functions, null, or undefined.',
+            );
+          if (e) var n = r[Symbol.asyncDispose || Symbol.for('Symbol.asyncDispose')];
+          if (n === void 0 && ((n = r[Symbol.dispose || Symbol.for('Symbol.dispose')]), e))
+            var o = n;
+          if (typeof n != 'function') throw new TypeError('Object is not disposable.');
+          (o &&
+            (n = function () {
+              try {
+                o.call(r);
+              } catch (l) {
+                return Promise.reject(l);
+              }
+            }),
+            f.push({ v: r, d: n, a: e }));
+        } else e && f.push({ d: r, a: e });
+        return r;
+      }
+      return {
+        e: u,
+        u: p.bind(null, !1),
+        a: p.bind(null, !0),
+        d: function () {
+          var r,
+            n = this.e,
+            o = 0;
+          function t() {
+            for (; (r = f.pop());)
+              try {
+                if (!r.a && o === 1) return ((o = 0), f.push(r), Promise.resolve().then(t));
+                if (r.d) {
+                  var a = r.d.call(r.v);
+                  if (r.a) return ((o |= 2), Promise.resolve(a).then(t, l));
+                } else o |= 1;
+              } catch (b) {
+                return l(b);
+              }
+            if (o === 1) return n !== u ? Promise.reject(n) : Promise.resolve();
+            if (n !== u) throw n;
           }
-          return {
-            e: i,
-            u: d.bind(null, !1),
-            a: d.bind(null, !0),
-            d: function () {
-              var r,
-                e = this.e,
-                o = 0;
-              function s() {
-                for (; (r = u.pop());)
-                  try {
-                    if (!r.a && o === 1) return ((o = 0), u.push(r), Promise.resolve().then(s));
-                    if (r.d) {
-                      var c = r.d.call(r.v);
-                      if (r.a) return ((o |= 2), Promise.resolve(c).then(s, f));
-                    } else o |= 1;
-                  } catch (h) {
-                    return f(h);
-                  }
-                if (o === 1) return e !== i ? Promise.reject(e) : Promise.resolve();
-                if (e !== i) throw e;
-              }
-              function f(c) {
-                return ((e = e !== i ? new b(c, e) : c), s());
-              }
-              return s();
-            },
-          };
-        }
-        ((n.exports = v), (n.exports.__esModule = !0), (n.exports.default = n.exports));
-      },
-    },
-    p = {};
-  function a(n) {
-    if (p[n]) return p[n].exports;
-    var l = (p[n] = { exports: {} });
-    return (y[n](l, a), l.exports);
-  }
-  return { usingCtx: a('usingCtx') };
+          function l(a) {
+            return ((n = n !== u ? new d(a, n) : a), t());
+          }
+          return t();
+        },
+      };
+    }
+    ((s[i] = c), (s[i].__esModule = !0), (s[i].default = s[i]));
+  })(c, 'usingCtx');
+  return { usingCtx: c.usingCtx };
 })();
 import { doSomething } from 'somewhere';
 export * from 'somewhere else';

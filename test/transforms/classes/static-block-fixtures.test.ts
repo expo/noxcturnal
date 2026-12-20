@@ -1233,8 +1233,7 @@ expect(Foo.foo).toBe(true);
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let Foo = (() => {
   'use strict';
   var _bar = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_bar');

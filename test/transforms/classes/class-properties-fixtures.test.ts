@@ -28041,11 +28041,11 @@ const f = (() => {
   );
   var _method = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_method');
   var _bar = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_bar');
-  var _privateMethod23 = function () {
+  var _privateMethod20 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     return Foo;
   };
-  var _privateMethod22 = function () {
+  var _privateMethod19 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     return function inner() {
       return Foo;
@@ -28082,8 +28082,8 @@ const f = (() => {
     configurable: true,
   });
   Object.defineProperty(Foo, 'prototype', { writable: false });
-  Object.defineProperty(Foo, _bar, { value: _privateMethod23 });
-  Object.defineProperty(Foo, _method, { value: _privateMethod22 });
+  Object.defineProperty(Foo, _bar, { value: _privateMethod20 });
+  Object.defineProperty(Foo, _method, { value: _privateMethod19 });
   Object.defineProperty(Foo, _method_shadowed, { value: _privateMethod });
   return Foo;
 })();
@@ -28164,11 +28164,11 @@ const f = (() => {
   );
   var _method = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_method');
   var _bar = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_bar');
-  var _privateMethod20 = function () {
+  var _privateMethod17 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     return Foo;
   };
-  var _privateMethod19 = function () {
+  var _privateMethod16 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     return function inner() {
       return Foo;
@@ -28186,8 +28186,8 @@ const f = (() => {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
   };
   Object.defineProperty(Foo, 'prototype', { writable: false });
-  Object.defineProperty(Foo, _bar, { value: _privateMethod20 });
-  Object.defineProperty(Foo, _method, { value: _privateMethod19 });
+  Object.defineProperty(Foo, _bar, { value: _privateMethod17 });
+  Object.defineProperty(Foo, _method, { value: _privateMethod16 });
   Object.defineProperty(Foo, _method_shadowed, { value: _privateMethod });
   return Foo;
 })();`,
@@ -32153,11 +32153,11 @@ let A = (() => {
   var _field = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_A_field');
   var _getter = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_A_getter');
   var _method = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_A_method');
-  var _privateMethod18 = function () {
+  var _privateMethod15 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
   };
   function _initialize() {
-    Object.defineProperty(this, _method, { value: _privateMethod18 });
+    Object.defineProperty(this, _method, { value: _privateMethod15 });
     Object.defineProperty(this, _getter, {
       get: function () {
         if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");

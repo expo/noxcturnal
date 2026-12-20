@@ -79,7 +79,6 @@ pub(super) fn run<'a>(
 ) -> Result<(bool, CustomHelperRequests), RegexpFailure> {
     let mut source_names = SourceNameReservations::new(source);
     let named_helper = source_names.reserve("_wrapRegExp");
-    let named_runtime = source_names.reserve("_wrapRegExp2");
     let mut pass = RegexpLowerer {
         ast: AstBuilder::new(allocator),
         unicode: options.unicode,
@@ -101,10 +100,7 @@ pub(super) fn run<'a>(
         requests.materialize_generated(
             &INLINE_REGEXP_NAMED_CAPTURE_HELPER_DESCRIPTOR,
             options.inline_helpers,
-            &[
-                ("_wrapRegExp", &named_helper),
-                ("_wrapRegExp2", &named_runtime),
-            ],
+            &[("_wrapRegExp", &named_helper)],
         );
     }
     Ok((pass.changed, requests))

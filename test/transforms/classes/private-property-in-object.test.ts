@@ -20,8 +20,7 @@ test('lowers private property checks', async () => {
     function _classPrivateFieldLooseBase(e, s, a) {
       return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
     }
-    var _checkInRHS2 = { checkInRHS: _babelHelper3 },
-      _checkInRHS = _checkInRHS2.checkInRHS;
+    var _checkInRHS = _babelHelper3;
     export let Counter = (() => {
       'use strict';
       var _value = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Counter_value');

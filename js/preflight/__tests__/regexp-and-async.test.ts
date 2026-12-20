@@ -386,8 +386,19 @@ test('focused runtime adapters expose and validate canonical Babel dependencies'
   );
   assert.equal(current.status, 'complete');
   assert.match(current.code, /require\("@babel\/runtime\/helpers\/slicedToArray"\)/);
-  assert.match(current.code, /require\("@babel\/runtime\/helpers\/toConsumableArray"\)/);
-  assert.deepEqual(current.metadata.nativeHelpers, ['slicedToArray', 'toConsumableArray']);
+  assert.doesNotMatch(current.code, /require\("@babel\/runtime\/helpers\/toConsumableArray"\)/);
+  assert.deepEqual(current.metadata.nativeHelpers, ['slicedToArray']);
+  const mixed = transform(
+    'var [value]=input;var [...all]=other;',
+    'fixture.js',
+    pipeline(
+      { destructuring: true },
+      { mode: 'runtime', moduleName: '@babel/runtime', version: '7.29.7' },
+    ),
+  );
+  assert.equal(mixed.status, 'complete');
+  assert.match(mixed.code, /require\("@babel\/runtime\/helpers\/toConsumableArray"\)/);
+  assert.deepEqual(mixed.metadata.nativeHelpers, ['slicedToArray', 'toConsumableArray']);
 
   const old = transform(
     'var [value] = input;',

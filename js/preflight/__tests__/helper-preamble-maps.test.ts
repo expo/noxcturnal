@@ -106,7 +106,7 @@ for (const [compact, spread] of [
     for (const helper of [
       ...(spread ? ['var babelHelpers'] : []),
       'var _objectDestructuringEmpty2',
-      'function _objectWithoutProperties(',
+      'var _objectWithoutProperties',
     ]) {
       const offset = result.code.indexOf(helper);
       expect(offset).toBeGreaterThan(0);

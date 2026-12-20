@@ -7,92 +7,51 @@ use rustc_hash::FxHashSet;
 use semver::Version;
 
 use crate::generated::inline_helpers::{
-    INLINE_ASYNC_HELPERS as GENERATED_INLINE_ASYNC_HELPERS,
-    INLINE_ASYNC_TO_GENERATOR as GENERATED_INLINE_ASYNC_TO_GENERATOR,
-    INLINE_OBJECT_HELPERS as GENERATED_INLINE_OBJECT_HELPERS,
-    INLINE_OXC_CLASS_FEATURE_HELPERS as GENERATED_INLINE_CLASS_FEATURE_HELPERS,
-    INLINE_USING_CTX as GENERATED_INLINE_USING_CTX,
+    BABEL_HELPER_COMPATIBILITY, FACTORIES, INLINE_EXTENDS_HELPER_DESCRIPTOR, REGISTRY_MIDDLE,
+    REGISTRY_PREFIX, REGISTRY_SUFFIX,
 };
 
 /// Babel-owned compatibility metadata emitted from the pinned `@babel/helpers`.
 pub(crate) struct GeneratedHelperCompatibility {
     pub ordinal: u8,
+    pub factories: u64,
     pub name: &'static str,
     pub runtime_path: &'static str,
     pub min_version: &'static str,
     pub export_shape: &'static str,
 }
 
-pub(crate) struct GeneratedInlineRoot {
-    pub name: &'static str,
+pub(crate) struct GeneratedFactory {
+    pub source: &'static str,
+    pub globals: &'static [&'static str],
+}
+
+pub(crate) struct GeneratedSource {
+    pub bindings: &'static [&'static str],
+    pub pretty: &'static str,
     pub compact: &'static str,
     pub globals: &'static [&'static str],
 }
 
 /// Generator-owned support code and all metadata needed to materialize it.
 pub(crate) struct GeneratedHelperFragment {
-    pub inline_compact: &'static str,
-    pub inline_pretty: &'static str,
-    pub runtime_compact: &'static str,
-    pub runtime_pretty: &'static str,
-    pub inline_bindings: &'static [&'static str],
-    pub runtime_bindings: &'static [&'static str],
-    pub inline_globals: &'static [&'static str],
-    pub runtime_globals: &'static [&'static str],
+    pub roots: u64,
+    pub direct: Option<GeneratedSource>,
+    pub inline: GeneratedSource,
+    pub runtime: GeneratedSource,
     pub babel_dependencies: &'static [&'static str],
 }
 
-#[derive(Clone, Copy)]
-pub(super) enum CustomHelper {
-    IteratorResult,
-    LegacyDecorate,
-    LegacyDecorateParam,
-}
+pub(super) use crate::generated::inline_helpers::{CustomHelper, custom_helper_spec};
 
-pub(super) struct CustomHelperSpec {
+pub(crate) struct CustomHelperSpec {
     pub name: &'static str,
     pub owner: &'static str,
     pub rationale: &'static str,
     pub behavioral_tests: &'static [&'static str],
-    compact: &'static str,
-    pretty: &'static str,
-    binding: &'static str,
-    globals: &'static [&'static str],
-}
-
-pub(super) const fn custom_helper_spec(helper: CustomHelper) -> CustomHelperSpec {
-    match helper {
-        CustomHelper::IteratorResult => CustomHelperSpec {
-            name: "_iteratorResult",
-            owner: "async iterator result validation",
-            rationale: "Oxc async-iterator lowering requires object-shape validation; Babel runtime has no equivalent helper",
-            behavioral_tests: &["generated_async_iterator_results_are_validated"],
-            compact: "function _iteratorResult(value){if(Object(value)!==value)throw new TypeError('Iterator result is not an object');return value}\n",
-            pretty: "function _iteratorResult(value) {\n  if (Object(value) !== value) throw new TypeError('Iterator result is not an object');\n  return value;\n}\n",
-            binding: "_iteratorResult",
-            globals: &["Object", "TypeError"],
-        },
-        CustomHelper::LegacyDecorate => CustomHelperSpec {
-            name: "_decorate",
-            owner: "legacy TypeScript decorators",
-            rationale: "Babel runtime decorate implements a different decorators ABI",
-            behavioral_tests: &["legacy_decorators"],
-            compact: "function _decorate(e,t,r,n){var o=arguments.length,a=o<3?t:n===null?n=Object.getOwnPropertyDescriptor(t,r):n,l;for(var c=e.length-1;c>=0;c--)if(l=e[c])a=(o<3?l(a):o>3?l(t,r,a):l(t,r))||a;return o>3&&a&&Object.defineProperty(t,r,a),a}",
-            pretty: "function _decorate(decorators, target, key, descriptor) {\n  var argumentCount = arguments.length;\n  var result = argumentCount < 3 ? target : descriptor === null ? descriptor = Object.getOwnPropertyDescriptor(target, key) : descriptor;\n  var decorator;\n  for (var index = decorators.length - 1; index >= 0; index--) {\n    if (decorator = decorators[index]) result = (argumentCount < 3 ? decorator(result) : argumentCount > 3 ? decorator(target, key, result) : decorator(target, key)) || result;\n  }\n  if (argumentCount > 3 && result) Object.defineProperty(target, key, result);\n  return result;\n}",
-            binding: "_decorate",
-            globals: &["Object", "arguments"],
-        },
-        CustomHelper::LegacyDecorateParam => CustomHelperSpec {
-            name: "_decorateParam",
-            owner: "legacy TypeScript parameter decorators",
-            rationale: "Babel runtime has no helper for the legacy parameter-decorator adapter ABI",
-            behavioral_tests: &["legacy_parameter_decorators"],
-            compact: "function _decorateParam(e,t){return function(r,n){t(r,n,e)}}",
-            pretty: "function _decorateParam(index, decorator) {\n  return function (target, key) {\n    decorator(target, key, index);\n  };\n}",
-            binding: "_decorateParam",
-            globals: &[],
-        },
-    }
+    pub compact: &'static str,
+    pub pretty: &'static str,
+    pub globals: &'static [&'static str],
 }
 
 /// Custom (non-Oxc) helpers requested structurally by in-place preflight passes.
@@ -109,9 +68,31 @@ pub(super) struct CustomHelperRequests {
     globals: FxHashSet<&'static str>,
 }
 
+#[derive(Default)]
+pub(super) struct EmissionOptions<'a> {
+    pub policy: Option<&'a RuntimeHelperPolicy>,
+    pub compact: bool,
+    pub share_runtime: bool,
+    pub has_oxc_requests: bool,
+}
+
+pub(super) struct RegistryDeclaration {
+    pub binding: String,
+    pub expression: String,
+}
+
+pub(super) struct EmittedHelpers {
+    pub names: FxHashSet<&'static str>,
+    pub globals: FxHashSet<&'static str>,
+    pub fragments: Vec<String>,
+    pub registry: Option<RegistryDeclaration>,
+    pub embedded: bool,
+}
+
 struct GeneratedRequest {
     descriptor: &'static GeneratedHelperFragment,
-    force_inline: bool,
+    inline: bool,
+    direct: Option<&'static GeneratedSource>,
     renames: Vec<(String, String)>,
 }
 
@@ -138,7 +119,7 @@ impl CustomHelperRequests {
         debug_assert!(!spec.owner.is_empty());
         debug_assert!(!spec.rationale.is_empty());
         debug_assert!(!spec.behavioral_tests.is_empty());
-        let renames = [(spec.binding, binding)];
+        let renames = [(spec.name, binding)];
         self.fragments.push((
             replace_identifier_tokens(spec.compact, &renames),
             replace_identifier_tokens(spec.pretty, &renames),
@@ -159,12 +140,8 @@ impl CustomHelperRequests {
             renames.len(),
             "duplicate generated helper rename"
         );
-        let declared_bindings: FxHashSet<&str> = descriptor
-            .inline_bindings
-            .iter()
-            .chain(descriptor.runtime_bindings)
-            .copied()
-            .collect();
+        let declared_bindings: FxHashSet<&str> =
+            descriptor.inline.bindings.iter().copied().collect();
         assert_eq!(
             keys, declared_bindings,
             "generated helper rename map must exactly cover declared bindings"
@@ -180,7 +157,8 @@ impl CustomHelperRequests {
             .extend(renames.iter().map(|(_, to)| (*to).to_owned()));
         self.generated.push(GeneratedRequest {
             descriptor,
-            force_inline: inline,
+            inline,
+            direct: None,
             renames: renames
                 .iter()
                 .map(|(from, to)| ((*from).to_owned(), (*to).to_owned()))
@@ -206,17 +184,68 @@ impl CustomHelperRequests {
         self.fragments = other.fragments;
     }
 
-    pub(super) fn extend_into(
-        self,
-        target: &mut Vec<&'static str>,
-        fragments: &mut Vec<String>,
-        compact: bool,
-        runtime_policy: Option<&RuntimeHelperPolicy>,
-    ) -> FxHashSet<&'static str> {
+    fn select_sources(
+        &mut self,
+        registry: &mut InlineRegistry,
+        policy: Option<&RuntimeHelperPolicy>,
+    ) {
+        // Direct implementations stay small unless another request already
+        // needs one of their dependencies (e.g. for-of plus array patterns).
+        for request in &mut self.generated {
+            let descriptor = request.descriptor;
+            request.inline |= policy.is_none_or(|p| descriptor.roots & !p.available != 0);
+            if request.inline && descriptor.direct.is_none() {
+                registry.include(descriptor.roots);
+            }
+        }
+        for request in &mut self.generated {
+            let descriptor = request.descriptor;
+            if request.inline && descriptor.direct.is_some() {
+                if registry.factories & factory_mask(descriptor.roots) == 0 {
+                    request.direct = descriptor.direct.as_ref();
+                } else {
+                    registry.include(descriptor.roots);
+                }
+            }
+        }
+    }
+
+    pub(super) fn emit(
+        mut self,
+        mut registry: InlineRegistry,
+        reservations: &mut SourceNameReservations,
+        options: EmissionOptions<'_>,
+    ) -> Result<EmittedHelpers, &'static str> {
+        let EmissionOptions {
+            policy,
+            compact,
+            share_runtime,
+            has_oxc_requests,
+        } = options;
+        let binding_hint = if registry.roots == 0 {
+            "_inlineHelpers"
+        } else if policy.is_some() {
+            "babelHelpersFallback"
+        } else {
+            "babelHelpers"
+        };
+        self.select_sources(&mut registry, policy);
+        // A single structural adapter can embed the expression directly.
+        let embedded = !has_oxc_requests
+            && self
+                .generated
+                .iter()
+                .filter(|r| r.inline && r.direct.is_none())
+                .take(2)
+                .count()
+                == 1;
         let mut globals = self.globals;
-        target.extend(self.names);
-        target.sort_unstable();
-        target.dedup();
+        let expression = registry.render(&mut globals);
+        let binding = expression
+            .as_ref()
+            .filter(|_| !embedded)
+            .map(|_| reservations.reserve(binding_hint));
+        let reference = binding.as_deref().or(expression.as_deref());
         let mut selected_fragments = self
             .fragments
             .into_iter()
@@ -228,49 +257,56 @@ impl CustomHelperRequests {
                 }
             })
             .collect::<Vec<_>>();
+        // Name reservations are per pass. Reuse a single callable across
+        // passes without rewriting authored references or adapter internals.
+        let mut callables = Vec::<(&GeneratedHelperFragment, bool, String)>::new();
         for request in self.generated {
-            let inline = request.force_inline
-                || runtime_policy.is_none()
-                || request
-                    .descriptor
-                    .babel_dependencies
-                    .iter()
-                    .any(|dependency| {
-                        runtime_policy.unwrap().availability(dependency)
-                            == RuntimeAvailability::Inline
-                    });
-            globals.extend(if inline {
-                request.descriptor.inline_globals
-            } else {
-                request.descriptor.runtime_globals
-            });
-            let (source, bindings) = if inline {
-                (
-                    request.descriptor.inline_compact,
-                    request.descriptor.inline_bindings,
-                )
-            } else {
-                (
-                    request.descriptor.runtime_compact,
-                    request.descriptor.runtime_bindings,
-                )
-            };
+            let inline = request.inline;
+            let desc = request.descriptor;
+            let source =
+                request
+                    .direct
+                    .unwrap_or(if inline { &desc.inline } else { &desc.runtime });
+            globals.extend(source.globals);
+            if let [(_, binding)] = request.renames.as_slice()
+                && (inline || share_runtime)
+            {
+                if let Some((_, _, existing)) = callables.iter().find(|(descriptor, mode, _)| {
+                    std::ptr::eq(*descriptor, request.descriptor) && *mode == inline
+                }) {
+                    if binding != existing {
+                        // The direct _extends declaration replaces itself on first use.
+                        // A value alias would retain the initializer indefinitely.
+                        let alias = if request.direct.is_some()
+                            && std::ptr::eq(desc, &INLINE_EXTENDS_HELPER_DESCRIPTOR)
+                        {
+                            format!("function(){{return {existing}.apply(this,arguments)}}")
+                        } else {
+                            existing.clone()
+                        };
+                        selected_fragments.push(format!("var {binding}={alias};"));
+                    }
+                    continue;
+                }
+                callables.push((request.descriptor, inline, binding.clone()));
+            }
             let selected_source = if compact {
-                source
-            } else if inline {
-                request.descriptor.inline_pretty
+                source.compact
             } else {
-                request.descriptor.runtime_pretty
+                source.pretty
             };
-            let renames = request
+            let mut renames = request
                 .renames
                 .iter()
                 .map(|(from, to)| (from.as_str(), to.as_str()))
                 .collect::<Vec<_>>();
+            if inline && request.direct.is_none() {
+                renames.push(("__registry", reference.ok_or("helper-missing-contract")?));
+            }
             let selected_source = replace_identifier_tokens(selected_source, &renames);
             // Simultaneous renames may reuse an old spelling as another binding's
             // destination. Only stale names outside that destination set are invalid.
-            for binding in bindings.iter().filter(|binding| {
+            for binding in source.bindings.iter().filter(|binding| {
                 renames
                     .iter()
                     .any(|(from, to)| from == *binding && from != to)
@@ -282,8 +318,18 @@ impl CustomHelperRequests {
                 selected_fragments.push(selected_source);
             }
         }
-        fragments.extend(selected_fragments);
-        globals
+        Ok(EmittedHelpers {
+            names: self.names,
+            globals,
+            fragments: selected_fragments,
+            registry: binding
+                .zip(expression)
+                .map(|(binding, expression)| RegistryDeclaration {
+                    binding,
+                    expression,
+                }),
+            embedded,
+        })
     }
 }
 
@@ -340,10 +386,10 @@ pub struct HelperCompatibility {
 }
 
 pub fn babel_helper_spec(name: &str) -> Option<HelperCompatibility> {
-    let generated = crate::generated::inline_helpers::BABEL_HELPER_COMPATIBILITY
+    let generated = BABEL_HELPER_COMPATIBILITY
         .binary_search_by(|spec| spec.name.cmp(name))
         .ok()
-        .map(|index| &crate::generated::inline_helpers::BABEL_HELPER_COMPATIBILITY[index])?;
+        .map(|index| &BABEL_HELPER_COMPATIBILITY[index])?;
     Some(HelperCompatibility {
         ordinal: generated.ordinal,
         oxc_name: generated.name,
@@ -367,7 +413,7 @@ pub struct RuntimeHelperPolicy {
 impl RuntimeHelperPolicy {
     pub fn parse(version: Option<&str>) -> Result<Self, String> {
         let version = parse_runtime_version(version)?;
-        let compatibility = crate::generated::inline_helpers::BABEL_HELPER_COMPATIBILITY;
+        let compatibility = BABEL_HELPER_COMPATIBILITY;
         assert!(compatibility.len() <= u64::BITS as usize);
         let mut available = 0_u64;
         for (generated, minimum) in compatibility.iter().zip(generated_minimum_versions()) {
@@ -394,7 +440,7 @@ impl RuntimeHelperPolicy {
     }
 
     pub fn all_generated_available(&self) -> bool {
-        let count = crate::generated::inline_helpers::BABEL_HELPER_COMPATIBILITY.len();
+        let count = BABEL_HELPER_COMPATIBILITY.len();
         let all = if count == u64::BITS as usize {
             u64::MAX
         } else {
@@ -407,7 +453,7 @@ impl RuntimeHelperPolicy {
 fn generated_minimum_versions() -> &'static [Version] {
     static MINIMUMS: OnceLock<Vec<Version>> = OnceLock::new();
     MINIMUMS.get_or_init(|| {
-        crate::generated::inline_helpers::BABEL_HELPER_COMPATIBILITY
+        BABEL_HELPER_COMPATIBILITY
             .iter()
             .enumerate()
             .map(|(ordinal, generated)| {
@@ -526,191 +572,63 @@ pub fn validate_custom_runtime_helpers(
     Ok(())
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum InlineHelperFamily {
-    AsyncGenerator,
-    OrdinaryAsync,
-    Using,
-    Object,
-    Class,
-}
-
-fn inline_helper_family(helper: Helper) -> Option<InlineHelperFamily> {
-    match helper {
-        Helper::AwaitAsyncGenerator
-        | Helper::AsyncGeneratorDelegate
-        | Helper::AsyncIterator
-        | Helper::WrapAsyncGenerator => Some(InlineHelperFamily::AsyncGenerator),
-        Helper::AsyncToGenerator => Some(InlineHelperFamily::OrdinaryAsync),
-        Helper::UsingCtx => Some(InlineHelperFamily::Using),
-        Helper::DefineProperty
-        | Helper::Extends
-        | Helper::ObjectDestructuringEmpty
-        | Helper::ObjectSpread2
-        | Helper::ObjectWithoutProperties
-        | Helper::ToPropertyKey => Some(InlineHelperFamily::Object),
-        Helper::ClassPrivateFieldInitSpec
-        | Helper::ClassPrivateMethodInitSpec
-        | Helper::ClassPrivateFieldGet2
-        | Helper::ClassPrivateFieldSet2
-        | Helper::AssertClassBrand
-        | Helper::ToSetter
-        | Helper::ClassPrivateFieldLooseKey
-        | Helper::ClassPrivateFieldLooseBase
-        | Helper::SuperPropGet
-        | Helper::SuperPropSet
-        | Helper::ReadOnlyError
-        | Helper::WriteOnlyError
-        | Helper::CheckInRHS
-        | Helper::TaggedTemplateLiteral => Some(InlineHelperFamily::Class),
-        Helper::Decorate
-        | Helper::DecorateParam
-        | Helper::DecorateMetadata
-        | Helper::SetFunctionName => None,
-    }
-}
-
-pub fn inline_helpers(
-    helpers: impl IntoIterator<Item = Helper>,
-    selective: bool,
-) -> Result<Option<InlineHelpers>, String> {
-    let helpers: Vec<Helper> = helpers.into_iter().collect();
-    if helpers.is_empty() {
-        return Ok(None);
-    }
-    for helper in &helpers {
-        if inline_helper_family(*helper).is_none() {
-            return Err(format!("inline-helper-not-compatible:{}", helper.name()));
+// Iterate set bits in generated order, independent of pass and hash-map order.
+fn indices(mut bits: u64) -> impl Iterator<Item = usize> {
+    std::iter::from_fn(move || {
+        if bits == 0 {
+            return None;
         }
-    }
-    // Kept on one generated line so native source-map adjustment is a single
-    // line offset. These implementations follow Babel's helper behavior but
-    // are locally scoped and introduce no runtime dependency or global.
-    let prefixes = if !selective {
-        let has_async_generator = helpers.iter().any(|helper| {
-            inline_helper_family(*helper) == Some(InlineHelperFamily::AsyncGenerator)
-        });
-        let has_async = has_async_generator
-            || helpers.iter().any(|helper| {
-                inline_helper_family(*helper) == Some(InlineHelperFamily::OrdinaryAsync)
-            });
-        let has_using = helpers
-            .iter()
-            .any(|helper| inline_helper_family(*helper) == Some(InlineHelperFamily::Using));
-        let has_object = helpers
-            .iter()
-            .any(|helper| inline_helper_family(*helper) == Some(InlineHelperFamily::Object));
-        let has_class = helpers
-            .iter()
-            .any(|helper| inline_helper_family(*helper) == Some(InlineHelperFamily::Class));
-        [
-            has_async.then_some(if has_async_generator {
-                (
-                    GENERATED_INLINE_ASYNC_HELPERS,
-                    crate::generated::inline_helpers::INLINE_ASYNC_HELPERS_GLOBALS,
-                )
-            } else {
-                (
-                    GENERATED_INLINE_ASYNC_TO_GENERATOR,
-                    crate::generated::inline_helpers::INLINE_ASYNC_TO_GENERATOR_GLOBALS,
-                )
-            }),
-            has_using.then_some((
-                GENERATED_INLINE_USING_CTX,
-                crate::generated::inline_helpers::INLINE_USING_CTX_GLOBALS,
-            )),
-            has_object.then_some((
-                GENERATED_INLINE_OBJECT_HELPERS,
-                crate::generated::inline_helpers::INLINE_OBJECT_HELPERS_GLOBALS,
-            )),
-            has_class.then_some((
-                GENERATED_INLINE_CLASS_FEATURE_HELPERS,
-                crate::generated::inline_helpers::INLINE_OXC_CLASS_FEATURE_HELPERS_GLOBALS,
-            )),
-        ]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-    } else {
-        let mut distinct = helpers;
-        distinct.sort_by_key(|helper| helper.name());
-        distinct.dedup();
-        let async_group = distinct.iter().any(|helper| {
-            inline_helper_family(*helper) == Some(InlineHelperFamily::AsyncGenerator)
-        });
-        let object_group = distinct
-            .iter()
-            .copied()
-            .filter(|helper| inline_helper_family(*helper) == Some(InlineHelperFamily::Object))
-            .count()
-            > 1;
-        let class_group = distinct
-            .iter()
-            .copied()
-            .filter(|helper| inline_helper_family(*helper) == Some(InlineHelperFamily::Class))
-            .count()
-            > 1;
-        let mut prefixes = async_group
-            .then_some((
-                GENERATED_INLINE_ASYNC_HELPERS,
-                crate::generated::inline_helpers::INLINE_ASYNC_HELPERS_GLOBALS,
-            ))
-            .into_iter()
-            .collect::<Vec<_>>();
-        prefixes.extend(object_group.then_some((
-            GENERATED_INLINE_OBJECT_HELPERS,
-            crate::generated::inline_helpers::INLINE_OBJECT_HELPERS_GLOBALS,
-        )));
-        prefixes.extend(class_group.then_some((
-            GENERATED_INLINE_CLASS_FEATURE_HELPERS,
-            crate::generated::inline_helpers::INLINE_OXC_CLASS_FEATURE_HELPERS_GLOBALS,
-        )));
-        prefixes.extend(distinct.into_iter().filter_map(|helper| {
-            let covered = match inline_helper_family(helper) {
-                Some(InlineHelperFamily::AsyncGenerator | InlineHelperFamily::OrdinaryAsync) => {
-                    async_group
-                }
-                Some(InlineHelperFamily::Object) => object_group,
-                Some(InlineHelperFamily::Class) => class_group,
-                Some(InlineHelperFamily::Using) | None => false,
-            };
-            if covered {
-                None
-            } else {
-                let root = crate::generated::inline_helpers::BABEL_INLINE_ROOTS
-                    .iter()
-                    .find(|root| root.name == helper.name())
-                    .expect("reachable helper has a generated inline root");
-                Some((root.compact, root.globals))
-            }
-        }));
-        prefixes
-    };
-    let mut globals = FxHashSet::default();
-    for (_, dependencies) in &prefixes {
-        globals.extend(dependencies.iter().copied());
-    }
-    let prefix = if prefixes.len() == 1 {
-        prefixes[0].0.into()
-    } else {
-        globals.insert("Object");
-        format!(
-            "Object.assign({})",
-            prefixes
-                .iter()
-                .map(|(source, _)| *source)
-                .collect::<Vec<_>>()
-                .join(",")
-        )
-    };
-    Ok(Some(InlineHelpers { prefix, globals }))
+        let index = bits.trailing_zeros() as usize;
+        bits &= bits - 1;
+        Some(index)
+    })
 }
 
-pub struct InlineHelpers {
-    pub prefix: String,
-    pub globals: FxHashSet<&'static str>,
+fn factory_mask(roots: u64) -> u64 {
+    indices(roots).fold(0, |mask, i| mask | BABEL_HELPER_COMPATIBILITY[i].factories)
 }
 
+#[derive(Default)]
+pub(super) struct InlineRegistry {
+    roots: u64,
+    factories: u64,
+}
+
+impl InlineRegistry {
+    pub(super) fn include(&mut self, roots: u64) {
+        self.factories |= factory_mask(roots & !self.roots);
+        self.roots |= roots;
+    }
+
+    pub(super) fn render(&self, globals: &mut FxHashSet<&'static str>) -> Option<String> {
+        if self.roots == 0 {
+            return None;
+        }
+        let size = indices(self.factories)
+            .map(|i| FACTORIES[i].source.len())
+            .sum::<usize>();
+        let mut code = String::with_capacity(size + 192 + 48 * self.roots.count_ones() as usize);
+        code.push_str(REGISTRY_PREFIX);
+        for i in indices(self.factories) {
+            let factory = &FACTORIES[i];
+            globals.extend(factory.globals);
+            code.push_str(factory.source);
+        }
+        code.push_str(REGISTRY_MIDDLE);
+        for i in indices(self.roots) {
+            let name = BABEL_HELPER_COMPATIBILITY[i].name;
+            code.push_str(name);
+            code.push_str(":c.");
+            code.push_str(name);
+            code.push(',');
+        }
+        code.pop();
+        code.push_str(REGISTRY_SUFFIX);
+        Some(code)
+    }
+}
+
+#[derive(Default)]
 pub(super) struct SourceNameReservations {
     names: FxHashSet<String>,
 }
@@ -783,7 +701,28 @@ impl SourceNameReservations {
 mod tests {
     use super::*;
 
-    const REACHABLE: [Helper; 26] = [
+    struct InlineHelpers {
+        prefix: String,
+        globals: FxHashSet<&'static str>,
+    }
+
+    fn inline_helpers(
+        helpers: impl IntoIterator<Item = Helper>,
+        loose: bool,
+    ) -> Option<InlineHelpers> {
+        let mut registry = InlineRegistry::default();
+        for helper in helpers {
+            registry.include(1 << compatibility_for_request(helper, loose)?.ordinal);
+        }
+        let mut globals = FxHashSet::default();
+        Some(InlineHelpers {
+            prefix: registry.render(&mut globals)?,
+            globals,
+        })
+    }
+
+    const REACHABLE: [Helper; 27] = [
+        Helper::SetFunctionName,
         Helper::AwaitAsyncGenerator,
         Helper::AsyncGeneratorDelegate,
         Helper::AsyncIterator,
@@ -824,7 +763,7 @@ mod tests {
 
     #[test]
     fn generated_helper_ordinals_are_dense_and_fit_the_policy_mask() {
-        let compatibility = crate::generated::inline_helpers::BABEL_HELPER_COMPATIBILITY;
+        let compatibility = BABEL_HELPER_COMPATIBILITY;
         assert!(compatibility.len() <= u64::BITS as usize);
         for (ordinal, helper) in compatibility.iter().enumerate() {
             assert_eq!(helper.ordinal as usize, ordinal);
@@ -838,30 +777,38 @@ mod tests {
 
     #[test]
     fn ordinary_async_inline_helper_excludes_async_generator_runtime() {
-        let helpers = inline_helpers([Helper::AsyncToGenerator], false)
-            .unwrap()
-            .unwrap();
+        let helpers = inline_helpers([Helper::AsyncToGenerator], false).unwrap();
         assert!(helpers.prefix.contains("asyncToGenerator"));
         assert!(!helpers.prefix.contains("wrapAsyncGenerator"));
     }
 
     #[test]
-    fn selective_helpers_share_category_dependency_graphs() {
+    fn selected_roots_share_only_reachable_factories() {
         let class_helpers = inline_helpers(
             [Helper::ClassPrivateFieldGet2, Helper::ClassPrivateFieldSet2],
             true,
         )
-        .unwrap()
         .unwrap();
-        assert_eq!(class_helpers.prefix, GENERATED_INLINE_CLASS_FEATURE_HELPERS);
+        assert_eq!(
+            class_helpers
+                .prefix
+                .matches(r#"(c,"assertClassBrand")"#)
+                .count(),
+            1
+        );
+        assert!(!class_helpers.prefix.contains("superPropSet"));
 
         let object_helpers = inline_helpers(
             [Helper::ObjectSpread2, Helper::ObjectWithoutProperties],
             true,
         )
-        .unwrap()
         .unwrap();
-        assert_eq!(object_helpers.prefix, GENERATED_INLINE_OBJECT_HELPERS);
+        assert!(
+            object_helpers
+                .prefix
+                .contains("objectWithoutPropertiesLoose")
+        );
+        assert!(!object_helpers.prefix.contains("objectDestructuringEmpty"));
     }
 
     #[test]
@@ -958,8 +905,6 @@ mod tests {
 
     #[test]
     fn generated_materializer_renames_and_reserves_every_binding() {
-        use crate::generated::inline_helpers::INLINE_EXTENDS_HELPER_DESCRIPTOR;
-
         let mut requests = CustomHelperRequests::default();
         requests.materialize_generated(
             &INLINE_EXTENDS_HELPER_DESCRIPTOR,
@@ -973,9 +918,14 @@ mod tests {
             true,
             &[("_extends", "_extends3")],
         );
-        let mut names = Vec::new();
-        let mut fragments = Vec::new();
-        requests.extend_into(&mut names, &mut fragments, false, None);
+        let fragments = requests
+            .emit(
+                InlineRegistry::default(),
+                &mut SourceNameReservations::default(),
+                EmissionOptions::default(),
+            )
+            .unwrap()
+            .fragments;
         assert_eq!(fragments.len(), 1);
         assert!(fragments[0].contains("_extends3"));
         assert!(!contains_identifier_token(&fragments[0], "_extends"));
@@ -983,11 +933,7 @@ mod tests {
 
     #[test]
     fn every_custom_helper_has_a_rationale_and_behavioral_test() {
-        for helper in [
-            CustomHelper::IteratorResult,
-            CustomHelper::LegacyDecorate,
-            CustomHelper::LegacyDecorateParam,
-        ] {
+        for &helper in crate::generated::inline_helpers::LOCAL_HELPERS {
             let spec = custom_helper_spec(helper);
             assert!(!spec.owner.is_empty());
             assert!(!spec.rationale.is_empty());
@@ -1015,7 +961,15 @@ mod tests {
 
     #[test]
     fn selected_inline_globals_match_bundles_roots_and_composition() {
-        for selective in [false, true] {
+        for root in BABEL_HELPER_COMPATIBILITY {
+            let mut registry = InlineRegistry::default();
+            registry.include(1 << root.ordinal);
+            let mut globals = FxHashSet::default();
+            let code = registry.render(&mut globals).unwrap();
+            assert!(!code.contains('\n'));
+            assert_helper_globals(&code, globals);
+        }
+        for loose in [false, true] {
             for helpers in [
                 vec![Helper::AsyncToGenerator],
                 vec![Helper::AsyncIterator],
@@ -1029,7 +983,7 @@ mod tests {
                     Helper::DefineProperty,
                 ],
             ] {
-                let inline = inline_helpers(helpers, selective).unwrap().unwrap();
+                let inline = inline_helpers(helpers, loose).unwrap();
                 assert_helper_globals(&inline.prefix, inline.globals.iter().copied());
             }
         }
@@ -1045,9 +999,8 @@ mod tests {
             ],
             false,
         )
-        .unwrap()
         .unwrap();
-        assert!(inline.prefix.starts_with("Object.assign("));
+        assert_eq!(inline.prefix.matches(REGISTRY_PREFIX).count(), 1);
         assert!(inline.prefix.contains("asyncToGenerator"));
         assert!(inline.prefix.contains("defineProperty"));
         assert!(inline.prefix.contains("usingCtx"));

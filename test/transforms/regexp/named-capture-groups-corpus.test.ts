@@ -25,8 +25,7 @@ export const cases = [
         expect(match.groups.month).toBe('05');
         expect(match.groups.day).toBe('01');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\d{4})-(\\d{2})-(\\d{2})/, {
     month: 2,
@@ -48,8 +47,7 @@ export const cases = [
         expect(match.groups.greeting).toBe('hello');
         expect(match.groups.target).toBe('world');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(hello) (world)/, {
     target: 2,
@@ -67,8 +65,7 @@ export const cases = [
         const match = re.exec('foobar');
         expect(match.groups.name).toBe('foobar');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\w+)/, { name: 1 });
   const match = re.exec('foobar');
@@ -82,8 +79,7 @@ export const cases = [
         const match = re.exec('no digits here');
         expect(match).toBe(null);
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\d{4})/, { year: 1 });
   const match = re.exec('no digits here');
@@ -99,8 +95,7 @@ export const cases = [
         // groups should not inherit from Object.prototype
         expect(match.groups.hasOwnProperty).toBe(undefined);
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(x)/, { a: 1 });
   const match = re.exec('x');
@@ -118,8 +113,7 @@ export const cases = [
         expect(match[2]).toBe('world');
         expect(match.groups.first).toBe('hello');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\w+) (\\w+)/, { first: 1 });
   const match = re.exec('hello world');
@@ -137,8 +131,7 @@ export const cases = [
         expect(match.groups.g).toBe('128');
         expect(match.groups.b).toBe('0');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\d+)\\.(\\d+)\\.(\\d+)/, {
     g: 2,
@@ -160,8 +153,7 @@ export const cases = [
         expect(match.groups.digits).toBe('123');
         expect(match.groups.rest).toBe('!@#');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/([a-z]+)(\\d+)(.*)/, {
     digits: 2,
@@ -186,8 +178,7 @@ export const cases = [
         expect(match.groups.path).toBe('/path');
         expect(match.groups.query).toBe('q=1');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\w+):\\/\\/([^/:]+)(?::(\\d+))?(\\/[^?]*)?(?:\\?(.*))?/, {
     proto: 1,
@@ -212,8 +203,7 @@ export const cases = [
         expect(re.test('"hello"')).toBe(true);
         expect(re.test('\\'hello"')).toBe(false);
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(['"]).*?\\1/, { quote: 1 });
   expect(re.test("'hello'")).toBe(true);
@@ -229,8 +219,7 @@ export const cases = [
         expect(match).not.toBe(null);
         expect(match.groups.tag).toBe('div');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/^(\\w+).*\\1$/, { tag: 1 });
   const match = re.exec('div content div');
@@ -245,8 +234,7 @@ export const cases = [
         expect(re.test('abc abc')).toBe(true);
         expect(re.test('abc def')).toBe(false);
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/^(\\w+) \\1$/, { word: 1 });
   expect(re.test('abc abc')).toBe(true);
@@ -262,8 +250,7 @@ export const cases = [
         expect(match.groups.a).toBe('a');
         expect(match.groups.b).toBe('b');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\w)(\\w) \\1\\2/, {
     a: 1,
@@ -282,8 +269,7 @@ export const cases = [
         const result = 'hello world'.replace(re, '$<second> $<first>');
         expect(result).toBe('world hello');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\w+) (\\w+)/, {
     second: 2,
@@ -300,8 +286,7 @@ export const cases = [
         const result = '05/01/2025'.replace(re, '$<year>-$<month>-$<day>');
         expect(result).toBe('2025-05-01');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\d{2})\\/(\\d{2})\\/(\\d{4})/, {
     month: 1,
@@ -319,8 +304,7 @@ export const cases = [
         const result = 'hello'.replace(re, '[$<vowel>]');
         expect(result).toBe('h[e]ll[o]');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/([aeiou])/g, { vowel: 1 });
   const result = 'hello'.replace(re, '[$<vowel>]');
@@ -335,8 +319,7 @@ export const cases = [
         // $<b> doesn't match a named group, should produce empty string
         expect(result).toBe('x');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(x)/, { a: 1 });
   const result = 'x'.replace(re, '$<a>$<b>');
@@ -356,8 +339,7 @@ export const cases = [
         expect(capturedGroups.first).toBe('hello');
         expect(capturedGroups.second).toBe('world');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\w+) (\\w+)/, {
     second: 2,
@@ -381,8 +363,7 @@ export const cases = [
         });
         expect(result).toBe('a2b4c6');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\d+)/g, { n: 1 });
   const result = 'a1b2c3'.replace(re, function (match, n, offset, str, groups) {
@@ -398,8 +379,7 @@ export const cases = [
         const result = 'hello world'.replace(re, '$2 $1');
         expect(result).toBe('world hello');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\w+) (\\w+)/, {
     a: 1,
@@ -416,8 +396,7 @@ export const cases = [
         expect(re.test('2025')).toBe(true);
         expect(re.test('nope')).toBe(false);
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\d{4})/, { year: 1 });
   expect(re.test('2025')).toBe(true);
@@ -431,8 +410,7 @@ export const cases = [
         expect(re.test('aa')).toBe(true);
         expect(re.test('ab')).toBe(false);
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(.)\\1/, { char: 1 });
   expect(re.test('aa')).toBe(true);
@@ -449,8 +427,7 @@ export const cases = [
         expect(re.test(str)).toBe(true);
         expect(re.lastIndex).toBe(4);
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\d)/g, { d: 1 });
   const str = 'a1b2c3';
@@ -467,8 +444,7 @@ export const cases = [
         const match = re.exec('HELLO');
         expect(match.groups.word).toBe('HELLO');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/([a-z]+)/i, { word: 1 });
   const match = re.exec('HELLO');
@@ -487,8 +463,7 @@ export const cases = [
         }
         expect(results).toEqual(['1', '22', '333']);
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\d+)/g, { num: 1 });
   const str = 'a1b22c333';
@@ -512,8 +487,7 @@ export const cases = [
         }
         expect(results).toEqual(['hello', 'world', 'foo']);
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/^(\\w+)/gm, { first: 1 });
   const str = 'hello\\nworld\\nfoo';
@@ -532,8 +506,7 @@ export const cases = [
         const match = re.exec('line1\\nline2');
         expect(match.groups.all).toBe('line1\\nline2');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(.*)/s, { all: 1 });
   const match = re.exec('line1\\nline2');
@@ -547,8 +520,7 @@ export const cases = [
         const match = re.exec('\\u{1F600}');
         expect(match.groups.emoji).toBe('\\u{1F600}');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(.)/u, { emoji: 1 });
   const match = re.exec('😀');
@@ -563,8 +535,7 @@ export const cases = [
         const match = re.exec('abcdef');
         expect(match.groups.ch).toBe('c');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\w)/y, { ch: 1 });
   re.lastIndex = 2;
@@ -582,8 +553,7 @@ export const cases = [
         expect(matches[1].groups.n).toBe('22');
         expect(matches[2].groups.n).toBe('333');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\d+)/g, { n: 1 });
   const matches = [...'a1b22c333'.matchAll(re)];
@@ -604,8 +574,7 @@ export const cases = [
         expect(matches[2].groups.key).toBe('c');
         expect(matches[2].groups.val).toBe('3');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\w+)=(\\w+)/g, {
     key: 1,
@@ -628,8 +597,7 @@ export const cases = [
         expect(match.groups.required).toBe('readme');
         expect(match.groups.ext).toBe(undefined);
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\w+)(?:\\.(\\w+))?/, {
     required: 1,
@@ -648,8 +616,7 @@ export const cases = [
         expect(match.groups.required).toBe('readme');
         expect(match.groups.ext).toBe('md');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\w+)(?:\\.(\\w+))?/, {
     required: 1,
@@ -672,8 +639,7 @@ export const cases = [
         expect(rgbMatch.groups.rgb).toBe('rgb(255, 0, 0)');
         expect(rgbMatch.groups.hex).toBe(undefined);
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(#[0-9a-f]{6})|(rgb\\(\\d+,\\s*\\d+,\\s*\\d+\\))/i, {
     hex: 1,
@@ -696,8 +662,7 @@ export const cases = [
         const m2 = re.exec('bar');
         expect(m2.groups.a).toBe(undefined);
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(?:(foo)|bar)/, { a: 1 });
   const m1 = re.exec('foo');
@@ -716,8 +681,7 @@ export const cases = [
         expect(match.groups.named).toBe('abc');
         expect(Object.keys(match.groups).length).toBe(1);
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\d+)-(\\w+)/, { named: 2 });
   const match = re.exec('123-abc');
@@ -735,8 +699,7 @@ export const cases = [
         expect(match.groups.value).toBe('hello');
         expect(match[1]).toBe('hello');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(?:prefix_)(\\w+)/, { value: 1 });
   const match = re.exec('prefix_hello');
@@ -752,8 +715,7 @@ export const cases = [
         expect(match[1]).toBe('42');
         expect(match.groups.inner).toBe('42');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/((\\d+))/, { inner: 2 });
   const match = re.exec('42');
@@ -768,8 +730,7 @@ export const cases = [
         const idx = 'say hello there'.search(re);
         expect(idx).toBe(4);
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\bhello\\b)/, { word: 1 });
   const idx = 'say hello there'.search(re);
@@ -784,8 +745,7 @@ export const cases = [
         // split includes capturing group matches
         expect(parts).toEqual(['a', ',', 'b', ';', 'c']);
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/([,;])/, { sep: 1 });
   const parts = 'a,b;c'.split(re);
@@ -804,8 +764,7 @@ export const cases = [
         expect(month).toBe('05');
         expect(day).toBe('01');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\d{4})-(\\d{2})-(\\d{2})/, {
     month: 2,
@@ -830,8 +789,7 @@ export const cases = [
         expect(host).toBe('example.com');
         expect(port).toBe('80');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/([^:]+)(?::(\\d+))?/, {
     host: 1,
@@ -851,8 +809,7 @@ export const cases = [
         const match = re.exec('anything');
         expect(match.groups.empty).toBe('');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/()/, { empty: 1 });
   const match = re.exec('anything');
@@ -866,8 +823,7 @@ export const cases = [
         const match = re.exec('hello');
         expect(match.groups.my_group_1).toBe('hello');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\w+)/, { my_group_1: 1 });
   const match = re.exec('hello');
@@ -881,8 +837,7 @@ export const cases = [
         const match = re.exec('42');
         expect(match.groups.$val).toBe('42');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\d+)/, { $val: 1 });
   const match = re.exec('42');
@@ -897,8 +852,7 @@ export const cases = [
         const match = re.exec(long);
         expect(match.groups.all.length).toBe(10000);
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const long = 'a'.repeat(1e4);
   const re = _wrapRegExp(/(.+)/s, { all: 1 });
@@ -913,8 +867,7 @@ export const cases = [
         const match = re.exec('abc123def');
         expect(match.groups.digits).toBe('123');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\d+)/, { digits: 1 });
   const match = re.exec('abc123def');
@@ -929,8 +882,7 @@ export const cases = [
         // A repeated capturing group only keeps the last match
         expect(match.groups.ch).toBe('d');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(?:(\\w))+/, { ch: 1 });
   const match = re.exec('abcd');
@@ -946,8 +898,7 @@ export const cases = [
         expect(match.groups.word).toBe('hello');
         expect(match[0]).toBe('hello');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\w+)(?=\\s)/, { word: 1 });
   const match = re.exec('hello world');
@@ -962,8 +913,7 @@ export const cases = [
         const match = re.exec('hello world');
         expect(match.groups.word).toBe('world');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(?<=\\s)(\\w+)/, { word: 1 });
   const match = re.exec('hello world');
@@ -991,8 +941,7 @@ export const cases = [
         // $$ is a literal $, so result should be literal "$<val>"
         expect(result).toBe('$<val>');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\d+)/, { val: 1 });
   const result = '42'.replace(re, '$$<val>');
@@ -1008,8 +957,7 @@ export const cases = [
         const result = 'x'.replace(re, '$<a');
         expect(result).toBe('$<a');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(x)/, { a: 1 });
   // $< without closing > is treated as literal by the wrapRegExp helper
@@ -1032,8 +980,7 @@ export const cases = [
         expect(m2.groups.pre).toBe('beta.1');
         expect(m2.groups.build).toBe('build.42');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/^(\\d+)\\.(\\d+)\\.(\\d+)(?:-([a-z0-9.]+))?(?:\\+([a-z0-9.]+))?$/i, {
     patch: 3,
@@ -1061,8 +1008,7 @@ export const cases = [
         expect(match.groups.domain).toBe('example');
         expect(match.groups.tld).toBe('com');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/([^@]+)@([^.]+)\\.(\\w+)/, {
     tld: 3,
@@ -1087,8 +1033,7 @@ export const cases = [
         }
         expect(pairs).toEqual({ foo: 'bar', baz: 'qux', n: '42' });
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/([^=&]+)=([^&]*)/g, {
     value: 2,
@@ -1114,8 +1059,7 @@ export const cases = [
         const result = 'From 2025-05-01 to 2025-12-31'.replace(re, '$<d>/$<m>/$<y>');
         expect(result).toBe('From 01/05/2025 to 31/12/2025');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/(\\d{4})-(\\d{2})-(\\d{2})/g, {
     m: 2,
@@ -1135,8 +1079,7 @@ export const cases = [
         expect(match.groups.g).toBe('88');
         expect(match.groups.b).toBe('00');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i, {
     g: 2,
@@ -1158,8 +1101,7 @@ export const cases = [
         expect(match.groups.ts).toBe('2025-05-01T12:00:00');
         expect(match.groups.msg).toBe('Something failed');
       }`,
-    output: `var _wrapRegExp2 = { wrapRegExp: require('@babel/runtime/helpers/wrapRegExp') },
-  _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    output: `var _wrapRegExp = require('@babel/runtime/helpers/wrapRegExp');
 () => {
   const re = _wrapRegExp(/\\[(\\w+)\\] (\\d{4}-\\d{2}-\\d{2}T[\\d:]+) (.*)/, {
     ts: 2,

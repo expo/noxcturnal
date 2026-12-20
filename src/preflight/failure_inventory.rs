@@ -66,7 +66,7 @@ const REVIEWED: &[Entry] = &[
         "helper-runtime-version-invalid:{version}",
         "helper-selection"
     ),
-    unsupported!("inline-helper-not-compatible:{}", "helper-selection"),
+    fatal!("helper-missing-contract", "helper-selection", true),
     unsupported!("regexp-pattern-invalid", "regexp-source-parse"),
     unsupported!("regexp-class-invalid-shape", "regexp-source-shape"),
     unsupported!(

@@ -52,43 +52,36 @@ test('materializes inline helpers', async () => {
   ).toMatchInlineSnapshot(`
     "'use strict';
     var babelHelpers = (() => {
-      var y = {
-          asyncToGenerator: function (r, u) {
-            function x(i, f, p, o, a, s, e) {
-              try {
-                var n = i[s](e),
-                  t = n.value;
-              } catch (d) {
-                return void p(d);
+      var c = { __proto__: null };
+      (function (o, e) {
+        function c(f, s, v, a, i, u, t) {
+          try {
+            var r = f[u](t),
+              n = r.value;
+          } catch (w) {
+            return void v(w);
+          }
+          r.done ? s(n) : Promise.resolve(n).then(a, i);
+        }
+        function p(f) {
+          return function () {
+            var s = this,
+              v = arguments;
+            return new Promise(function (a, i) {
+              var u = f.apply(s, v);
+              function t(n) {
+                c(u, a, i, t, r, 'next', n);
               }
-              n.done ? f(t) : Promise.resolve(t).then(o, a);
-            }
-            function h(i) {
-              return function () {
-                var f = this,
-                  p = arguments;
-                return new Promise(function (o, a) {
-                  var s = i.apply(f, p);
-                  function e(t) {
-                    x(s, o, a, e, n, 'next', t);
-                  }
-                  function n(t) {
-                    x(s, o, a, e, n, 'throw', t);
-                  }
-                  e(void 0);
-                });
-              };
-            }
-            ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-          },
-        },
-        c = {};
-      function v(r) {
-        if (c[r]) return c[r].exports;
-        var u = (c[r] = { exports: {} });
-        return (y[r](u, v), u.exports);
-      }
-      return { asyncToGenerator: v('asyncToGenerator') };
+              function r(n) {
+                c(u, a, i, t, r, 'throw', n);
+              }
+              t(void 0);
+            });
+          };
+        }
+        ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+      })(c, 'asyncToGenerator');
+      return { asyncToGenerator: c.asyncToGenerator };
     })();
     export function value() {
       return _value.apply(this, arguments);

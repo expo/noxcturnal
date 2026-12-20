@@ -2688,14 +2688,8 @@ class Sub extends Base {
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 class Base {
   superMethod() {
     return 'good';
@@ -2706,12 +2700,12 @@ let Sub = (__nox_super_57_239 => {
   var _privateMethod = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey(
     '__private_Sub_privateMethod',
   );
-  var _privateMethod15 = function () {
+  var _privateMethod12 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     return _get(Object.getPrototypeOf(Sub.prototype), 'superMethod', this).call(this);
   };
   function _initialize() {
-    Object.defineProperty(this, _privateMethod, { value: _privateMethod15 });
+    Object.defineProperty(this, _privateMethod, { value: _privateMethod12 });
   }
   const Sub = function Sub() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
@@ -3204,11 +3198,11 @@ let A = (() => {
   var _method = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_A_method');
   var _getter = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_A_getter');
   var _setter = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_A_setter');
-  var _privateMethod19 = function () {
+  var _privateMethod16 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
   };
   function _initialize() {
-    Object.defineProperty(this, _method, { value: _privateMethod19 });
+    Object.defineProperty(this, _method, { value: _privateMethod16 });
     Object.defineProperty(this, _getter, {
       get: function () {
         if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -3287,12 +3281,12 @@ let Foo = (() => {
   var _privateMethod = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey(
     '__private_Foo_privateMethod',
   );
-  var _privateMethod14 = function () {
+  var _privateMethod11 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     return 42;
   };
   function _initialize() {
-    Object.defineProperty(this, _privateMethod, { value: _privateMethod14 });
+    Object.defineProperty(this, _privateMethod, { value: _privateMethod11 });
   }
   const Foo = function Foo() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
@@ -3347,12 +3341,12 @@ let Foo = (() => {
   var _privateMethod = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey(
     '__private_Foo_privateMethod',
   );
-  var _privateMethod14 = function () {
+  var _privateMethod11 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     return 42;
   };
   function _initialize() {
-    Object.defineProperty(this, _privateMethod, { value: _privateMethod14 });
+    Object.defineProperty(this, _privateMethod, { value: _privateMethod11 });
   }
   const Foo = function Foo() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
@@ -3567,12 +3561,12 @@ let Cl = (() => {
   'use strict';
   var _priv = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Cl_priv');
   var _method = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Cl_method');
-  var _privateMethod17 = function (x) {
+  var _privateMethod14 = function (x) {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     return x;
   };
   function _initialize() {
-    Object.defineProperty(this, _method, { value: _privateMethod17 });
+    Object.defineProperty(this, _method, { value: _privateMethod14 });
     Object.defineProperty(this, 'prop', {
       value: _classPrivateFieldLooseBase(this, _method)[_method](1),
       enumerable: true,
@@ -3656,12 +3650,12 @@ let Cl = (() => {
   'use strict';
   var _priv = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Cl_priv');
   var _method = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Cl_method');
-  var _privateMethod17 = function (x) {
+  var _privateMethod14 = function (x) {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     return x;
   };
   function _initialize() {
-    Object.defineProperty(this, _method, { value: _privateMethod17 });
+    Object.defineProperty(this, _method, { value: _privateMethod14 });
     Object.defineProperty(this, 'prop', {
       value: _classPrivateFieldLooseBase(this, _method)[_method](1),
       enumerable: true,
@@ -4257,11 +4251,11 @@ let Foo = (() => {
   var _privateMethod = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey(
     '__private_Foo_privateMethod',
   );
-  var _privateMethod15 = function () {
+  var _privateMethod12 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
   };
   function _initialize() {
-    Object.defineProperty(this, _privateMethod, { value: _privateMethod15 });
+    Object.defineProperty(this, _privateMethod, { value: _privateMethod12 });
   }
   const Foo = function Foo() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
@@ -4325,11 +4319,11 @@ let Foo = (() => {
   var _privateMethod = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey(
     '__private_Foo_privateMethod',
   );
-  var _privateMethod15 = function () {
+  var _privateMethod12 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
   };
   function _initialize() {
-    Object.defineProperty(this, _privateMethod, { value: _privateMethod15 });
+    Object.defineProperty(this, _privateMethod, { value: _privateMethod12 });
   }
   const Foo = function Foo() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
@@ -4604,12 +4598,12 @@ let Foo = (() => {
   var _privateMethod = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey(
     '__private_Foo_privateMethod',
   );
-  var _privateMethod15 = function () {
+  var _privateMethod12 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     return 42;
   };
   function _initialize() {
-    Object.defineProperty(this, _privateMethod, { value: _privateMethod15 });
+    Object.defineProperty(this, _privateMethod, { value: _privateMethod12 });
   }
   const Foo = function Foo() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
@@ -4668,12 +4662,12 @@ let Foo = (() => {
   var _privateMethod = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey(
     '__private_Foo_privateMethod',
   );
-  var _privateMethod15 = function () {
+  var _privateMethod12 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     return 42;
   };
   function _initialize() {
-    Object.defineProperty(this, _privateMethod, { value: _privateMethod15 });
+    Object.defineProperty(this, _privateMethod, { value: _privateMethod12 });
   }
   const Foo = function Foo() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
@@ -4735,14 +4729,8 @@ expect((new Sub()).publicMethod()).toEqual('good');
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 class Base {
   superMethod() {
     return 'good';
@@ -4753,12 +4741,12 @@ let Sub = (__nox_super_57_239 => {
   var _privateMethod = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey(
     '__private_Sub_privateMethod',
   );
-  var _privateMethod15 = function () {
+  var _privateMethod12 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     return _get(Object.getPrototypeOf(Sub.prototype), 'superMethod', this).call(this);
   };
   function _initialize() {
-    Object.defineProperty(this, _privateMethod, { value: _privateMethod15 });
+    Object.defineProperty(this, _privateMethod, { value: _privateMethod12 });
   }
   const Sub = function Sub() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
@@ -5288,14 +5276,14 @@ let Foo = (() => {
     const i = 40;
     return i;
   };
-  var _privateMethod17 = function () {
+  var _privateMethod14 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     const i = 2;
     return i;
   };
   function _initialize() {
     Object.defineProperty(this, _privateMethodA, { value: _privateMethod });
-    Object.defineProperty(this, _privateMethodB, { value: _privateMethod17 });
+    Object.defineProperty(this, _privateMethodB, { value: _privateMethod14 });
   }
   const Foo = function Foo() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
@@ -6533,7 +6521,7 @@ let Cl = (() => {
     const i = 40;
     return i;
   };
-  var _privateMethod17 = function () {
+  var _privateMethod14 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     const i = 2;
     return i;
@@ -6561,7 +6549,7 @@ let Cl = (() => {
   });
   Object.defineProperty(Cl, 'prototype', { writable: false });
   Object.defineProperty(Cl, _privateMethodA, { value: _privateMethod });
-  Object.defineProperty(Cl, _privateMethodB, { value: _privateMethod17 });
+  Object.defineProperty(Cl, _privateMethodB, { value: _privateMethod14 });
   return Cl;
 })();
 expect(new Cl().publicMethod()).toEqual(42);`,
@@ -6617,14 +6605,8 @@ expect(Sub.check()).toEqual('good');
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 class Base {
   static basePublicStaticMethod() {
     return 'good';
@@ -6740,14 +6722,8 @@ class Sub extends Base {
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 class Base {
   static basePublicStaticMethod() {
     return 'good';
@@ -6860,14 +6836,8 @@ expect(getB.call({ b: 4 })).toBe(4);`,
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 class A {
   static get a() {
     return 1;
@@ -6881,7 +6851,7 @@ let B = (__nox_super_43_229 => {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     return _get(Object.getPrototypeOf(B), 'a', this);
   };
-  var _privateMethod19 = function () {
+  var _privateMethod16 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     return this.b;
   };
@@ -6935,7 +6905,7 @@ let B = (__nox_super_43_229 => {
   });
   Object.defineProperty(B, 'prototype', { writable: false });
   Object.defineProperty(B, _getA, { value: _privateMethod });
-  Object.defineProperty(B, _getB, { value: _privateMethod19 });
+  Object.defineProperty(B, _getB, { value: _privateMethod16 });
   return B;
 })(A);
 const [getA, getB] = B.extract();
@@ -6987,14 +6957,8 @@ const [getA, getB] = B.extract();`,
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 class A {
   static get a() {
     return 1;
@@ -7008,7 +6972,7 @@ let B = (__nox_super_43_229 => {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     return _get(Object.getPrototypeOf(B), 'a', this);
   };
-  var _privateMethod19 = function () {
+  var _privateMethod16 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     return this.b;
   };
@@ -7062,7 +7026,7 @@ let B = (__nox_super_43_229 => {
   });
   Object.defineProperty(B, 'prototype', { writable: false });
   Object.defineProperty(B, _getA, { value: _privateMethod });
-  Object.defineProperty(B, _getB, { value: _privateMethod19 });
+  Object.defineProperty(B, _getB, { value: _privateMethod16 });
   return B;
 })(A);
 const [getA, getB] = B.extract();`,
@@ -7573,20 +7537,20 @@ expect(
     let r;
     let C = (() => {
       'use strict';
-      var _p22 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_C_p');
-      var __21 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_C__');
+      var _p19 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_C_p');
+      var __18 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_C__');
       const C = function C() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
-        _classPrivateFieldLooseBase(C, _p22)[_p22] = 0;
+        _classPrivateFieldLooseBase(C, _p19)[_p19] = 0;
       };
       Object.defineProperty(C, 'prototype', { writable: false });
-      Object.defineProperty(C, _p22, {
+      Object.defineProperty(C, _p19, {
         set: function (v) {
           if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
           r = v;
         },
       });
-      Object.defineProperty(C, __21, {
+      Object.defineProperty(C, __18, {
         writable: true,
         value: new C(),
       });
@@ -7600,20 +7564,20 @@ expect(
     let r;
     let C = (() => {
       'use strict';
-      var _p28 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_C_p');
-      var __27 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_C__');
+      var _p25 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_C_p');
+      var __24 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_C__');
       const C = function C() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
-        for (_classPrivateFieldLooseBase(C, _p28)[_p28] of [0]);
+        for (_classPrivateFieldLooseBase(C, _p25)[_p25] of [0]);
       };
       Object.defineProperty(C, 'prototype', { writable: false });
-      Object.defineProperty(C, _p28, {
+      Object.defineProperty(C, _p25, {
         set: function (v) {
           if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
           r = v;
         },
       });
-      Object.defineProperty(C, __27, {
+      Object.defineProperty(C, __24, {
         writable: true,
         value: new C(),
       });

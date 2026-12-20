@@ -1430,8 +1430,7 @@ var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFie
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -1485,8 +1484,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -1545,8 +1543,7 @@ var _classPrivateFieldLooseBase2 = {
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let A = (() => {
     'use strict';
@@ -1617,8 +1614,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -1697,8 +1693,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -1754,8 +1749,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -1819,8 +1813,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -1829,12 +1822,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
     var _privateMethod = function () {
       if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     };
-    var _privateMethod18 = function () {
+    var _privateMethod15 = function () {
       if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     };
     function _initialize() {
       Object.defineProperty(this, _foo, { value: _privateMethod });
-      Object.defineProperty(this, _foo2, { value: _privateMethod18 });
+      Object.defineProperty(this, _foo2, { value: _privateMethod15 });
     }
     const Foo = function Foo() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
@@ -1902,8 +1895,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -1963,8 +1955,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -2022,8 +2013,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -2086,8 +2076,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -2160,8 +2149,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let getterCalled = false;
   let Foo = (() => {
@@ -2222,8 +2210,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -2274,8 +2261,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -2326,8 +2312,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -2378,8 +2363,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -2430,8 +2414,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -2485,8 +2468,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -2540,8 +2522,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -2595,8 +2576,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -2650,8 +2630,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -2705,8 +2684,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -2760,8 +2738,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -2815,8 +2792,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -2872,8 +2848,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -2927,8 +2902,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -2989,8 +2963,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Test = (() => {
     'use strict';
@@ -3050,8 +3023,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -3110,8 +3082,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Base = (() => {
     'use strict';
@@ -3176,12 +3147,8 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
+var _construct = require('@babel/runtime/helpers/construct');
 () => {
   let Base = (() => {
     'use strict';
@@ -3217,7 +3184,7 @@ function _construct(t, r, c) {
   let Child = (__nox_super_141_272 => {
     'use strict';
     var _y = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Child_y');
-    function _initialize22() {
+    function _initialize19() {
       Object.defineProperty(this, _y, {
         writable: true,
         value: 2,
@@ -3227,7 +3194,7 @@ function _construct(t, r, c) {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
       var _this = _construct(Object.getPrototypeOf(Child), arguments, new.target || Child);
       (function () {
-        _initialize22.call(this);
+        _initialize19.call(this);
       }).call(_this);
       return _this;
     };
@@ -3287,8 +3254,7 @@ function _construct(t, r, c) {
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Base = (() => {
     'use strict';
@@ -3344,8 +3310,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Base = (() => {
     'use strict';
@@ -3402,8 +3367,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -3459,8 +3423,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -3516,8 +3479,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -3573,8 +3535,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -3634,8 +3595,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -3699,8 +3659,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -3761,8 +3720,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -3828,8 +3786,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let MyClass = (() => {
     'use strict';
@@ -3902,8 +3859,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Wrapper = (() => {
     'use strict';
@@ -3993,8 +3949,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Dog = (() => {
     'use strict';
@@ -4030,7 +3985,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
   let Cat = (() => {
     'use strict';
     var _meow = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Cat_meow');
-    function _initialize23() {
+    function _initialize20() {
       Object.defineProperty(this, _meow, {
         writable: true,
         value: true,
@@ -4038,7 +3993,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
     }
     const Cat = function Cat() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
-      _initialize23.call(this);
+      _initialize20.call(this);
     };
     Object.defineProperty(Cat, 'isCat', {
       value: Object.defineProperty(
@@ -4089,8 +4044,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Special = (() => {
     'use strict';
@@ -4164,8 +4118,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let A = (() => {
     'use strict';
@@ -4200,22 +4153,22 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
   })();
   let B = (() => {
     'use strict';
-    var _x21 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_B_x');
-    function _initialize23() {
-      Object.defineProperty(this, _x21, {
+    var _x18 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_B_x');
+    function _initialize20() {
+      Object.defineProperty(this, _x18, {
         writable: true,
         value: 2,
       });
     }
     const B = function B() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
-      _initialize23.call(this);
+      _initialize20.call(this);
     };
     Object.defineProperty(B, 'check', {
       value: Object.defineProperty(
         function (obj) {
           if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-          return Object.prototype.hasOwnProperty.call(_checkInRHS(obj), _x21);
+          return Object.prototype.hasOwnProperty.call(_checkInRHS(obj), _x18);
         },
         'name',
         {
@@ -4264,8 +4217,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Outer = (() => {
     'use strict';
@@ -4301,22 +4253,22 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
           if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
           return new ((() => {
             'use strict';
-            var _x20 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Inner_x');
-            function _initialize22() {
-              Object.defineProperty(this, _x20, {
+            var _x17 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Inner_x');
+            function _initialize19() {
+              Object.defineProperty(this, _x17, {
                 writable: true,
                 value: 2,
               });
             }
             const Inner = function Inner() {
               if (!new.target) throw new TypeError('Cannot call a class as a function');
-              _initialize22.call(this);
+              _initialize19.call(this);
             };
             Object.defineProperty(Inner, 'check', {
               value: Object.defineProperty(
                 function (obj) {
                   if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-                  return Object.prototype.hasOwnProperty.call(_checkInRHS(obj), _x20);
+                  return Object.prototype.hasOwnProperty.call(_checkInRHS(obj), _x17);
                 },
                 'name',
                 {
@@ -4365,8 +4317,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -4420,8 +4371,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -4476,8 +4426,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -4532,8 +4481,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -4589,8 +4537,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -4647,8 +4594,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -4687,8 +4633,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -4729,8 +4674,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let result;
   let Foo = (() => {
@@ -4773,8 +4717,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -4836,8 +4779,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -4908,8 +4850,7 @@ var _classPrivateFieldLooseBase2 = {
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let A = (() => {
     'use strict';
@@ -4945,7 +4886,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
   let B = (() => {
     'use strict';
     var _b = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_B_b');
-    function _initialize23() {
+    function _initialize20() {
       Object.defineProperty(this, _b, {
         writable: true,
         value: 2,
@@ -4953,7 +4894,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
     }
     const B = function B() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
-      _initialize23.call(this);
+      _initialize20.call(this);
     };
     Object.defineProperty(B, 'check', {
       value: Object.defineProperty(
@@ -5007,8 +4948,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -5064,8 +5004,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -5122,8 +5061,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -5180,8 +5118,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   const Foo = (() => {
     'use strict';

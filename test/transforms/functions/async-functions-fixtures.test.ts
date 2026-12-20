@@ -23,43 +23,36 @@ export default async ([...x]) => {};
     filename: 'input.mjs',
     output: `'use strict';
 var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 foo(
   (function () {
@@ -167,43 +160,36 @@ export default (function () {
     filename: 'input.mjs',
     output: `'use strict';
 var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 export default function (_x) {
   return _ref.apply(this, arguments);
@@ -251,43 +237,36 @@ function _ref() {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 babelHelpers.asyncToGenerator(function* () {
   return 2;
@@ -340,43 +319,36 @@ babelHelpers.asyncToGenerator(function* () {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 let TestClass = {
   name: 'John Doe',
@@ -478,43 +450,36 @@ function noop() { }
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 (function () {
   let r1 = false;
@@ -662,43 +627,36 @@ function noop() { }
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 new (class {
   foo(_x, _x2) {
@@ -828,43 +786,36 @@ new (class extends class {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 new (class {
   foo(_x, _x2) {
@@ -958,43 +909,36 @@ async function foo({ a, b = mandatory("b") }) {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 function mandatory(paramName) {
   throw new Error(\`Missing parameter: \${paramName}\`);
@@ -1041,43 +985,36 @@ function _foo() {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 babelHelpers.asyncToGenerator(function* () {})();
 babelHelpers.asyncToGenerator(function* () {}).bind(this)();
@@ -1107,43 +1044,36 @@ babelHelpers.asyncToGenerator(function* () {}).test();`,
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 babelHelpers.asyncToGenerator(function* () {
   yield 'ok';
@@ -1187,43 +1117,36 @@ babelHelpers.asyncToGenerator(function* () {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 class Foo {
   foo() {
@@ -1259,43 +1182,36 @@ class Foo {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 class Foo {
   one(_x) {
@@ -1352,43 +1268,36 @@ class Foo {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 function s(_x5) {
   return _s.apply(this, arguments);
@@ -1464,43 +1373,36 @@ return Promise.all([p1, p2, p3]).then(() => {
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 (function () {
   const log = [];
@@ -1544,43 +1446,36 @@ return Promise.all([p1, p2, p3]).then(() => {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 function fn() {
   return _fn.apply(this, arguments);
@@ -1620,43 +1515,36 @@ bar = async function () {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 var foo = babelHelpers.asyncToGenerator(function* () {
   var wat = yield bar();
@@ -1692,43 +1580,36 @@ async function six(a, {b} = {}){}
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 function one(_x) {
   return _one.apply(this, arguments);
@@ -1794,43 +1675,36 @@ function _six() {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 var foo = /* @__PURE__ */ (function () {
   var _bar = babelHelpers.asyncToGenerator(function* () {
@@ -1871,43 +1745,36 @@ baz(async function (...y) {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 foo(babelHelpers.asyncToGenerator(function* () {}));
 bar(babelHelpers.asyncToGenerator(function* (x = 1) {}));
@@ -1951,43 +1818,36 @@ baz(babelHelpers.asyncToGenerator(function* (...y) {}));`,
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 class Class {
   method() {
@@ -2048,43 +1908,36 @@ class Class {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 class Foo extends class {} {
   method() {
@@ -2121,43 +1974,36 @@ class Foo extends class {} {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 let obj = {
   a: 123,
@@ -2189,43 +2035,36 @@ let obj = {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 function foo(_x) {
   return _foo.apply(this, arguments);
@@ -2259,43 +2098,36 @@ async function foo() {
     filename: 'input.mjs',
     output: `'use strict';
 var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 import _Promise from 'somewhere';
 function foo() {
@@ -2337,43 +2169,36 @@ async function foo() {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 let _Promise;
 function foo() {
@@ -2418,43 +2243,36 @@ async function foo() {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 let _Promise;
 function foo() {
@@ -2490,43 +2308,36 @@ function _foo() {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 function foo() {
   return _foo.apply(this, arguments);
@@ -2557,43 +2368,36 @@ function _foo() {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 babelHelpers.asyncToGenerator(function* () {
   yield foo();
@@ -2620,43 +2424,36 @@ babelHelpers.asyncToGenerator(function* () {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 var foo = babelHelpers.asyncToGenerator(function* () {
   var wat = yield bar();
@@ -2682,43 +2479,36 @@ var foo = babelHelpers.asyncToGenerator(function* () {
     filename: 'input.mjs',
     output: `'use strict';
 var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 export default babelHelpers.asyncToGenerator(function* () {
   return yield foo();
@@ -2744,43 +2534,36 @@ export default babelHelpers.asyncToGenerator(function* () {
     filename: 'input.mjs',
     output: `'use strict';
 var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 export default function myFunc() {
   return _myFunc.apply(this, arguments);
@@ -2812,43 +2595,36 @@ export async function foo () { }
     filename: 'input.mjs',
     output: `'use strict';
 var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 import bar from 'bar';
 export function foo() {
@@ -2879,43 +2655,36 @@ function _foo() {
     filename: 'input.mjs',
     output: `'use strict';
 var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 export function foo() {
   return _foo.apply(this, arguments);
@@ -2960,43 +2729,36 @@ async function f(lambda) {
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 (function () {
   return babelHelpers.asyncToGenerator(function* () {
@@ -3057,43 +2819,36 @@ async function f(lambda) {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 babelHelpers.asyncToGenerator(function* () {
   let items = [1, 2, 3, 4];
@@ -3141,43 +2896,36 @@ async () => { await promise }
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 babelHelpers.asyncToGenerator(function* () {
   return yield promise;
@@ -3220,43 +2968,36 @@ return foo().then(() => {
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 (function () {
   'use strict';
@@ -3308,43 +3049,36 @@ async function foo({ a, b = mandatory("b") }) {
     filename: 'input.js',
     output: `'use strict';
 var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 function mandatory(paramName) {
   throw new Error(\`Missing parameter: \${paramName}\`);
@@ -3382,43 +3116,36 @@ async function action() {
 `,
     filename: 'input.jsx',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 const title = 'Neem contact op';
 function action() {
@@ -3467,43 +3194,36 @@ return main.then(() => {
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 (function () {
   let log = [];
@@ -3548,43 +3268,36 @@ return main.then(() => {
 })();`,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 /* @__PURE__ */ (function () {
   var _poll = babelHelpers.asyncToGenerator(function* () {
@@ -3618,43 +3331,36 @@ async function foo() {}
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 foo();
 function foo() {
@@ -3716,43 +3422,36 @@ function _foo() {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 class Test {
   static method1() {
@@ -3842,43 +3541,36 @@ class Test {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 function f() {
   g(
@@ -3919,43 +3611,36 @@ expect(concat.name).toBe("concat");
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 var concat = (function () {
   var _ref = babelHelpers.asyncToGenerator(function* (...args) {
@@ -3990,43 +3675,36 @@ expect(concat.name).toBe('concat');`,
 }`,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 function foo() {
   return _foo.apply(this, arguments);
@@ -4071,43 +3749,36 @@ class A {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 // Angular needs to always compile async functions, even if
 // the targets support class fields.
@@ -4163,43 +3834,36 @@ class Class {
 `,
     filename: 'input.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 function f() {
   var _this = this;
@@ -4248,43 +3912,36 @@ expect(a.length).toBe(1);
 `,
     filename: 'exec.js',
     output: `var babelHelpers = (() => {
-  var y = {
-      asyncToGenerator: function (r, u) {
-        function x(i, f, p, o, a, s, e) {
-          try {
-            var n = i[s](e),
-              t = n.value;
-          } catch (d) {
-            return void p(d);
+  var c = { __proto__: null };
+  (function (o, e) {
+    function c(f, s, v, a, i, u, t) {
+      try {
+        var r = f[u](t),
+          n = r.value;
+      } catch (w) {
+        return void v(w);
+      }
+      r.done ? s(n) : Promise.resolve(n).then(a, i);
+    }
+    function p(f) {
+      return function () {
+        var s = this,
+          v = arguments;
+        return new Promise(function (a, i) {
+          var u = f.apply(s, v);
+          function t(n) {
+            c(u, a, i, t, r, 'next', n);
           }
-          n.done ? f(t) : Promise.resolve(t).then(o, a);
-        }
-        function h(i) {
-          return function () {
-            var f = this,
-              p = arguments;
-            return new Promise(function (o, a) {
-              var s = i.apply(f, p);
-              function e(t) {
-                x(s, o, a, e, n, 'next', t);
-              }
-              function n(t) {
-                x(s, o, a, e, n, 'throw', t);
-              }
-              e(void 0);
-            });
-          };
-        }
-        ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-      },
-    },
-    c = {};
-  function v(r) {
-    if (c[r]) return c[r].exports;
-    var u = (c[r] = { exports: {} });
-    return (y[r](u, v), u.exports);
-  }
-  return { asyncToGenerator: v('asyncToGenerator') };
+          function r(n) {
+            c(u, a, i, t, r, 'throw', n);
+          }
+          t(void 0);
+        });
+      };
+    }
+    ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+  })(c, 'asyncToGenerator');
+  return { asyncToGenerator: c.asyncToGenerator };
 })();
 var a = (function () {
   var _ref = babelHelpers.asyncToGenerator(function* (b) {});

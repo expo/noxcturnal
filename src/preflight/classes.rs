@@ -25,10 +25,10 @@ use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::generated::inline_helpers::{
     INLINE_CLASS_CONSTRUCT_ASSERT_HELPER_DESCRIPTOR, INLINE_CLASS_CONSTRUCT_HELPER_DESCRIPTOR,
-    INLINE_CLASS_KEY_HELPER_DESCRIPTOR, INLINE_CLASS_PRIVATE_HELPERS_DESCRIPTOR,
-    INLINE_CLASS_PRIVATE_IN_HELPER_DESCRIPTOR, INLINE_CLASS_SUPER_GET_HELPER_DESCRIPTOR,
-    INLINE_CLASS_SUPER_GET_SET_HELPER_DESCRIPTOR, INLINE_CLASS_SUPER_REFERENCE_HELPER_DESCRIPTOR,
-    INLINE_CLASS_SUPER_SET_HELPER_DESCRIPTOR,
+    INLINE_CLASS_PRIVATE_HELPERS_DESCRIPTOR, INLINE_CLASS_PRIVATE_IN_HELPER_DESCRIPTOR,
+    INLINE_CLASS_SUPER_GET_HELPER_DESCRIPTOR, INLINE_CLASS_SUPER_GET_SET_HELPER_DESCRIPTOR,
+    INLINE_CLASS_SUPER_REFERENCE_HELPER_DESCRIPTOR, INLINE_CLASS_SUPER_SET_HELPER_DESCRIPTOR,
+    INLINE_TO_PROPERTY_KEY_HELPER_DESCRIPTOR,
 };
 use crate::preflight::helpers::CustomHelperRequests;
 
@@ -103,14 +103,11 @@ struct ClassHelperNames {
     construct: String,
     construct_runtime: String,
     super_get: String,
-    super_get_runtime: String,
     super_reference: String,
     super_reference_runtime: String,
     property_key: String,
-    property_key_runtime: String,
     private_base: String,
     check_in_rhs: String,
-    check_in_rhs_runtime: String,
     private_runtime: String,
 }
 
@@ -150,26 +147,26 @@ impl ClassHelperPlan {
             requests.materialize_generated(
                 &INLINE_CLASS_PRIVATE_IN_HELPER_DESCRIPTOR,
                 self.inline,
-                &[
-                    ("_checkInRHS", &names.check_in_rhs),
-                    ("_checkInRHS2", &names.check_in_rhs_runtime),
-                ],
+                &[("_checkInRHS", &names.check_in_rhs)],
             );
         }
         if self.construct {
-            let descriptor = if construct_assert {
-                &INLINE_CLASS_CONSTRUCT_ASSERT_HELPER_DESCRIPTOR
+            if construct_assert {
+                requests.materialize_generated(
+                    &INLINE_CLASS_CONSTRUCT_ASSERT_HELPER_DESCRIPTOR,
+                    self.inline,
+                    &[
+                        ("_construct", &names.construct),
+                        ("_construct2", &names.construct_runtime),
+                    ],
+                );
             } else {
-                &INLINE_CLASS_CONSTRUCT_HELPER_DESCRIPTOR
-            };
-            requests.materialize_generated(
-                descriptor,
-                self.inline,
-                &[
-                    ("_construct", &names.construct),
-                    ("_construct2", &names.construct_runtime),
-                ],
-            );
+                requests.materialize_generated(
+                    &INLINE_CLASS_CONSTRUCT_HELPER_DESCRIPTOR,
+                    self.inline,
+                    &[("_construct", &names.construct)],
+                );
+            }
         }
         if self.super_reference {
             let descriptor = if self.super_accessor {
@@ -191,20 +188,14 @@ impl ClassHelperPlan {
             requests.materialize_generated(
                 &INLINE_CLASS_SUPER_GET_HELPER_DESCRIPTOR,
                 self.inline,
-                &[
-                    ("_get", &names.super_get),
-                    ("_get2", &names.super_get_runtime),
-                ],
+                &[("_get", &names.super_get)],
             );
         }
         if self.property_key {
             requests.materialize_generated(
-                &INLINE_CLASS_KEY_HELPER_DESCRIPTOR,
+                &INLINE_TO_PROPERTY_KEY_HELPER_DESCRIPTOR,
                 self.inline,
-                &[
-                    ("_classKey", &names.property_key),
-                    ("_classKey2", &names.property_key_runtime),
-                ],
+                &[("_toPropertyKey", &names.property_key)],
             );
         }
         requests
@@ -504,14 +495,11 @@ pub(super) fn prepare_ast(
         construct: reserve("_construct", &mut reserved),
         construct_runtime: reserve("_construct2", &mut reserved),
         super_get: reserve("_get", &mut reserved),
-        super_get_runtime: reserve("_get2", &mut reserved),
         super_reference: reserve("_superReference", &mut reserved),
         super_reference_runtime: reserve("_superReference2", &mut reserved),
         property_key: reserve("_classKey", &mut reserved),
-        property_key_runtime: reserve("_classKey2", &mut reserved),
         private_base: reserve("_classPrivateFieldLooseBase", &mut reserved),
         check_in_rhs: reserve("_checkInRHS", &mut reserved),
-        check_in_rhs_runtime: reserve("_checkInRHS2", &mut reserved),
         private_runtime: reserve("_classPrivateFieldLooseBase2", &mut reserved),
     };
     let mut direct = direct_class_candidates(
