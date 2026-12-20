@@ -1,4 +1,4 @@
-use oxc_allocator::GetAllocator;
+use oxc_allocator::{Address, GetAddress, GetAllocator};
 use oxc_allocator::{Allocator, Box as ArenaBox, CloneIn, TakeIn, Vec as ArenaVec};
 use oxc_ast::builder::GetAstBuilder;
 use oxc_ast::{
@@ -1427,6 +1427,30 @@ pub(super) fn prepare_with_reserved<'a>(
                 .and_modify(|parent_end| *parent_end = (*parent_end).max(child_end));
         }
     }
+    // Remember only lexical declarations in blocks observable through
+    // dynamic lookup. Symbol IDs can change before helper selection.
+    let mut dynamic_bindings = FxHashSet::default();
+    if scoping.root_scope_flags().contains_direct_eval() || semantic.has_with_statement() {
+        for symbol in scoping.symbol_ids() {
+            let scope = scoping.symbol_scope_id(symbol);
+            if scope != scoping.root_scope_id()
+                && target_scopes[&scope] == scoping.root_scope_id()
+                && scoping
+                    .symbol_flags(symbol)
+                    .contains(SymbolFlags::BlockScopedVariable)
+                && (scoping.scope_flags(scope).contains_direct_eval()
+                    || (semantic.has_with_statement()
+                        && scoping
+                            .get_resolved_references(symbol)
+                            .any(|reference| super::in_with_scope(semantic, reference.scope_id()))))
+                && let AstKind::VariableDeclarator(decl) =
+                    semantic.nodes().kind(scoping.symbol_declaration(symbol))
+                && matches!(decl.id, oxc_ast::ast::BindingPattern::BindingIdentifier(_))
+            {
+                dynamic_bindings.insert(decl.id.address());
+            }
+        }
+    }
     let mut hoists_bindings = false;
     let mut ancestor_collisions = FxHashSet::default();
     let mut symbols_by_name = FxHashMap::<&str, Vec<SymbolId>>::default();
@@ -1582,6 +1606,7 @@ pub(super) fn prepare_with_reserved<'a>(
         )
     };
     Ok(BlockScopingPlan {
+        dynamic_bindings,
         hoists_bindings,
         binding_renames: renames,
         reference_renames,
@@ -1762,6 +1787,109 @@ pub(super) fn run<'a>(
     requests
 }
 
+// A catch parameter provides a lexical binding even on ES5 targets. Use it
+// only for a block local that would otherwise be renamed across dynamic
+// lookup. Unlike a function wrapper this preserves return, break and this.
+pub(super) fn preserve_dynamic_bindings<'a>(
+    allocator: &'a Allocator,
+    program: &mut Program<'a>,
+    dynamic: &FxHashSet<Address>,
+    renames: &mut FxHashMap<SymbolId, String>,
+) {
+    if dynamic.is_empty() {
+        return;
+    }
+    struct Preserve<'a, 's> {
+        ast: AstBuilder<'a>,
+        dynamic: &'s FxHashSet<Address>,
+        renames: &'s mut FxHashMap<SymbolId, String>,
+    }
+    impl<'a> VisitMut<'a> for Preserve<'a, '_> {
+        fn visit_block_statement(&mut self, block: &mut oxc_ast::ast::BlockStatement<'a>) {
+            walk_mut::walk_block_statement(self, block);
+            let ast = &self.ast;
+            let mut names = Vec::new();
+            for statement in &mut block.body {
+                let Statement::VariableDeclaration(decl) = statement else {
+                    continue;
+                };
+                for declarator in &mut decl.declarations {
+                    if !self.dynamic.contains(&declarator.id.address()) {
+                        continue;
+                    }
+                    let oxc_ast::ast::BindingPattern::BindingIdentifier(id) = &mut declarator.id
+                    else {
+                        continue;
+                    };
+                    let Some(alias) = id.symbol_id.get().and_then(|s| self.renames.remove(&s))
+                    else {
+                        continue;
+                    };
+                    // Keep evaluation in place, including within a declaration
+                    // list. The var uses the reserved alias, while the original
+                    // references and dynamic lookups resolve to the catch binding.
+                    let name = id.name;
+                    names.push(name);
+                    id.name = ast.allocator().alloc_str(&alias).into();
+                    if let Some(init) = declarator.init.take() {
+                        declarator.init = Some(Expression::new_assignment_expression(
+                            id.span,
+                            AssignmentOperator::Assign,
+                            SimpleAssignmentTarget::new_assignment_target_identifier(
+                                id.span,
+                                name,
+                                ast.builder(),
+                            )
+                            .into(),
+                            init,
+                            ast.builder(),
+                        ));
+                    }
+                }
+            }
+            for name in names {
+                let span = Span::default();
+                let throw = Statement::new_throw_statement(
+                    span,
+                    super::void_zero(ast, span),
+                    ast.builder(),
+                );
+                let body = oxc_ast::ast::BlockStatement::boxed(
+                    span,
+                    block.body.take_in(ast),
+                    ast.builder(),
+                );
+                let param = oxc_ast::ast::CatchParameter::new(
+                    span,
+                    oxc_ast::ast::BindingPattern::new_binding_identifier(span, name, ast.builder()),
+                    None::<ArenaBox<'a, TSTypeAnnotation<'a>>>,
+                    ast.builder(),
+                );
+                let catch =
+                    oxc_ast::ast::CatchClause::boxed(span, Some(param), body, ast.builder());
+                let start = oxc_ast::ast::BlockStatement::boxed(
+                    span,
+                    ArenaVec::from_array_in([throw], ast),
+                    ast.builder(),
+                );
+                block.body.push(Statement::new_try_statement(
+                    span,
+                    start,
+                    Some(catch),
+                    None::<ArenaBox<'a, oxc_ast::ast::BlockStatement<'a>>>,
+                    ast.builder(),
+                ));
+            }
+        }
+    }
+    Preserve {
+        ast: AstBuilder::new(allocator),
+        dynamic,
+        renames,
+    }
+    .visit_program(program);
+}
+
 pub(super) fn has_remaining_syntax(program: &Program<'_>) -> bool {
     let mut detector = RemainingBlockScopingDetector(false);
     detector.visit_program(program);
@@ -1777,6 +1905,7 @@ fn has_captured_loop_binding(semantic: &Semantic<'_>) -> bool {
 }
 
 pub(super) struct BlockScopingPlan {
+    pub(super) dynamic_bindings: FxHashSet<Address>,
     hoists_bindings: bool,
     binding_renames: FxHashMap<SymbolId, String>,
     reference_renames: FxHashMap<ReferenceId, String>,
@@ -1792,9 +1921,7 @@ impl BlockScopingPlan {
     }
 
     pub(super) fn invalidates_scoping(&self) -> bool {
-        self.hoists_bindings
-            || !self.binding_renames.is_empty()
-            || self.has_read_only_writes()
+        self.hoists_bindings || !self.binding_renames.is_empty() || self.has_read_only_writes()
     }
 }
 

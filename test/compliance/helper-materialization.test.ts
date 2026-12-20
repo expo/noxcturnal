@@ -634,6 +634,35 @@ test.each(['inline', 'runtime'] as const)(
   },
 );
 
+test.each(['7.23.9', '7.29.7'])(
+  'hoisted loader collisions preserve direct eval closures, runtime %s',
+  async version => {
+    for (const deadCodeElimination of [false, true]) {
+      const code = compile(
+        `{
+          let before = 40, require = () => before + 2, after = require.name;
+          globalThis.read = () => (eval)('require()');
+          globalThis.inferred = after;
+        }
+        globalThis.result = (async () => 42)();`,
+        {
+          transforms: { asyncFunctions: true, blockScoping: true },
+          helpers: { mode: 'runtime', version },
+          injectedDependencies: 'require',
+          optimize: { deadCodeElimination },
+        },
+        'input.cjs',
+      );
+      expect(code).not.toMatch(/\blet\b|\basync\s*\(/);
+      const context = { result: undefined, inferred: undefined, read: () => 0 };
+      new Function('globalThis', 'require', code)(context, require);
+      await expect(context.result).resolves.toBe(42);
+      expect(context.inferred).toBe('require');
+      expect(context.read()).toBe(42);
+    }
+  },
+);
+
 test.each(['() => 1', 'function () {}', 'class {}'])(
   'hoisted helper collisions preserve the inferred name of %s',
   async initializer => {
@@ -654,6 +683,43 @@ test.each(['() => 1', 'function () {}', 'class {}'])(
     await expect(context.result).resolves.toBe(42);
   },
 );
+
+test('a block-local TypeScript enum cannot capture an inline async helper global', async () => {
+  const code = compile(
+    `{ enum Promise { X } globalThis.saved = Promise.X; }
+     globalThis.result = (async () => 42)();`,
+    {
+      typescript: 'strip',
+      transforms: { asyncFunctions: true, blockScoping: true },
+      helpers: { mode: 'inline' },
+    },
+    'input.ts',
+  );
+  expect(code).not.toMatch(/\benum\b|\blet Promise\b/);
+  const context = { saved: undefined, result: undefined };
+  runInNewContext(code, context);
+  expect(context.saved).toBe(0);
+  await expect(context.result).resolves.toBe(42);
+});
+
+test('a with environment can still intercept a hoisted loader binding', async () => {
+  const code = compile(
+    `{ let require = () => 'authored';
+       with ({require: () => 'dynamic'}) { globalThis.read = () => require(); }
+     }
+     globalThis.result = (async () => 42)();`,
+    {
+      helpers: { mode: 'runtime', version: '7.29.7' },
+      injectedDependencies: 'require',
+      transforms: { asyncFunctions: true, blockScoping: true },
+    },
+    'input.cjs',
+  );
+  const context = { require, read: () => '', result: undefined };
+  runInNewContext(code, context);
+  expect(context.read()).toBe('dynamic');
+  await expect(context.result).resolves.toBe(42);
+});
 
 test('assignments preserve inferred names and live references after a helper rename', async () => {
   const code = compile(

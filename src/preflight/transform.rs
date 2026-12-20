@@ -1110,12 +1110,13 @@ fn transform_with_function_map(
                 return Ok(fatal("parameters-postcondition-failed", [] as [String; 0]));
             }
         }
+        let mut dynamic_bindings = FxHashSet::default();
         let mut block_scoping_invalidated = false;
         if had_block_scoping_syntax {
             // Plan block scoping from the AST after Parameters, ForOf, and
             // Destructuring have introduced bindings. The earlier semantic
             // snapshot cannot safely determine collisions or loop ownership.
-            let plan = if let Some(plan) = early_block_scoping_plan {
+            let mut plan = if let Some(plan) = early_block_scoping_plan {
                 plan
             } else {
                 // Parameter and destructuring lowering can introduce lexical
@@ -1163,6 +1164,7 @@ fn transform_with_function_map(
                     Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
                 }
             };
+            dynamic_bindings = std::mem::take(&mut plan.dynamic_bindings);
             // A standalone block-scoping pass has no later transform reading
             // binding names. Read-only writes still introduce fresh references.
             block_scoping_invalidated = plan.has_read_only_writes()
@@ -1372,7 +1374,8 @@ fn transform_with_function_map(
                 ));
             }
             match block_scoping::prepare(&semantic.semantic) {
-                Ok(plan) => {
+                Ok(mut plan) => {
+                    dynamic_bindings.extend(plan.dynamic_bindings.drain());
                     post_block_invalidated = plan.invalidates_scoping();
                     transformed.scoping = semantic.semantic.into_scoping();
                     let requests = block_scoping::run(
@@ -1552,7 +1555,7 @@ fn transform_with_function_map(
                 &mut reservations,
                 &transformed.scoping,
                 &transformed.injected_dependency_references,
-                options.block_scoping == Some(true),
+                (options.block_scoping == Some(true)).then_some(&dynamic_bindings),
             )
         } else {
             String::new()
@@ -2581,7 +2584,7 @@ fn protect_helper_globals<'a>(
     reservations: &mut SourceNameReservations,
     scoping: &Scoping,
     generated_references: &[Address],
-    block_scoping: bool,
+    dynamic_bindings: Option<&FxHashSet<Address>>,
 ) -> String {
     use oxc_ast::ast::{
         ClassType, ExportDefaultDeclarationKind, FunctionType, VariableDeclarationKind,
@@ -2662,6 +2665,12 @@ fn protect_helper_globals<'a>(
     if renames.is_empty() {
         return String::new();
     }
+    if let Some(bindings) = dynamic_bindings {
+        block_scoping::preserve_dynamic_bindings(allocator, program, bindings, &mut renames);
+        if renames.is_empty() {
+            return String::new();
+        }
+    }
     // Declarations are hoisted. Restore the configurable name before any
     // authored statement can inspect it, including calls before the definition.
     let mut names = String::new();
@@ -2725,7 +2734,7 @@ fn protect_helper_globals<'a>(
                 let _ = write!(exports, "export {{{local} as default}};");
             }
             class.r#type = ClassType::ClassExpression;
-            let kind = if block_scoping {
+            let kind = if dynamic_bindings.is_some() {
                 VariableDeclarationKind::Var
             } else {
                 VariableDeclarationKind::Let
