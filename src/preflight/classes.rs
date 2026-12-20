@@ -3042,15 +3042,18 @@ fn derived_inheritance_statements<'a>(
         ast.builder(),
     );
     let mut statements = ArenaVec::new_in(ast);
-    let invalid_super = oxc_ast::ast::Expression::new_logical_expression(
-        anchor,
-        oxc_ast::ast::Expression::new_binary_expression(
+    let has_parent = || {
+        Expression::new_binary_expression(
             anchor,
             super_reference(),
             oxc_syntax::operator::BinaryOperator::StrictInequality,
-            oxc_ast::ast::Expression::new_null_literal(anchor, ast.builder()),
+            Expression::new_null_literal(anchor, ast.builder()),
             ast.builder(),
-        ),
+        )
+    };
+    let invalid_super = Expression::new_logical_expression(
+        anchor,
+        has_parent(),
         oxc_syntax::operator::LogicalOperator::And,
         oxc_ast::ast::Expression::new_binary_expression(
             anchor,
@@ -3182,11 +3185,20 @@ fn derived_inheritance_statements<'a>(
         ),
         ast.builder(),
     ));
-    statements.push(oxc_ast::ast::Statement::new_if_statement(
+    // With extends null only the instance prototype chain ends at null.
+    // The constructor retains its ordinary Function.prototype parent.
+    let link_constructor = Statement::new_if_statement(
         anchor,
         set_prototype_of(),
         set_statement,
         Some(fallback),
+        ast.builder(),
+    );
+    statements.push(Statement::new_if_statement(
+        anchor,
+        has_parent(),
+        link_constructor,
+        None,
         ast.builder(),
     ));
     statements

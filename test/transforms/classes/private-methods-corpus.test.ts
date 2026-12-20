@@ -605,8 +605,9 @@ var _get = require('@babel/runtime/helpers/get');
         configurable: true,
       },
     });
-    if (Object.setPrototypeOf) Object.setPrototypeOf(Derived, __nox_super_107_273);
-    else Derived.__proto__ = __nox_super_107_273;
+    if (__nox_super_107_273 !== null)
+      if (Object.setPrototypeOf) Object.setPrototypeOf(Derived, __nox_super_107_273);
+      else Derived.__proto__ = __nox_super_107_273;
     Object.defineProperty(Derived.prototype, 'test', {
       value: Object.defineProperty(
         function () {
@@ -2460,8 +2461,9 @@ var _get = require('@babel/runtime/helpers/get');
         configurable: true,
       },
     });
-    if (Object.setPrototypeOf) Object.setPrototypeOf(Derived, __nox_super_114_297);
-    else Derived.__proto__ = __nox_super_114_297;
+    if (__nox_super_114_297 !== null)
+      if (Object.setPrototypeOf) Object.setPrototypeOf(Derived, __nox_super_114_297);
+      else Derived.__proto__ = __nox_super_114_297;
     Object.defineProperty(Derived, 'test', {
       value: Object.defineProperty(
         function () {
@@ -3113,8 +3115,9 @@ var _construct = require('@babel/runtime/helpers/construct');
         configurable: true,
       },
     });
-    if (Object.setPrototypeOf) Object.setPrototypeOf(Child, __nox_super_178_347);
-    else Child.__proto__ = __nox_super_178_347;
+    if (__nox_super_178_347 !== null)
+      if (Object.setPrototypeOf) Object.setPrototypeOf(Child, __nox_super_178_347);
+      else Child.__proto__ = __nox_super_178_347;
     Object.defineProperty(Child.prototype, 'childTest', {
       value: Object.defineProperty(
         function () {

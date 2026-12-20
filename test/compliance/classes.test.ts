@@ -2021,3 +2021,20 @@ test('static-block lowering retains class binding, super, and inferred names', (
   );
   expect(result.result).toEqual([5, true, 'Named']);
 });
+
+test.each([1, 10])('extends null preserves the constructor chain for %i derived classes', count => {
+  const source = `
+    const parent = null;
+    ${Array.from({ length: count }, (_, i) => `class Child${i} extends parent {}`).join('\n')}
+    let rejected = false;
+    try { new Child0(); } catch (error) { rejected = error instanceof TypeError; }
+    globalThis.result = [
+      Object.getPrototypeOf(Child0) === Function.prototype,
+      Object.getPrototypeOf(Child0.prototype) === null,
+      typeof Child0.call,
+      rejected,
+    ];
+  `;
+  const { result } = execute(source, { transforms: { classes: true } });
+  expect(result).toEqual([true, true, 'function', true]);
+});

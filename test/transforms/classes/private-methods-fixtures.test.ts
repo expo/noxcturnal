@@ -2724,8 +2724,9 @@ let Sub = (__nox_super_57_239 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Sub, __nox_super_57_239);
-  else Sub.__proto__ = __nox_super_57_239;
+  if (__nox_super_57_239 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Sub, __nox_super_57_239);
+    else Sub.__proto__ = __nox_super_57_239;
   Object.defineProperty(Sub.prototype, 'superMethod', {
     value: Object.defineProperty(
       function () {
@@ -4765,8 +4766,9 @@ let Sub = (__nox_super_57_239 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Sub, __nox_super_57_239);
-  else Sub.__proto__ = __nox_super_57_239;
+  if (__nox_super_57_239 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Sub, __nox_super_57_239);
+    else Sub.__proto__ = __nox_super_57_239;
   Object.defineProperty(Sub.prototype, 'superMethod', {
     value: Object.defineProperty(
       function () {
@@ -6635,8 +6637,9 @@ let Sub = (__nox_super_75_310 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Sub, __nox_super_75_310);
-  else Sub.__proto__ = __nox_super_75_310;
+  if (__nox_super_75_310 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Sub, __nox_super_75_310);
+    else Sub.__proto__ = __nox_super_75_310;
   Object.defineProperty(Sub, 'basePublicStaticMethod', {
     value: Object.defineProperty(
       function () {
@@ -6752,8 +6755,9 @@ let Sub = (__nox_super_75_303 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Sub, __nox_super_75_303);
-  else Sub.__proto__ = __nox_super_75_303;
+  if (__nox_super_75_303 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Sub, __nox_super_75_303);
+    else Sub.__proto__ = __nox_super_75_303;
   Object.defineProperty(Sub, 'basePublicStaticMethod', {
     value: Object.defineProperty(
       function () {
@@ -6869,8 +6873,9 @@ let B = (__nox_super_43_229 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(B, __nox_super_43_229);
-  else B.__proto__ = __nox_super_43_229;
+  if (__nox_super_43_229 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(B, __nox_super_43_229);
+    else B.__proto__ = __nox_super_43_229;
   Object.defineProperty(B, 'b', {
     get: Object.defineProperty(
       function () {
@@ -6990,8 +6995,9 @@ let B = (__nox_super_43_229 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(B, __nox_super_43_229);
-  else B.__proto__ = __nox_super_43_229;
+  if (__nox_super_43_229 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(B, __nox_super_43_229);
+    else B.__proto__ = __nox_super_43_229;
   Object.defineProperty(B, 'b', {
     get: Object.defineProperty(
       function () {

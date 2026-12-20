@@ -3207,8 +3207,9 @@ var _construct = require('@babel/runtime/helpers/construct');
         configurable: true,
       },
     });
-    if (Object.setPrototypeOf) Object.setPrototypeOf(Child, __nox_super_141_272);
-    else Child.__proto__ = __nox_super_141_272;
+    if (__nox_super_141_272 !== null)
+      if (Object.setPrototypeOf) Object.setPrototypeOf(Child, __nox_super_141_272);
+      else Child.__proto__ = __nox_super_141_272;
     Object.defineProperty(Child, 'checkChild', {
       value: Object.defineProperty(
         function (obj) {
