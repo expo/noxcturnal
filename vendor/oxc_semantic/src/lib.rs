@@ -83,6 +83,7 @@ pub struct Semantic<'a> {
     /// Tracked separately from `nodes`, which is empty unless the builder ran
     /// with [`SemanticBuilder::with_build_nodes`] enabled.
     node_count: u32,
+    has_with_statement: bool,
 
     scoping: Scoping,
 
@@ -140,6 +141,12 @@ impl<'a> Semantic<'a> {
     /// Nodes in the Abstract Syntax Tree (AST)
     pub fn nodes(&self) -> &AstNodes<'a> {
         &self.nodes
+    }
+
+    /// Whether this analysis encountered a `with` statement anywhere in the program.
+    #[inline]
+    pub fn has_with_statement(&self) -> bool {
+        self.has_with_statement
     }
 
     /// Scoping data collected for this program.

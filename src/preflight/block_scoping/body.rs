@@ -14,10 +14,7 @@ pub(super) fn local_declarations(semantic: &Semantic<'_>, body_id: NodeId) -> Ve
         return Vec::new();
     };
     let scope_id = body.scope_id.get().expect("analyzed loop body");
-    if scoping
-        .scope_ancestors(scope_id)
-        .any(|id| scoping.scope_flags(id).contains(ScopeFlags::With))
-    {
+    if crate::preflight::in_with_scope(semantic, scope_id) {
         return Vec::new();
     }
     let mut local = Vec::new();

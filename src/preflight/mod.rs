@@ -25,6 +25,20 @@ use oxc_span::Span;
 use oxc_syntax::operator::UnaryOperator;
 use rustc_hash::FxHashSet;
 
+/// A with environment can intercept generated references even inside a
+/// nested function. Its properties are absent from the static symbol table.
+fn in_with_scope(semantic: &oxc_semantic::Semantic<'_>, scope: oxc_semantic::ScopeId) -> bool {
+    if !semantic.has_with_statement() {
+        return false;
+    }
+    let scoping = semantic.scoping();
+    scoping.scope_ancestors(scope).any(|id| {
+        scoping
+            .scope_flags(id)
+            .contains(oxc_syntax::scope::ScopeFlags::With)
+    })
+}
+
 pub(super) fn reserve_generated_name(base: &str, used: &mut FxHashSet<String>) -> String {
     if used.insert(base.to_owned()) {
         return base.to_owned();
@@ -55,5 +69,34 @@ fn clear_leading_pure_annotation(expression: &mut Expression<'_>) {
             clear_leading_pure_annotation(&mut parenthesized.expression);
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use oxc_allocator::Allocator;
+    use oxc_parser::Parser;
+    use oxc_semantic::SemanticBuilder;
+    use oxc_span::SourceType;
+
+    #[test]
+    fn with_summary_tracks_statements_independently_of_node_storage() {
+        for build_nodes in [false, true] {
+            for (source, expected) in [
+                (
+                    "function f(...xs) { return { with: 'with (x) {}' }; }",
+                    false,
+                ),
+                ("function f() { with (obj) { return () => value; } }", true),
+            ] {
+                let allocator = Allocator::default();
+                let parsed = Parser::new(&allocator, source, SourceType::cjs()).parse();
+                assert!(parsed.diagnostics.is_empty());
+                let result = SemanticBuilder::new()
+                    .with_build_nodes(build_nodes)
+                    .build(&parsed.program);
+                assert_eq!(result.semantic.has_with_statement(), expected);
+            }
+        }
     }
 }
