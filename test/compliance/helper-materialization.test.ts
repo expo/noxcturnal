@@ -58,6 +58,67 @@ const captures: {
   },
 ];
 describe.each(modes)('helper globals $mode $version', helpers => {
+  test.each([false, true])(
+    'class helpers and temporaries preserve free references, compact=%s',
+    compact => {
+      const source = String.raw`
+      class Base { get value(){return 42} }
+      class Child extends Base {
+        #x=7;
+        constructor(n){super();this.args=[_this,_result,_newtarget,_super,n]}
+        ['read'](){return [super.value,this.#x,_g\u0065t,_construct,_classKey,_key,_x,_initialize,...this.args]}
+      }
+      globalThis.result=new Child(9).read();
+    `;
+      const globals = {
+        require,
+        _get: 1,
+        _construct: 2,
+        _classKey: 3,
+        _key: 4,
+        _x: 5,
+        _initialize: 6,
+        _this: 7,
+        _result: 8,
+        _newtarget: 9,
+        _super: 10,
+      };
+      const code = compile(source, {
+        compact,
+        helpers,
+        injectedDependencies: 'require',
+        transforms: { classes: true, classProperties: { loose: true }, privateMethods: true },
+      });
+      expect(code).not.toContain('class Child');
+      const context = { ...globals, result: undefined };
+      runInNewContext(code, context);
+      expect(context.result).toEqual([42, 7, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 9]);
+    },
+  );
+  test('derived constructor locals do not shadow private keys', () => {
+    const code = compile(
+      `
+      class Base {}
+      class Child extends Base {
+        #this=1; #result=2; #super=3; #newtarget=4;
+        constructor(n){
+          super();
+          this.values=[this.#this,this.#result,this.#super,this.#newtarget,n];
+        }
+      }
+      globalThis.result=new Child(5).values;
+    `,
+      {
+        helpers,
+        injectedDependencies: 'require',
+        transforms: { classes: true, classProperties: { loose: true }, privateMethods: true },
+      },
+    );
+    expect(code).not.toContain('class Child');
+    const context = { require, result: undefined };
+    runInNewContext(code, context);
+    expect(context.result).toEqual([1, 2, 3, 4, 5]);
+  });
   test('an unrelated intrinsic binding keeps its original name', () => {
     const code = compile(
       'function Promise(){};globalThis.result=[Promise.name,{...{value:1}}.value];',

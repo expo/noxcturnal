@@ -1147,13 +1147,7 @@ fn captured_loop_mutations(
             _ => {}
         }
     }
-    let mut reserved: FxHashSet<String> = scoping.symbol_names().map(str::to_owned).collect();
-    reserved.extend(
-        scoping
-            .root_unresolved_references()
-            .keys()
-            .map(ToString::to_string),
-    );
+    let mut reserved = super::reserved_names(scoping);
     let mut roots: FxHashMap<NodeId, Vec<CapturedLoopMutation>> = FxHashMap::default();
     for loop_plan in pending {
         let PendingCapturedLoop {

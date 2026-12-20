@@ -34,18 +34,7 @@ struct ForOfNames {
 
 pub(super) fn prepare(semantic: &Semantic<'_>) -> Plan {
     let nodes = semantic.nodes();
-    let mut reserved = semantic
-        .scoping()
-        .symbol_names()
-        .map(str::to_owned)
-        .collect::<FxHashSet<_>>();
-    reserved.extend(
-        semantic
-            .scoping()
-            .root_unresolved_references()
-            .keys()
-            .map(|name| name.to_string()),
-    );
+    let mut reserved = super::reserved_names(semantic.scoping());
     let shadowed_global = ["Symbol", "Array", "TypeError"].iter().any(|name| {
         semantic
             .scoping()

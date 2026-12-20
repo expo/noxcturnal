@@ -192,26 +192,7 @@ fn validate_generated_async_iterator_results<'a>(
     if generated_iterators.is_empty() {
         return CustomHelperRequests::default();
     }
-    let used = scoping
-        .symbol_names()
-        .chain(
-            scoping
-                .root_unresolved_references()
-                .keys()
-                .map(|name| name.as_str()),
-        )
-        .map(str::to_owned)
-        .collect::<rustc_hash::FxHashSet<_>>();
-    let mut helper = "_iteratorResult".to_owned();
-    let mut suffix = 2;
-    while used.contains(&helper)
-        || scoping
-            .root_unresolved_references()
-            .contains_key(helper.as_str())
-    {
-        helper = format!("_iteratorResult{suffix}");
-        suffix += 1;
-    }
+    let helper = reserve_prepass_name("_iteratorResult", &mut super::reserved_names(scoping));
     let mut validator = AsyncIteratorResultValidator {
         ast: oxc_ast::builder::AstBuilder::new(allocator),
         iterators: generated_iterators.iter().copied().collect(),
@@ -525,18 +506,7 @@ fn transform_with_function_map(
                             let decorate_param = transformed
                                 .helpers_used
                                 .contains_key(&oxc_transformer::Helper::DecorateParam);
-                            let mut reserved = transformed
-                                .scoping
-                                .symbol_names()
-                                .chain(
-                                    transformed
-                                        .scoping
-                                        .root_unresolved_references()
-                                        .keys()
-                                        .map(|name| name.as_str()),
-                                )
-                                .map(str::to_owned)
-                                .collect::<std::collections::HashSet<_>>();
+                            let mut reserved = super::reserved_names(&transformed.scoping);
                             let decorate_name = reserve_prepass_name("_decorate", &mut reserved);
                             let decorate_param_name =
                                 reserve_prepass_name("_decorateParam", &mut reserved);
@@ -2323,10 +2293,7 @@ struct DecoratorDetector {
 
 struct JsxDetector(bool);
 
-fn reserve_prepass_name(
-    preferred: &str,
-    reserved: &mut std::collections::HashSet<String>,
-) -> String {
+fn reserve_prepass_name(preferred: &str, reserved: &mut FxHashSet<String>) -> String {
     if reserved.insert(preferred.to_owned()) {
         return preferred.to_owned();
     }

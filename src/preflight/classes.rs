@@ -333,24 +333,6 @@ fn direct_class_candidates(
         // the legacy general-derived template's local constructor thunk.
         let super_name =
             derived.then(|| format!("__nox_super_{}_{}", class.span.start, class.span.end));
-        let receiver_name = derived.then(|| local_name("_this", reserved));
-        let result_name =
-            (derived && constructor.is_some()).then(|| local_name("_result", reserved));
-        let generic_derived = constructor.is_some_and(|constructor| {
-            constructor.value.params.has_parameter()
-                || constructor
-                    .value
-                    .body
-                    .as_ref()
-                    .is_some_and(|body| !has_single_leading_super(body))
-        });
-        let captures_new_target = constructor
-            .and_then(|constructor| constructor.value.body.as_ref())
-            .is_some_and(|body| contains_new_target(body));
-        let new_target_name =
-            (derived && constructor.is_some() && (generic_derived || captures_new_target))
-                .then(|| local_name("_newtarget", reserved));
-        let super_call_name = (derived && generic_derived).then(|| local_name("_super", reserved));
         let mut private_keys = FxHashMap::default();
         let mut computed_keys = FxHashMap::default();
         for element in &class.body.body {
@@ -402,6 +384,25 @@ fn direct_class_candidates(
             .keys()
             .map(|key| (key.clone(), reserve("_privateMethod", reserved)))
             .collect();
+        // Constructor locals must not shadow private keys read by the body.
+        let receiver_name = derived.then(|| local_name("_this", reserved));
+        let result_name =
+            (derived && constructor.is_some()).then(|| local_name("_result", reserved));
+        let generic_derived = constructor.is_some_and(|constructor| {
+            constructor.value.params.has_parameter()
+                || constructor
+                    .value
+                    .body
+                    .as_ref()
+                    .is_some_and(|body| !has_single_leading_super(body))
+        });
+        let captures_new_target = constructor
+            .and_then(|constructor| constructor.value.body.as_ref())
+            .is_some_and(|body| contains_new_target(body));
+        let new_target_name =
+            (derived && constructor.is_some() && (generic_derived || captures_new_target))
+                .then(|| local_name("_newtarget", reserved));
+        let super_call_name = (derived && generic_derived).then(|| local_name("_super", reserved));
         let mut usage = SuperHelperUsage::default();
         if uses_super_get {
             usage.visit_class_body(&class.body);
@@ -496,11 +497,9 @@ pub(super) fn prepare_ast(
             helper_requests: None,
         });
     }
-    let mut reserved: FxHashSet<String> = semantic
-        .scoping()
-        .symbol_names()
-        .map(str::to_owned)
-        .collect();
+    // All class-generated bindings start with an underscore. Ignore unrelated
+    // globals so they don't perturb the suffixes based on the set size.
+    let mut reserved = super::reserved_names_with_global_prefix(semantic.scoping(), "_");
     let helper_names = ClassHelperNames {
         construct: reserve("_construct", &mut reserved),
         construct_runtime: reserve("_construct2", &mut reserved),
@@ -526,16 +525,7 @@ pub(super) fn prepare_ast(
         &helper_names,
         &mut reserved,
     );
-    // Superclass parameters are used only during lowering. Allocate them after
-    // member names, against both bindings and unresolved globals, so their
-    // source-based spelling never supplies identity or captures a user name.
-    reserved.extend(
-        semantic
-            .scoping()
-            .root_unresolved_references()
-            .keys()
-            .map(|name| name.to_string()),
-    );
+    // Allocate superclass parameters after member names in stable node order.
     let mut class_ids = direct.keys().copied().collect::<Vec<_>>();
     class_ids.sort_unstable_by_key(|id| id.index());
     for id in class_ids {
@@ -5284,6 +5274,7 @@ fn local_name(base: &str, reserved: &FxHashSet<String>) -> String {
 }
 
 fn reserve(base: &str, reserved: &mut FxHashSet<String>) -> String {
+    debug_assert!(base.starts_with('_'));
     super::reserve_generated_name(base, reserved)
 }
 

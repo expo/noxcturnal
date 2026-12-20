@@ -39,6 +39,29 @@ fn in_with_scope(semantic: &oxc_semantic::Semantic<'_>, scope: oxc_semantic::Sco
     })
 }
 
+/// A generated binding can shadow a free reference just as easily as it
+/// can collide with a declaration. Reserve both before choosing any names.
+fn reserved_names(scoping: &oxc_semantic::Scoping) -> FxHashSet<String> {
+    reserved_names_with_global_prefix(scoping, "")
+}
+
+fn reserved_names_with_global_prefix(
+    scoping: &oxc_semantic::Scoping,
+    prefix: &str,
+) -> FxHashSet<String> {
+    scoping
+        .symbol_names()
+        .chain(
+            scoping
+                .root_unresolved_references()
+                .keys()
+                .map(|name| name.as_str())
+                .filter(|name| name.starts_with(prefix)),
+        )
+        .map(str::to_owned)
+        .collect()
+}
+
 pub(super) fn reserve_generated_name(base: &str, used: &mut FxHashSet<String>) -> String {
     if used.insert(base.to_owned()) {
         return base.to_owned();

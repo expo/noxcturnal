@@ -265,19 +265,7 @@ pub(super) fn prepare_ast(
             ..AstPlan::default()
         });
     }
-    let base_reserved: FxHashSet<String> = semantic
-        .scoping()
-        .symbol_names()
-        .chain(
-            semantic
-                .scoping()
-                .root_unresolved_references()
-                .keys()
-                .map(|name| name.as_str()),
-        )
-        .map(str::to_owned)
-        .collect();
-    let mut reserved = PlanningReservations::new(base_reserved);
+    let mut reserved = PlanningReservations::new(super::reserved_names(semantic.scoping()));
     let mut helper_names = HelperNames {
         iter: reserve("_toArray", &mut reserved),
         iter_runtime: reserve("_toArray2", &mut reserved),

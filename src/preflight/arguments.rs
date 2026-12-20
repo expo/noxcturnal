@@ -184,13 +184,7 @@ pub(super) fn prepare(semantic: &Semantic<'_>, options: &NativePreflightOptions)
     if groups.is_empty() {
         return None;
     }
-    let mut reserved: FxHashSet<String> = scoping.symbol_names().map(str::to_owned).collect();
-    reserved.extend(
-        scoping
-            .root_unresolved_references()
-            .keys()
-            .map(ToString::to_string),
-    );
+    let mut reserved = super::reserved_names(scoping);
     let mut keys = FxHashMap::default();
     let mut names: FxHashMap<_, _> = groups
         .keys()

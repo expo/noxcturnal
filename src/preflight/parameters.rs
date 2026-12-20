@@ -119,16 +119,7 @@ fn prepare_selected(
     let mut functions: FxHashMap<NodeId, AstFunctionPlan> = FxHashMap::default();
     let mut arrows: FxHashMap<NodeId, AstArrowPlan> = FxHashMap::default();
     let mut hoists: FxHashMap<NodeId, Vec<CaptureAliases>> = FxHashMap::default();
-    let mut reserved: FxHashSet<String> = scoping
-        .symbol_names()
-        .chain(
-            scoping
-                .root_unresolved_references()
-                .keys()
-                .map(|name| name.as_str()),
-        )
-        .map(str::to_owned)
-        .collect();
+    let mut reserved = super::reserved_names(scoping);
     let mut planning_nodes = Vec::new();
     let mut needs_lexical_facts = false;
     for (node_id, node) in semantic.nodes().iter_enumerated() {
