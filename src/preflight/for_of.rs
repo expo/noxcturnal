@@ -102,24 +102,11 @@ pub(super) fn run<'a>(
     inline_helpers: bool,
 ) -> Result<(bool, CustomHelperRequests), &'static str> {
     let mut requests = CustomHelperRequests::default();
-    if inline_helpers {
-        requests.materialize_generated(
-            &INLINE_FOR_OF_HELPER_DESCRIPTOR,
-            true,
-            &[("_createForOfIteratorHelper", &plan.helper)],
-        );
-    } else {
-        let module = program.body.iter().any(|statement| {
-            matches!(
-                statement,
-                Statement::ImportDeclaration(_)
-                    | Statement::ExportNamedDeclaration(_)
-                    | Statement::ExportDefaultDeclaration(_)
-                    | Statement::ExportAllDeclaration(_)
-            )
-        });
-        requests.materialize_runtime("createForOfIteratorHelper", &plan.helper, module);
-    }
+    requests.materialize_generated(
+        &INLINE_FOR_OF_HELPER_DESCRIPTOR,
+        inline_helpers,
+        &[("_createForOfIteratorHelper", &plan.helper)],
+    );
     let mut pass = ForOfLowerer {
         ast: AstBuilder::new(allocator),
         names: plan.names,
