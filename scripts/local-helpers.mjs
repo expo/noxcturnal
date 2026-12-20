@@ -36,4 +36,14 @@ export const localHelpers = {
   };
 }`,
   },
+  RestArgs: {
+    owner: 'parameter lowering',
+    rationale: 'Copy arguments into a literal array without consulting Array or its iterator',
+    test: 'rest-heavy functions',
+    source: `function _restArgs(args, start) {
+  var result = [];
+  for (var i = start, n = args.length; i < n; i++) result[i - start] = args[i];
+  return result;
+}`,
+  },
 };

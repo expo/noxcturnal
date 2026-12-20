@@ -1976,18 +1976,19 @@ function postfixDecrement (...rest) {
 }
 `,
     filename: 'input.js',
-    output: `var x = function (_arg) {
+    output: `function _restArgs(args, start) {
+  var result = [];
+  for (var i = start, n = args.length; i < n; i++) result[i - start] = args[i];
+  return result;
+}
+var x = function (_arg) {
   let foo = arguments.length > 0 ? arguments[0] : void 0;
-  for (var _len = arguments.length, bar = [], _key = 1; _key < _len; _key++) {
-    bar[_key - 1] = arguments[_key];
-  }
+  var bar = _restArgs(arguments, 1);
   console.log(bar);
 };
 var y = function (_arg28) {
   let foo = arguments.length > 0 ? arguments[0] : void 0;
-  for (var _len26 = arguments.length, bar = [], _key27 = 1; _key27 < _len26; _key27++) {
-    bar[_key27 - 1] = arguments[_key27];
-  }
+  var bar = _restArgs(arguments, 1);
   var x = function z(bar) {
     bar[1] = 5;
   };
@@ -1995,132 +1996,94 @@ var y = function (_arg28) {
 var b = function (_arg31, _arg32) {
   let x = arguments.length > 0 ? arguments[0] : void 0;
   let y = arguments.length > 1 ? arguments[1] : void 0;
-  for (var _len29 = arguments.length, args = [], _key30 = 2; _key30 < _len29; _key30++) {
-    args[_key30 - 2] = arguments[_key30];
-  }
+  var args = _restArgs(arguments, 2);
   console.log(args[0]);
   args.pop();
   console.log(args[1]);
 };
 var z = function (_arg35) {
   let foo = arguments.length > 0 ? arguments[0] : void 0;
-  for (var _len33 = arguments.length, bar = [], _key34 = 1; _key34 < _len33; _key34++) {
-    bar[_key34 - 1] = arguments[_key34];
-  }
+  var bar = _restArgs(arguments, 1);
   var x = function () {
     bar[1] = 5;
   };
 };
 var a = function (_arg38) {
   let foo = arguments.length > 0 ? arguments[0] : void 0;
-  for (var _len36 = arguments.length, bar = [], _key37 = 1; _key37 < _len36; _key37++) {
-    bar[_key37 - 1] = arguments[_key37];
-  }
+  var bar = _restArgs(arguments, 1);
   return bar.join(',');
 };
 var b = function (_arg41) {
   let foo = arguments.length > 0 ? arguments[0] : void 0;
-  for (var _len39 = arguments.length, bar = [], _key40 = 1; _key40 < _len39; _key40++) {
-    bar[_key40 - 1] = arguments[_key40];
-  }
+  var bar = _restArgs(arguments, 1);
   var join = 'join';
   return bar[join];
 };
 var b = function () {
-  for (var _len42 = arguments.length, bar = [], _key43 = 0; _key43 < _len42; _key43++) {
-    bar[_key43 - 0] = arguments[_key43];
-  }
+  var bar = _restArgs(arguments, 0);
   return bar.len;
 };
 var b = function (_arg46) {
   let foo = arguments.length > 0 ? arguments[0] : void 0;
-  for (var _len44 = arguments.length, bar = [], _key45 = 1; _key45 < _len44; _key45++) {
-    bar[_key45 - 1] = arguments[_key45];
-  }
+  var bar = _restArgs(arguments, 1);
   return bar.length * 2;
 };
 var b = function (_arg49, _arg50) {
   let foo = arguments.length > 0 ? arguments[0] : void 0;
   let baz = arguments.length > 1 ? arguments[1] : void 0;
-  for (var _len47 = arguments.length, bar = [], _key48 = 2; _key48 < _len47; _key48++) {
-    bar[_key48 - 2] = arguments[_key48];
-  }
+  var bar = _restArgs(arguments, 2);
   return bar.length;
 };
 function x() {
-  for (var _len51 = arguments.length, rest = [], _key52 = 0; _key52 < _len51; _key52++) {
-    rest[_key52 - 0] = arguments[_key52];
-  }
+  var rest = _restArgs(arguments, 0);
   rest[0] = 0;
 }
 function swap() {
-  for (var _len53 = arguments.length, rest = [], _key54 = 0; _key54 < _len53; _key54++) {
-    rest[_key54 - 0] = arguments[_key54];
-  }
+  var rest = _restArgs(arguments, 0);
   [rest[0], rest[1]] = [rest[1], rest[0]];
 }
 function forIn() {
-  for (var _len55 = arguments.length, rest = [], _key56 = 0; _key56 < _len55; _key56++) {
-    rest[_key56 - 0] = arguments[_key56];
-  }
+  var rest = _restArgs(arguments, 0);
   for (rest[0] in this) {
     foo(rest[0]);
   }
 }
 function inc() {
-  for (var _len57 = arguments.length, rest = [], _key58 = 0; _key58 < _len57; _key58++) {
-    rest[_key58 - 0] = arguments[_key58];
-  }
+  var rest = _restArgs(arguments, 0);
   ++rest[0];
 }
 function dec() {
-  for (var _len59 = arguments.length, rest = [], _key60 = 0; _key60 < _len59; _key60++) {
-    rest[_key60 - 0] = arguments[_key60];
-  }
+  var rest = _restArgs(arguments, 0);
   --rest[0];
 }
 function del() {
-  for (var _len61 = arguments.length, rest = [], _key62 = 0; _key62 < _len61; _key62++) {
-    rest[_key62 - 0] = arguments[_key62];
-  }
+  var rest = _restArgs(arguments, 0);
   delete rest[0];
 }
 function method() {
-  for (var _len63 = arguments.length, rest = [], _key64 = 0; _key64 < _len63; _key64++) {
-    rest[_key64 - 0] = arguments[_key64];
-  }
+  var rest = _restArgs(arguments, 0);
   rest[0]();
 }
 function newExp() {
-  for (var _len65 = arguments.length, rest = [], _key66 = 0; _key66 < _len65; _key66++) {
-    rest[_key66 - 0] = arguments[_key66];
-  }
+  var rest = _restArgs(arguments, 0);
   new rest[0]();
 }
 // In addition to swap() above because at some point someone tried checking
 // grandparent path for isArrayExpression() to deopt.
 function arrayDestructure() {
-  for (var _len67 = arguments.length, rest = [], _key68 = 0; _key68 < _len67; _key68++) {
-    rest[_key68 - 0] = arguments[_key68];
-  }
+  var rest = _restArgs(arguments, 0);
   [rest[0]] = x;
 }
 function forOf() {
-  for (var _len69 = arguments.length, rest = [], _key70 = 0; _key70 < _len69; _key70++) {
-    rest[_key70 - 0] = arguments[_key70];
-  }
+  var rest = _restArgs(arguments, 0);
   for (rest[0] of this);
 }
 function postfixIncrement() {
-  for (var _len71 = arguments.length, rest = [], _key72 = 0; _key72 < _len71; _key72++) {
-    rest[_key72 - 0] = arguments[_key72];
-  }
+  var rest = _restArgs(arguments, 0);
   rest[0]++;
 }
 function postfixDecrement() {
-  for (var _len73 = arguments.length, rest = [], _key74 = 0; _key74 < _len73; _key74++) {
-    rest[_key74 - 0] = arguments[_key74];
-  }
+  var rest = _restArgs(arguments, 0);
   rest[0]--;
 }`,
     modes: [

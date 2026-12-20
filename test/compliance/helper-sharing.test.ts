@@ -109,6 +109,16 @@ test('object rest, spread and computed classes reuse dependencies', () => {
   expect(out).toEqual([['TypeError'], 9, '[key]']);
 });
 
+test('rest-heavy functions share copying while preserving arity and offsets', () => {
+  const source =
+    Array.from({ length: 12 }, (_, i) => `function f${i}(a,...xs){return xs}`).join('\n') +
+    'const Array=null;globalThis.out=[f1.length,f0(0,1,2),f9()]';
+  const { out } = execute(source, { transforms: { parameters: true } }, {}, 'input.js', code =>
+    expect(code.match(/for\s*\(/g)).toHaveLength(1),
+  );
+  expect(out).toEqual([1, [1, 2], []]);
+});
+
 test('inline structural and Oxc helpers coexist in ESM without CommonJS export markers', async () => {
   const code = compile(
     'export async function read([value]){return value}',
@@ -244,4 +254,22 @@ test('repeated object rest calls use the initialized inline extends helper', () 
   const context = { out: undefined };
   runInNewContext(code, context);
   expect(context.out).toEqual([{ x: 1 }, { x: 2 }, { x: 3 }]);
+});
+
+test('rest copying preserves strict and sloppy writes in the same script', () => {
+  const source = `
+    class C { m(...r) { return r } }
+    ${Array.from({ length: 10 }, (_, i) => `function f${i}(...r){return r}`).join('\n')}
+    let error, length;
+    Object.defineProperty(Array.prototype, '0', {value:99,configurable:true});
+    try {
+      try { new C().m(3) } catch (e) { error = e.name }
+      length = f0(3).length;
+    } finally { delete Array.prototype[0] }
+    globalThis.out = [error,length];
+  `;
+  const code = compile(source, { transforms: { parameters: true } }, 'input.cjs');
+  const context = { out: undefined };
+  runInNewContext(code, context);
+  expect(context.out).toEqual(['TypeError', 0]);
 });

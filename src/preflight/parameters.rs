@@ -25,6 +25,7 @@ use oxc_syntax::operator::{
 use rustc_hash::{FxHashMap, FxHashSet};
 
 pub(super) struct AstPlan {
+    pub(super) rest_helper: Option<String>,
     functions: FxHashMap<NodeId, AstFunctionPlan>,
     arrows: FxHashMap<NodeId, AstArrowPlan>,
     hoists: FxHashMap<NodeId, Vec<CaptureAliases>>,
@@ -57,6 +58,7 @@ struct AstArrowPlan {
 }
 
 struct RestNames {
+    can_share: bool,
     length: String,
     key: String,
     array: Option<String>,
@@ -110,6 +112,7 @@ fn prepare_selected(
         _ => false,
     }) {
         return Ok(AstPlan {
+            rest_helper: None,
             functions: FxHashMap::default(),
             arrows: FxHashMap::default(),
             hoists: FxHashMap::default(),
@@ -150,6 +153,12 @@ fn prepare_selected(
         collect_lexical_facts_selected(semantic, only_object_rest)
     } else {
         (FxHashMap::default(), FxHashMap::default(), planning_nodes)
+    };
+    // A failed indexed write throws in strict code and is silent in sloppy
+    // code. Only move the loop to the top level when the modes agree.
+    let can_share_rest = |scope| {
+        scoping.scope_flags(scope).is_strict_mode() == scoping.root_scope_flags().is_strict_mode()
+            && !super::in_with_scope(semantic, scope)
     };
     // Plan functions and arrows in one traversal, sharing one collision set for
     // every generated capture and rest binding.
@@ -201,6 +210,7 @@ fn prepare_selected(
                         (!matches!(&rest.rest.argument, BindingPattern::BindingIdentifier(_)))
                             .then(|| reserve_name("_args", &mut reserved));
                     RestNames {
+                        can_share: function.scope_id.get().is_some_and(can_share_rest),
                         length: reserve_name("_len", &mut reserved),
                         key: reserve_name("_key", &mut reserved),
                         array,
@@ -262,6 +272,7 @@ fn prepare_selected(
                         (!matches!(&rest.rest.argument, BindingPattern::BindingIdentifier(_)))
                             .then(|| reserve_name("_args", &mut reserved));
                     RestNames {
+                        can_share: arrow.scope_id.get().is_some_and(can_share_rest),
                         length: reserve_name("_len", &mut reserved),
                         key: reserve_name("_key", &mut reserved),
                         array,
@@ -290,7 +301,15 @@ fn prepare_selected(
             _ => {}
         }
     }
+    let rest_count = functions
+        .values()
+        .filter_map(|p| p.rest_names.as_ref())
+        .chain(arrows.values().filter_map(|p| p.rest_names.as_ref()))
+        .filter(|rest| rest.can_share)
+        .count();
+    let rest_helper = (rest_count >= 10).then(|| reserve_name("_restArgs", &mut reserved));
     Ok(AstPlan {
+        rest_helper,
         functions,
         arrows,
         hoists,
@@ -303,6 +322,7 @@ pub(super) fn run_ast<'a>(
     plan: AstPlan,
 ) -> Result<bool, &'static str> {
     let mut pass = OrdinaryParameterLowerer {
+        rest_helper: plan.rest_helper,
         allocator,
         functions: plan.functions,
         arrows: plan.arrows,
@@ -318,6 +338,7 @@ pub(super) fn run_ast<'a>(
 }
 
 struct OrdinaryParameterLowerer<'a> {
+    rest_helper: Option<String>,
     allocator: &'a Allocator,
     functions: FxHashMap<NodeId, AstFunctionPlan>,
     arrows: FxHashMap<NodeId, AstArrowPlan>,
@@ -453,6 +474,7 @@ impl<'a> OrdinaryParameterLowerer<'a> {
     ) -> ArenaVec<'a, Statement<'a>> {
         let ast = self.ast();
         let RestNames {
+            can_share,
             length: length_name,
             key: key_name,
             array: array_name,
@@ -464,6 +486,47 @@ impl<'a> OrdinaryParameterLowerer<'a> {
             (_, Some(name)) => name.clone(),
             _ => unreachable!("rest planning reserves a temporary for binding patterns"),
         };
+        if can_share && let Some(helper) = &self.rest_helper {
+            let call = Expression::new_call_expression(
+                anchor,
+                self.id(anchor, helper),
+                None::<ArenaBox<'a, TSTypeParameterInstantiation<'a>>>,
+                ArenaVec::from_array_in(
+                    [
+                        Argument::from(self.id(anchor, "arguments")),
+                        Argument::from(self.number(anchor, index)),
+                    ],
+                    &ast,
+                ),
+                false,
+                ast.builder(),
+            );
+            let kind = if matches!(rest_pattern, BindingPattern::BindingIdentifier(_)) {
+                VariableDeclarationKind::Var
+            } else {
+                VariableDeclarationKind::Let
+            };
+            let declaration = oxc_ast::ast::VariableDeclarator::new(
+                anchor,
+                rest_pattern,
+                None::<ArenaBox<'a, TSTypeAnnotation<'a>>>,
+                Some(call),
+                false,
+                ast.builder(),
+            );
+            return ArenaVec::from_array_in(
+                [Statement::VariableDeclaration(
+                    oxc_ast::ast::VariableDeclaration::boxed(
+                        anchor,
+                        kind,
+                        ArenaVec::from_array_in([declaration], &ast),
+                        false,
+                        ast.builder(),
+                    ),
+                )],
+                &ast,
+            );
+        }
         let length = self.id(anchor, &length_name);
         let key = self.id(anchor, &key_name);
         // Rest arrays are created from the current realm's intrinsic Array,

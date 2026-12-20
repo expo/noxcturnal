@@ -9,12 +9,14 @@ pub(crate) enum CustomHelper {
     IteratorResult,
     LegacyDecorate,
     LegacyDecorateParam,
+    RestArgs,
 }
 #[cfg(test)]
 pub(crate) const LOCAL_HELPERS: &[CustomHelper] = &[
     CustomHelper::IteratorResult,
     CustomHelper::LegacyDecorate,
     CustomHelper::LegacyDecorateParam,
+    CustomHelper::RestArgs,
 ];
 pub(crate) const fn custom_helper_spec(helper: CustomHelper) -> CustomHelperSpec {
     match helper {
@@ -60,6 +62,20 @@ pub(crate) const fn custom_helper_spec(helper: CustomHelper) -> CustomHelperSpec
 	return function(target, key) {
 		decorator(target, key, index);
 	};
+}
+"#,
+            globals: &[],
+        },
+        CustomHelper::RestArgs => CustomHelperSpec {
+            name: "_restArgs",
+            owner: "parameter lowering",
+            rationale: "Copy arguments into a literal array without consulting Array or its iterator",
+            behavioral_tests: &["rest-heavy functions"],
+            compact: r#"function _restArgs(e,n){for(var t=[],r=n,u=e.length;r<u;r++)t[r-n]=e[r];return t}"#,
+            pretty: r#"function _restArgs(args, start) {
+	var result = [];
+	for (var i = start, n = args.length; i < n; i++) result[i - start] = args[i];
+	return result;
 }
 "#,
             globals: &[],
