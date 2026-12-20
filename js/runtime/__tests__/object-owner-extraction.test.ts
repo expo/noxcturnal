@@ -288,3 +288,25 @@ test('string literal method keys preserve lone-surrogate names', () => {
     ),
   ).toEqual([42, 0xd800, 0xd800]);
 });
+
+test('a repeated spread uses one owner-local copier and reads each source in order', () => {
+  const code = lift(`
+    let count=0;const source={get x(){return ++count}};
+    const obj={...source, ...source, ...source, m(){"use server";return this.x}};
+  `);
+  expect(code.match(/for\s*\(/g)).toHaveLength(1);
+  expect(runInNewContext(code + ';[count,obj.m()]')).toEqual([3, 3]);
+});
+
+test('shared data definitions keep computed names, flags and the method home', () => {
+  const code = lift(`
+    const key=Symbol('x');
+    const obj={__proto__:{n:40},a:1,b:1,[key]:()=>0,m(){"use server";return super.n+this.a+this.b}};
+  `);
+  expect(code.match(/writable:\s*true/g)).toHaveLength(1);
+  expect(runInNewContext(code + ';[obj.m(),obj[key].name,Object.keys(obj)]')).toEqual([
+    42,
+    '[x]',
+    ['a', 'b', 'm'],
+  ]);
+});

@@ -73,18 +73,39 @@ export function objectOwnerReplacement(
     steps.push(code.template`${name}=${context.intrinsics[operation]}`);
   }
   steps.push(`${home}={}`);
-  const spread = (source: Code): Code => {
+  const spreadFactory = (): Code => {
     const input = context.generateUid('spreadInput');
     const object = context.generateUid('spreadObject');
     const keys = context.generateUid('spreadKeys');
     const index = context.generateUid('spreadIndex');
     const item = context.generateUid('spreadKey');
     const descriptor = context.generateUid('spreadDescriptor');
-    return code.template`((${input})=>{if(${input}!==null&&${input}!==void 0){const ${object}=${operations.toObject}(${input}),${keys}=${operations.ownKeys}(${object});for(let ${index}=0;${index}<${keys}.length;${index}++){const ${item}=${keys}[${index}],${descriptor}=${operations.getOwnPropertyDescriptor}(${object},${item});if(${descriptor}&&${descriptor}.enumerable)${operations.defineProperty}(${home},${item},{__proto__:null,value:${object}[${item}],writable:true,enumerable:true,configurable:true});}}})(${source})`;
+    return code.template`((${input})=>{if(${input}!==null&&${input}!==void 0){const ${object}=${operations.toObject}(${input}),${keys}=${operations.ownKeys}(${object});for(let ${index}=0;${index}<${keys}.length;${index}++){const ${item}=${keys}[${index}],${descriptor}=${operations.getOwnPropertyDescriptor}(${object},${item});if(${descriptor}&&${descriptor}.enumerable)${operations.defineProperty}(${home},${item},{__proto__:null,value:${object}[${item}],writable:true,enumerable:true,configurable:true});}}})`;
   };
+  // Source expressions (including await/yield) stay in their native host.
+  const repeated = (kind: ObjectOwnerProperty['kind']) =>
+    plan.properties.filter(property => property.kind === kind).length;
+  const copy = repeated('spread') > 1 ? context.generateUid('copyProperties') : undefined;
+  if (copy) {
+    names.push(copy);
+    steps.push(code.template`${copy}=${spreadFactory()}`);
+  }
+  const define =
+    repeated('data') + repeated('method') >= 4 ? context.generateUid('defineData') : undefined;
+  if (define) {
+    names.push(define);
+    const item = context.generateUid('item');
+    steps.push(
+      `${define}=${item}=>${operations.defineProperty}(${home},${key},{__proto__:null,value:${item},writable:true,enumerable:true,configurable:true})`,
+    );
+  }
+  const data = (item: Code): Code =>
+    define
+      ? code.template`${define}(${item})`
+      : code.template`${operations.defineProperty}(${home},${key},{__proto__:null,value:${item},writable:true,enumerable:true,configurable:true})`;
   for (const property of plan.properties) {
     if (property.kind === 'spread') {
-      steps.push(spread(context.source(property.value)));
+      steps.push(code.template`${copy ?? spreadFactory()}(${context.source(property.value)})`);
       continue;
     }
     if (property.kind === 'prototype') {
@@ -109,9 +130,7 @@ export function objectOwnerReplacement(
     }
     if (property.kind === 'data') {
       // Native property syntax supplies exact anonymous function/class names.
-      steps.push(
-        code.template`${operations.defineProperty}(${home},${key},{__proto__:null,value:({[${key}]:(${context.source(property.value)})})[${key}],writable:true,enumerable:true,configurable:true})`,
-      );
+      steps.push(data(code.template`({[${key}]:(${context.source(property.value)})})[${key}]`));
       continue;
     }
     if (property.functionId == null)
@@ -126,9 +145,7 @@ export function objectOwnerReplacement(
     const name = code.template`${operations.getOwnPropertyDescriptor}(${dummy},${key}).${slot}.name`;
     const callable = context.methodCode(property.functionId!, home, name);
     if (property.kind === 'method') {
-      steps.push(
-        code.template`${operations.defineProperty}(${home},${key},{__proto__:null,value:${callable},writable:true,enumerable:true,configurable:true})`,
-      );
+      steps.push(data(callable));
     } else {
       // Omitting the opposite accessor preserves it; converting a prior data
       // descriptor resets it, just as sequential object-literal definitions do.
