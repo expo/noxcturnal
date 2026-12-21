@@ -1786,7 +1786,7 @@ fn needs_downstream_scoping(
 ) -> bool {
     if options.react_compiler == Some(true)
         || options.react_refresh == Some(true)
-        || options.typescript.is_some()
+        || semantic.source_type().is_typescript()
     {
         return true;
     }
@@ -1810,12 +1810,13 @@ fn needs_downstream_scoping(
         AstKind::VariableDeclaration(decl) => {
             options.explicit_resource_management == Some(true) && decl.kind.is_using()
         }
-        AstKind::Class(_) => {
-            options.class_static_block == Some(true)
-                || options.class_properties == Some(true)
-                || options.private_methods == Some(true)
-                || options.private_property_in_object == Some(true)
+        AstKind::StaticBlock(_) => options.class_static_block == Some(true),
+        AstKind::PropertyDefinition(_) => options.class_properties == Some(true),
+        AstKind::MethodDefinition(method) => {
+            (options.class_properties == Some(true) || options.private_methods == Some(true))
+                && matches!(method.key, PropertyKey::PrivateIdentifier(_))
         }
+        AstKind::PrivateInExpression(_) => options.private_property_in_object == Some(true),
         AstKind::AssignmentExpression(expr) => {
             (options.logical_assignment_operators == Some(true) && expr.operator.is_logical())
                 || (options.exponentiation_operator == Some(true)
@@ -1830,13 +1831,25 @@ fn needs_downstream_scoping(
             options.nullish_coalescing_operator == Some(true)
                 && expr.operator == oxc_syntax::operator::LogicalOperator::Coalesce
         }
-        AstKind::ExportAllDeclaration(_) => options.export_namespace_from == Some(true),
+        AstKind::ExportAllDeclaration(export) => {
+            options.export_namespace_from == Some(true) && export.exported.is_some()
+        }
         AstKind::CatchClause(clause) => {
             options.optional_catch_binding == Some(true) && clause.param.is_none()
         }
-        AstKind::ObjectPattern(_)
-        | AstKind::ObjectAssignmentTarget(_)
-        | AstKind::SpreadElement(_) => options.object_rest_spread == Some(true),
+        AstKind::ObjectPattern(pattern) => {
+            options.object_rest_spread == Some(true) && pattern.rest.is_some()
+        }
+        AstKind::ObjectAssignmentTarget(target) => {
+            options.object_rest_spread == Some(true) && target.rest.is_some()
+        }
+        AstKind::SpreadElement(_) => {
+            options.object_rest_spread == Some(true)
+                && matches!(
+                    semantic.nodes().parent_kind(node.id()),
+                    AstKind::ObjectExpression(_)
+                )
+        }
         // Named groups and Unicode sets are handled before this traversal.
         // Only syntax selected for Oxc's RegExp rewrite can add a reference.
         AstKind::RegExpLiteral(literal) => {
@@ -3318,6 +3331,62 @@ thread_local! {
 mod tests {
     use super::*;
 
+    fn needs_scoping(source: &str, options: &NativePreflightOptions) -> bool {
+        let allocator = Allocator::default();
+        let parsed = Parser::new(&allocator, source, SourceType::mjs()).parse();
+        assert!(parsed.diagnostics.is_empty());
+        let built = SemanticBuilder::new()
+            .with_build_nodes(true)
+            .build(&parsed.program);
+        needs_downstream_scoping(options, &built.semantic)
+    }
+
+    #[test]
+    fn scoping_requires_the_selected_class_object_or_export_feature() {
+        let mut options = NativePreflightOptions {
+            block_scoping: Some(true),
+            object_rest_spread: Some(true),
+            class_properties: Some(true),
+            export_namespace_from: Some(true),
+            typescript: Some("strip".into()),
+            ..Default::default()
+        };
+        for source in [
+            "const {x} = obj;",
+            "({x} = obj);",
+            "const [x, ...xs] = items;",
+            "[...items]; f(...items); new C(...items);",
+            "class C { static method() {} }",
+            "class C { static {} }",
+            "export * from 'mod';",
+        ] {
+            assert!(!needs_scoping(source, &options), "{source}");
+        }
+        for source in [
+            "const {x: {...rest}} = obj;",
+            "({x, ...rest} = obj);",
+            "fn({...obj});",
+            "class C { x; }",
+            "class C { static #x; }",
+            "class C { #method() {} }",
+            "export * as ns from 'mod';",
+        ] {
+            assert!(needs_scoping(source, &options), "{source}");
+        }
+        options.class_properties = None;
+        options.class_static_block = Some(true);
+        assert!(needs_scoping("class C { static {} }", &options));
+        assert!(!needs_scoping("class C { static x; }", &options));
+        options.private_methods = Some(true);
+        options.private_property_in_object = Some(true);
+        assert!(!needs_scoping("class C { method() {} }", &options));
+        assert!(needs_scoping("class C { #method() {} }", &options));
+        assert!(needs_scoping(
+            "class C { #x; has(o) { return #x in o; } }",
+            &options
+        ));
+    }
+
     #[test]
     fn class_semantics_are_reused_until_another_rewrite() {
         for (source, expected) in [
@@ -3360,17 +3429,7 @@ mod tests {
             ("for await (const x of xs) {}", true),
             ("{ let x = value; sink(x?.y); }", true),
         ] {
-            let allocator = Allocator::default();
-            let parsed = Parser::new(&allocator, source, SourceType::mjs()).parse();
-            assert!(parsed.diagnostics.is_empty());
-            let built = SemanticBuilder::new()
-                .with_build_nodes(true)
-                .build(&parsed.program);
-            assert_eq!(
-                needs_downstream_scoping(&options, &built.semantic),
-                expected,
-                "{source}"
-            );
+            assert_eq!(needs_scoping(source, &options), expected, "{source}");
         }
     }
 
@@ -3380,15 +3439,6 @@ mod tests {
             block_scoping: Some(true),
             async_functions: Some(true),
             ..Default::default()
-        };
-        let needs_scoping = |source: &str, options: &NativePreflightOptions| {
-            let allocator = Allocator::default();
-            let parsed = Parser::new(&allocator, source, SourceType::mjs()).parse();
-            assert!(parsed.diagnostics.is_empty());
-            let built = SemanticBuilder::new()
-                .with_build_nodes(true)
-                .build(&parsed.program);
-            needs_downstream_scoping(options, &built.semantic)
         };
         let ordinary = "const pattern = /needle/; { let x = value; sink(x); }";
         assert!(!needs_scoping(ordinary, &options));
