@@ -684,23 +684,46 @@ test.each(['() => 1', 'function () {}', 'class {}'])(
   },
 );
 
-test('a block-local TypeScript enum cannot capture an inline async helper global', async () => {
-  const code = compile(
-    `{ enum Promise { X } globalThis.saved = Promise.X; }
+test.each([false, true])(
+  'a lowered using binding cannot capture an async helper global, DCE %s',
+  async deadCodeElimination => {
+    const code = compile(
+      `{ using Promise = null; globalThis.saved = Promise; }
      globalThis.result = (async () => 42)();`,
-    {
-      typescript: 'strip',
-      transforms: { asyncFunctions: true, blockScoping: true },
-      helpers: { mode: 'inline' },
-    },
-    'input.ts',
-  );
-  expect(code).not.toMatch(/\benum\b|\blet Promise\b/);
-  const context = { saved: undefined, result: undefined };
-  runInNewContext(code, context);
-  expect(context.saved).toBe(0);
-  await expect(context.result).resolves.toBe(42);
-});
+      {
+        optimize: { deadCodeElimination },
+        transforms: { explicitResourceManagement: true, asyncFunctions: true, blockScoping: true },
+        helpers: { mode: 'inline' },
+      },
+    );
+    const context = { saved: undefined, result: undefined };
+    runInNewContext(code, context);
+    expect(context.saved).toBeNull();
+    await expect(context.result).resolves.toBe(42);
+  },
+);
+
+test.each([false, true])(
+  'a block-local TypeScript enum cannot capture an inline async helper global, DCE %s',
+  async deadCodeElimination => {
+    const code = compile(
+      `{ enum Promise { X } globalThis.saved = Promise.X; }
+     globalThis.result = (async () => 42)();`,
+      {
+        optimize: { deadCodeElimination },
+        typescript: 'strip',
+        transforms: { asyncFunctions: true, blockScoping: true },
+        helpers: { mode: 'inline' },
+      },
+      'input.ts',
+    );
+    expect(code).not.toMatch(/\benum\b|\blet Promise\b/);
+    const context = { saved: undefined, result: undefined };
+    runInNewContext(code, context);
+    expect(context.saved).toBe(0);
+    await expect(context.result).resolves.toBe(42);
+  },
+);
 
 test('a with environment can still intercept a hoisted loader binding', async () => {
   const code = compile(

@@ -1416,7 +1416,9 @@ fn transform_with_function_map(
         );
         let dce_analysis_failed = options.dead_code_elimination == Some(true) && dce_scoping.is_none();
         if let Some(scoping) = dce_scoping {
+            // DCE analyzed the tree after the second block-scoping pass.
             transformed.scoping = scoping;
+            post_block_invalidated = false;
         }
         #[expect(deprecated)]
         let helper_requests: Vec<_> = transformed.helpers_used.into_iter().collect();
@@ -3408,6 +3410,33 @@ mod tests {
     }
 
     #[test]
+    fn dce_supplies_the_graph_after_post_transform_block_scoping() {
+        for dce in [false, true] {
+            SEMANTIC_REBUILDS.set(0);
+            let result = transform(
+                "{ using Promise = disposable; sink(Promise); } globalThis.result = (async () => 42)();".into(),
+                "input.js".into(),
+                NativePreflightOptions {
+                    explicit_resource_management: Some(true),
+                    async_functions: Some(true),
+                    block_scoping: Some(true),
+                    helpers_mode: Some("inline".into()),
+                    dead_code_elimination: Some(dce),
+                    ..Default::default()
+                },
+            ).unwrap();
+            assert_eq!(result.status, "complete", "{:?}", result.reason);
+            // One build plans block scoping for lowered using declarations.
+            // DCE's own analysis is outside this preflight refresh counter.
+            assert_eq!(
+                SEMANTIC_REBUILDS.get(),
+                1 + usize::from(!dce || force_semantic_rebuild()),
+                "DCE enabled = {dce}"
+            );
+        }
+    }
+
+    #[test]
     fn helper_protection_reuses_dce_ids_for_surviving_bindings() {
         for (source, renamed) in [
             (
@@ -3421,6 +3450,10 @@ mod tests {
             ),
             (
                 "if (false) { var dead = 1; } const Promise = value; export const f = async () => Promise;",
+                true,
+            ),
+            (
+                "while (false) { var dead = 1; } const Promise = value; export const f = async () => Promise;",
                 true,
             ),
         ] {
@@ -3442,6 +3475,7 @@ mod tests {
                 let code = result.code.unwrap();
                 assert_eq!(code.contains("const _Promise"), renamed, "{code}");
                 assert!(!code.contains("const Promise = 0"), "{code}");
+                assert!(!code.contains("while (false)"), "{code}");
                 assert_eq!(
                     SEMANTIC_REBUILDS.get(),
                     usize::from(force_semantic_rebuild()),
