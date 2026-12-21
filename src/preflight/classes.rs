@@ -1050,7 +1050,7 @@ impl<'a> VisitMut<'a> for ClassAstLowerer<'a> {
     }
 }
 
-fn direct_class_variable<'a>(
+pub(super) fn direct_class_variable<'a>(
     ast: &AstBuilder<'a>,
     span: Span,
     name: &str,

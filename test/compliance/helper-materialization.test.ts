@@ -267,3 +267,63 @@ describe.each(modes)('explicit module helper loading $mode $version', helpers =>
     delete host.__helperModuleResult;
   });
 });
+
+test.each([
+  'globalThis.observed = Promise.name; function Promise() {}',
+  'class Promise { static observed = this.name } globalThis.observed = Promise.observed;',
+])('inline async helpers preserve declaration names in %s', async source => {
+  const code = compile(source + 'globalThis.result = (async () => 42)();', {
+    transforms: { asyncFunctions: true },
+  });
+  const context = { observed: undefined, result: undefined };
+  runInNewContext(code, context);
+  expect(await context.result).toBe(42);
+  expect(context.observed).toBe('Promise');
+});
+
+test('helper renames preserve hoisting, descriptors and a shadowed Object', async () => {
+  const code = compile(
+    `
+    const Object = 7;
+    export const before = [Promise.name, Promise(), Object];
+    export function Promise() { return 3; }
+    export const result = (async () => 42)();
+  `,
+    { transforms: { asyncFunctions: true } },
+    'input.mjs',
+  );
+  const mod = await importCode(code);
+  expect(mod.before).toEqual(['Promise', 3, 7]);
+  expect(Object.getOwnPropertyDescriptor(mod.Promise, 'name')).toEqual({
+    value: 'Promise',
+    writable: false,
+    enumerable: false,
+    configurable: true,
+  });
+  expect(await mod.result).toBe(42);
+});
+
+test.each([false, true])(
+  'renamed default classes retain their inner binding, block scoping %s',
+  async blockScoping => {
+    const code = compile(
+      `
+    export default class Promise {
+      static observed = [this.name, Promise.name];
+      static self() { return Promise; }
+    }
+    export const original = Promise;
+    Promise = 123;
+    export const result = (async () => 42)();
+  `,
+      { transforms: { asyncFunctions: true, blockScoping } },
+      'input.mjs',
+    );
+    const mod = await importCode(code);
+    const original = mod.original as { observed: string[]; self(): unknown };
+    expect(original.observed).toEqual(['Promise', 'Promise']);
+    expect(original.self()).toBe(original);
+    expect(mod.default).toBe(123);
+    expect(await mod.result).toBe(42);
+  },
+);

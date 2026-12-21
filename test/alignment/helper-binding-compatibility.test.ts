@@ -12,7 +12,8 @@ const cases: {
   plugin: string;
   transforms: PreflightPlan['transforms'];
   native: unknown;
-  expected: unknown;
+  babelResult: unknown;
+  noxcturnal: unknown;
   syntax: RegExp;
 }[] = [
   {
@@ -21,7 +22,8 @@ const cases: {
     plugin: 'object-rest-spread',
     transforms: { objectRestSpread: { loose: false, useBuiltIns: false } },
     native: 'Object',
-    expected: '_Object',
+    babelResult: '_Object',
+    noxcturnal: 'Object',
     syntax: /\.\.\./,
   },
   {
@@ -30,7 +32,8 @@ const cases: {
     plugin: 'async-to-generator',
     transforms: { asyncFunctions: true },
     native: 'Promise',
-    expected: '_Promise',
+    babelResult: '_Promise',
+    noxcturnal: 'Promise',
     syntax: /async function/,
   },
   {
@@ -39,7 +42,8 @@ const cases: {
     plugin: 'object-rest-spread',
     transforms: { objectRestSpread: { loose: false, useBuiltIns: false } },
     native: true,
-    expected: false,
+    babelResult: false,
+    noxcturnal: false,
     syntax: /\.\.\./,
   },
 ];
@@ -57,16 +61,17 @@ function run(source: string) {
   return context.result;
 }
 // Babel isolates inline helper globals by renaming colliding source bindings.
-// Its effect on reflection and script global-property names is an adopted
-// compatibility boundary, not a promise of native metadata/global fidelity.
+// Both transforms change script global properties. Noxcturnal preserves
+// declaration names even when Babel exposes the renamed binding.
 test.each(cases)('Babel source-binding isolation boundary: $name', entry => {
   expect(run(entry.source)).toEqual(entry.native);
   const reference = babel(entry.source, entry.plugin, 'script');
   const code = compile(entry.source, { transforms: entry.transforms, helpers: { mode: 'inline' } });
   for (const output of [reference, code]) {
     expect(output).not.toMatch(entry.syntax);
-    expect(run(output)).toEqual(entry.expected);
   }
+  expect(run(reference)).toEqual(entry.babelResult);
+  expect(run(code)).toEqual(entry.noxcturnal);
 });
 test.each([
   {
@@ -85,7 +90,7 @@ test.each([
     transforms: { asyncFunctions: true },
     syntax: /async function/,
   },
-])('default named export preserves Babel isolation: $name', async entry => {
+])('default named export retains its source name after isolation: $name', async entry => {
   const source = `export default ${entry.declaration};${entry.body}`;
   expect(((await importCode(source)).default as Function).name).toBe(entry.name);
   const reference = babel(source, entry.plugin, 'module');
@@ -96,6 +101,7 @@ test.each([
   );
   for (const output of [reference, code]) {
     expect(output).not.toMatch(entry.syntax);
-    expect(((await importCode(output)).default as Function).name).toBe('_' + entry.name);
   }
+  expect(((await importCode(reference)).default as Function).name).toBe('_' + entry.name);
+  expect(((await importCode(code)).default as Function).name).toBe(entry.name);
 });

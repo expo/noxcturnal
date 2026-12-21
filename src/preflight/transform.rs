@@ -1516,6 +1516,17 @@ fn transform_with_function_map(
         if protect_require {
             helper_globals.insert("require");
         }
+        if materializes_helpers || protect_require {
+            protect_helper_globals(
+                allocator,
+                &mut program,
+                &helper_globals,
+                &mut reservations,
+                &transformed.scoping,
+                &transformed.injected_dependency_references,
+                options.block_scoping == Some(true),
+            );
+        }
         if materializes_helpers {
             let runtime_bindings = transformed.runtime_helper_bindings.iter()
                 .map(|(_, symbol)| *symbol).collect::<FxHashSet<_>>();
@@ -1579,14 +1590,6 @@ fn transform_with_function_map(
                     prefix.push('\n');
                 }
             }
-            protect_helper_globals(
-                allocator,
-                &mut program,
-                &helper_globals,
-                &mut reservations,
-                &transformed.scoping,
-                &transformed.injected_dependency_references,
-            );
             if !declarations.is_empty() {
                 let bridge_source = allocator.alloc_str(&declarations);
                 let mut parsed_bridge =
@@ -1645,8 +1648,6 @@ fn transform_with_function_map(
                 }
                 .visit_program(&mut program);
             }
-        } else if protect_require {
-            protect_helper_globals(allocator, &mut program, &helper_globals, &mut reservations, &transformed.scoping, &transformed.injected_dependency_references);
         }
         let (generated_code, codegen_layer) = render_program(
             &program,
@@ -2557,7 +2558,9 @@ fn protect_helper_globals<'a>(
     reservations: &mut SourceNameReservations,
     scoping: &Scoping,
     generated_references: &[ReferenceId],
+    block_scoping: bool,
 ) {
+    use oxc_ast::ast::{ClassType, ExportDefaultDeclarationKind, VariableDeclarationKind};
     let mut renames = FxHashMap::default();
     let bindings = scoping.get_bindings(scoping.root_scope_id());
     if !globals.iter().any(|name| bindings.contains_key(*name)) {
@@ -2623,7 +2626,32 @@ fn protect_helper_globals<'a>(
     if renames.is_empty() {
         return;
     }
+    // Declarations are hoisted. Restore the configurable name before any
+    // authored statement can inspect it, including calls before the definition.
+    let mut names = String::new();
+    if renames
+        .keys()
+        .any(|&id| scoping.symbol_flags(id).is_function())
+    {
+        if let Some(&id) = bindings.get("Object")
+            && runtime.symbols.contains(&id)
+        {
+            renames
+                .entry(id)
+                .or_insert_with(|| reservations.reserve("_Object"));
+        }
+        for (&id, local) in &renames {
+            if scoping.symbol_flags(id).is_function() {
+                let name = scoping.symbol_name(id);
+                let _ = write!(
+                    names,
+                    "Object.defineProperty({local},'name',{{value:'{name}',configurable:true}});"
+                );
+            }
+        }
+    }
     let mut exports = String::new();
+    let ast = AstBuilder::new(allocator);
     for statement in &mut program.body {
         if let Statement::ExportDeclaration(export) = statement {
             let declaration = &export.declaration;
@@ -2644,16 +2672,62 @@ fn protect_helper_globals<'a>(
                     .into();
             }
         }
+        // A class needs its original inner name during static initialization.
+        // Give only the mutable outer binding the collision-free name.
+        let (class, default) = match statement {
+            Statement::ClassDeclaration(class) => (class, false),
+            Statement::ExportDefaultDeclaration(export) => {
+                let ExportDefaultDeclarationKind::ClassDeclaration(class) = &mut export.declaration
+                else {
+                    continue;
+                };
+                (class, true)
+            }
+            _ => continue,
+        };
+        if let Some(symbol) = class.id.as_ref().and_then(|id| id.symbol_id.get())
+            && let Some(local) = renames.get(&symbol)
+        {
+            if default {
+                let _ = write!(exports, "export {{{local} as default}};");
+            }
+            class.r#type = ClassType::ClassExpression;
+            let kind = if block_scoping {
+                VariableDeclarationKind::Var
+            } else {
+                VariableDeclarationKind::Let
+            };
+            *statement = Statement::VariableDeclaration(super::classes::direct_class_variable(
+                &ast,
+                class.span,
+                local,
+                kind,
+                None,
+                Expression::ClassExpression(ArenaBox::new_in(class.take_in(&ast), &ast)),
+            ));
+        }
     }
     struct Renamer<'a, 's> {
         allocator: &'a Allocator,
         scoping: &'s Scoping,
         renames: &'s FxHashMap<oxc_semantic::SymbolId, String>,
         generated_references: &'s FxHashSet<ReferenceId>,
+        inner_class: Option<oxc_semantic::SymbolId>,
     }
     impl<'a> VisitMut<'a> for Renamer<'a, '_> {
+        fn visit_class(&mut self, class: &mut Class<'a>) {
+            let previous = self.inner_class;
+            if let Some(id) = class.id.as_ref().and_then(|id| id.symbol_id.get())
+                && self.renames.contains_key(&id)
+            {
+                self.inner_class = Some(id);
+            }
+            walk_mut::walk_class(self, class);
+            self.inner_class = previous;
+        }
         fn visit_binding_identifier(&mut self, id: &mut oxc_ast::ast::BindingIdentifier<'a>) {
             if let Some(symbol) = id.symbol_id.get()
+                && Some(symbol) != self.inner_class
                 && let Some(name) = self.renames.get(&symbol)
             {
                 id.name = self.allocator.alloc_str(name).into();
@@ -2663,6 +2737,7 @@ fn protect_helper_globals<'a>(
             if let Some(reference) = id.reference_id.get()
                 && !self.generated_references.contains(&reference)
                 && let Some(symbol) = self.scoping.get_reference(reference).symbol_id()
+                && Some(symbol) != self.inner_class
                 && let Some(name) = self.renames.get(&symbol)
             {
                 id.name = self.allocator.alloc_str(name).into();
@@ -2678,8 +2753,16 @@ fn protect_helper_globals<'a>(
         scoping,
         renames: &renames,
         generated_references: &generated_references,
+        inner_class: None,
     }
     .visit_program(program);
+    if !names.is_empty() {
+        let mut parsed =
+            Parser::new(allocator, allocator.alloc_str(&names), SourceType::mjs()).parse();
+        SyntheticSpanZeroer.visit_program(&mut parsed.program);
+        parsed.program.body.append(&mut program.body);
+        program.body = parsed.program.body;
+    }
     if !exports.is_empty() {
         let parsed =
             Parser::new(allocator, allocator.alloc_str(&exports), SourceType::mjs()).parse();
