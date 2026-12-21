@@ -996,13 +996,15 @@ fn transform_with_function_map(
         } else {
             None
         };
-        // Only rule out downstream consumers on the snapshot we planned
-        // against. A later plan observes bindings added by structural passes.
-        let downstream_scoping = early_block_scoping_plan.as_ref().is_none_or(|plan| {
-            plan.invalidates_scoping() && !plan.has_read_only_writes()
-                && (!structural_custom_helper_requests.is_empty()
-                    || needs_downstream_scoping(&options, &semantic.semantic))
-        });
+        // Apply moves only to the graph that produced the plan. Late plans
+        // observe new bindings and cannot update this earlier snapshot.
+        let rebuild_for_downstream = match &early_block_scoping_plan {
+            None => true,
+            Some(plan) if !plan.invalidates_scoping() || plan.has_read_only_writes() => false,
+            Some(_) if structural_custom_helper_requests.is_empty()
+                && !needs_downstream_scoping(&options, &semantic.semantic) => false,
+            Some(plan) => !plan.try_apply_hoists(semantic.semantic.scoping_mut()),
+        };
         let mut scoping = semantic.semantic.into_scoping();
         let had_parameters_ast_syntax =
             if let Some(plan) = parameters_ast_plan.filter(|plan| !plan.is_empty()) {
@@ -1178,7 +1180,7 @@ fn transform_with_function_map(
             // Fresh scopes and read-only writes always need new IDs. Plain
             // hoists and renames only matter to a live downstream consumer.
             block_scoping_invalidated = added_scopes || plan.has_read_only_writes()
-                || (plan.invalidates_scoping() && downstream_scoping);
+                || (plan.invalidates_scoping() && rebuild_for_downstream);
             let requests = block_scoping::run(
                 allocator,
                 &mut program,
@@ -1197,9 +1199,8 @@ fn transform_with_function_map(
         {
             #[cfg(test)]
             FUSED_REFRESHES.with(|count| count.set(count.get() + 1));
-            // ForOf introduces a try/catch scope and six bindings. Oxc 0.141
-            // has no incremental semantic update, so refresh scoping after all
-            // pre-transform mutations and before handing the program to Oxc.
+            // Structural changes such as ForOf's new try/catch scope need
+            // a complete graph before handing the program to Oxc.
             let rebuilt = {
                 rebuild_semantics()
                     .with_excess_capacity(2.0)
@@ -3353,6 +3354,43 @@ mod tests {
     }
 
     #[test]
+    fn async_lowering_reuses_plain_hoists_and_rebuilds_after_renames() {
+        for (blocks, expected) in [
+            (
+                "{ const x = value; sink(x); } { let y = value; sink(y); }",
+                0,
+            ),
+            ("{ const Promise = value; sink(Promise); }", 0),
+            ("{ let x = value; sink(x); } { let x = value; sink(x); }", 1),
+            ("{ let x = value; sink(x); } sink(x);", 1),
+            ("{ const x = value; x = other; }", 1),
+        ] {
+            for dce in [false, true] {
+                FUSED_REFRESHES.set(0);
+                let result = transform(
+                    format!("globalThis.f = async () => 42; {blocks}"),
+                    "input.js".into(),
+                    NativePreflightOptions {
+                        block_scoping: Some(true),
+                        async_functions: Some(true),
+                        helpers_mode: Some("inline".into()),
+                        dead_code_elimination: Some(dce),
+                        constant_folding: Some(dce),
+                        optimization_module_context: Some(true),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+                assert_eq!(result.status, "complete", "{:?}", result.reason);
+                assert_eq!(FUSED_REFRESHES.get(), expected, "{blocks}, DCE={dce}");
+                if blocks.contains("Promise") {
+                    assert!(result.code.unwrap().contains("sink(_Promise)"));
+                }
+            }
+        }
+    }
+
+    #[test]
     fn empty_plans_share_the_initial_semantic_tree() {
         for (source, expected) in [
             ("class C { method() {} } const a = [...items]; f(...a);", 0),
@@ -3361,51 +3399,62 @@ mod tests {
             ("export * as ns from 'mod';", 1),
             ("sink(value?.field);", 1),
         ] {
-            SEMANTIC_REBUILDS.set(0);
-            let result = transform(
-                format!("{{ let local = value; sink(local); }} {source}"),
-                "input.js".into(),
-                NativePreflightOptions {
-                    block_scoping: Some(true),
-                    parameters: Some(true),
-                    for_of: Some(true),
-                    destructuring: Some(true),
-                    object_rest_spread: Some(true),
-                    class_properties: Some(true),
-                    class_static_block: Some(true),
-                    export_namespace_from: Some(true),
-                    optional_chaining: Some(true),
-                    async_functions: Some(true),
-                    ..Default::default()
-                },
-            )
-            .unwrap();
-            assert_eq!(result.status, "complete", "{source}");
-            let forced = usize::from(force_semantic_rebuild());
-            assert_eq!(SEMANTIC_REBUILDS.get(), expected + forced, "{source}");
+            // Only a conflicting outer binding forces a rename.
+            for prefix in ["", "let local; "] {
+                SEMANTIC_REBUILDS.set(0);
+                let result = transform(
+                    format!("{prefix}{{ let local = value; sink(local); }} {source}"),
+                    "input.js".into(),
+                    NativePreflightOptions {
+                        block_scoping: Some(true),
+                        parameters: Some(true),
+                        for_of: Some(true),
+                        destructuring: Some(true),
+                        object_rest_spread: Some(true),
+                        class_properties: Some(true),
+                        class_static_block: Some(true),
+                        export_namespace_from: Some(true),
+                        optional_chaining: Some(true),
+                        async_functions: Some(true),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+                assert_eq!(result.status, "complete", "{source}");
+                let forced = usize::from(force_semantic_rebuild());
+                assert_eq!(
+                    SEMANTIC_REBUILDS.get(),
+                    (expected * usize::from(!prefix.is_empty())) + forced,
+                    "{source}"
+                );
+            }
         }
     }
 
     #[test]
     fn object_rest_distinguishes_plain_patterns_from_deferred_oxc_work() {
         for (pattern, expected) in [("{value}", 0), ("{value, ...rest}", 1)] {
-            SEMANTIC_REBUILDS.set(0);
-            let result = transform(
-                format!("const {pattern} = source; {{ let x = value; sink(x); }}"),
-                "input.js".into(),
-                NativePreflightOptions {
-                    block_scoping: Some(true),
-                    object_rest_spread: Some(true),
-                    ..Default::default()
-                },
-            )
-            .unwrap();
-            assert_eq!(result.status, "complete");
-            assert_eq!(
-                SEMANTIC_REBUILDS.get(),
-                expected + usize::from(force_semantic_rebuild()),
-                "{pattern}"
-            );
+            // Only a conflicting outer binding forces a rename.
+            for prefix in ["", "let x; "] {
+                SEMANTIC_REBUILDS.set(0);
+                let result = transform(
+                    format!("const {pattern} = source; {prefix}{{ let x = value; sink(x); }}"),
+                    "input.js".into(),
+                    NativePreflightOptions {
+                        block_scoping: Some(true),
+                        object_rest_spread: Some(true),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+                assert_eq!(result.status, "complete");
+                assert_eq!(
+                    SEMANTIC_REBUILDS.get(),
+                    (expected * usize::from(!prefix.is_empty()))
+                        + usize::from(force_semantic_rebuild()),
+                    "{pattern}"
+                );
+            }
         }
     }
 

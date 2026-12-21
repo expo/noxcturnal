@@ -14,7 +14,7 @@ use oxc_ast::{
     builder::AstBuilder,
 };
 use oxc_ast_visit::{Visit, VisitMut, walk, walk_mut};
-use oxc_semantic::{NodeId, ScopeId, Semantic, SymbolId};
+use oxc_semantic::{NodeId, ScopeId, Scoping, Semantic, SymbolId};
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::{
     operator::AssignmentOperator, reference::ReferenceId, scope::ScopeFlags, symbol::SymbolFlags,
@@ -1633,6 +1633,7 @@ pub(super) fn prepare_with_reserved<'a>(
             }
         }
     }
+    let mut lexical_bindings = Vec::new();
     let mut hoists_bindings = false;
     let mut ancestor_collisions = FxHashSet::default();
     let mut symbols_by_name = FxHashMap::<&str, Vec<SymbolId>>::default();
@@ -1643,6 +1644,9 @@ pub(super) fn prepare_with_reserved<'a>(
             .push(symbol_id);
     }
     for symbols in symbols_by_name.values_mut() {
+        if symbols.len() == 1 {
+            continue;
+        }
         // One name has at most one symbol per scope. Scope order alone is
         // sufficient for the ancestry sweep, even when anchors coincide.
         symbols.sort_unstable_by_key(|symbol_id| scope_index[&scoping.symbol_scope_id(*symbol_id)]);
@@ -1674,10 +1678,17 @@ pub(super) fn prepare_with_reserved<'a>(
     for symbol_id in scoping.symbol_ids() {
         let scope_id = scoping.symbol_scope_id(symbol_id);
         let target_scope = target_scopes[&scope_id];
-        hoists_bindings |= target_scope != scope_id
-            && scoping
-                .symbol_flags(symbol_id)
-                .contains(SymbolFlags::BlockScopedVariable);
+        // Catch parameters and resource declarations are also block-scoped,
+        // but the lowerer only converts let and const declarations to var.
+        if scoping
+            .symbol_flags(symbol_id)
+            .contains(SymbolFlags::BlockScopedVariable)
+            && matches!(semantic.nodes().parent_kind(scoping.symbol_declaration(symbol_id)),
+                AstKind::VariableDeclaration(decl) if matches!(decl.kind, VariableDeclarationKind::Let | VariableDeclarationKind::Const))
+        {
+            hoists_bindings |= target_scope != scope_id;
+            lexical_bindings.push((symbol_id, target_scope));
+        }
         let name = scoping.symbol_name(symbol_id);
         groups
             .entry((target_scope, name))
@@ -1790,6 +1801,7 @@ pub(super) fn prepare_with_reserved<'a>(
     Ok(BlockScopingPlan {
         dynamic_bindings,
         hoists_bindings,
+        lexical_bindings,
         binding_renames: renames,
         reference_renames,
         loop_reset_declarations,
@@ -2203,6 +2215,7 @@ fn has_captured_loop_binding(semantic: &Semantic<'_>) -> bool {
 pub(super) struct BlockScopingPlan {
     dynamic_bindings: FxHashSet<Address>,
     hoists_bindings: bool,
+    lexical_bindings: Vec<(SymbolId, ScopeId)>,
     binding_renames: FxHashMap<SymbolId, String>,
     reference_renames: FxHashMap<ReferenceId, String>,
     loop_reset_declarations: FxHashSet<NodeId>,
@@ -2242,6 +2255,31 @@ impl BlockScopingPlan {
 
     pub(super) fn has_read_only_writes(&self) -> bool {
         !self.const_write_expressions.is_empty()
+    }
+
+    // The collision plan renames bindings that would shadow another
+    // declaration or capture an unresolved reference. Without such renames
+    // the same references still resolve to the same symbols after hoisting.
+    // Only use this on the snapshot that produced the plan.
+    pub(super) fn try_apply_hoists(&self, scoping: &mut Scoping) -> bool {
+        if !self.binding_renames.is_empty() || self.has_read_only_writes() {
+            return false;
+        }
+        for &(symbol, target) in &self.lexical_bindings {
+            let from = scoping.symbol_scope_id(symbol);
+            if from != target {
+                debug_assert!(
+                    !scoping
+                        .get_bindings(target)
+                        .contains_key(scoping.symbol_name(symbol))
+                );
+                scoping.move_binding_by_symbol_id(from, target, symbol);
+            }
+            let flags = scoping.symbol_flags_mut(symbol);
+            flags.remove(SymbolFlags::BlockScopedVariable | SymbolFlags::ConstVariable);
+            flags.insert(SymbolFlags::FunctionScopedVariable);
+        }
+        true
     }
 
     pub(super) fn invalidates_scoping(&self) -> bool {
@@ -2552,6 +2590,73 @@ mod tests {
     use oxc_parser::Parser;
     use oxc_semantic::SemanticBuilder;
     use oxc_span::SourceType;
+
+    #[test]
+    fn hoisted_scopes_match_a_rebuild_with_shared_or_reversed_anchors() {
+        struct Anchors(bool);
+        impl<'a> VisitMut<'a> for Anchors {
+            fn visit_span(&mut self, span: &mut Span) {
+                *span = if self.0 {
+                    Span::default()
+                } else {
+                    Span::new(1000 - span.end, 1000 - span.start)
+                };
+            }
+        }
+        // Names in this fixture are unique. Compare each graph by name,
+        // never by an ID carried across the rebuild.
+        fn snapshot(scoping: &Scoping) -> Vec<(String, ScopeFlags, SymbolFlags, usize)> {
+            let mut rows = Vec::new();
+            for symbol in scoping.symbol_ids() {
+                let name = scoping.symbol_name(symbol);
+                let scope = scoping.symbol_scope_id(symbol);
+                assert_eq!(scoping.get_binding(scope, name.into()), Some(symbol));
+                let refs = scoping.get_resolved_reference_ids(symbol);
+                for &id in refs {
+                    let reference = scoping.get_reference(id);
+                    assert_eq!(reference.symbol_id(), Some(symbol));
+                    assert_eq!(
+                        scoping.find_binding(reference.scope_id(), name.into()),
+                        Some(symbol)
+                    );
+                }
+                rows.push((
+                    name.to_owned(),
+                    scoping.scope_flags(scope),
+                    scoping.symbol_flags(symbol),
+                    refs.len(),
+                ));
+            }
+            rows.sort_by(|a, b| a.0.cmp(&b.0));
+            rows
+        }
+        for shared in [false, true] {
+            let allocator = Allocator::default();
+            let source = "{ const x = value; sink(x); } function f() { { let {y} = obj; sink(() => y); } } class C { static { { let z = value; sink(z); } } } try {} catch ({err}) { sink(err); } { using resource = value; sink(resource); }";
+            let mut parsed = Parser::new(&allocator, source, SourceType::mjs()).parse();
+            assert!(parsed.diagnostics.is_empty());
+            Anchors(shared).visit_program(&mut parsed.program);
+            let built = SemanticBuilder::new()
+                .with_build_nodes(true)
+                .build(&parsed.program);
+            assert!(built.diagnostics.is_empty());
+            let plan = prepare(&built.semantic).unwrap();
+            let mut scoping = built.semantic.into_scoping();
+            let old_scope = scoping
+                .symbol_ids()
+                .find(|&id| scoping.symbol_name(id) == "x")
+                .map(|id| scoping.symbol_scope_id(id))
+                .unwrap();
+            assert!(plan.try_apply_hoists(&mut scoping));
+            assert!(scoping.get_binding(old_scope, "x".into()).is_none());
+            assert!(scoping.get_root_binding("x".into()).is_some());
+            let actual = snapshot(&scoping);
+            run(&allocator, &mut parsed.program, plan, true);
+            let rebuilt = SemanticBuilder::new().build(&parsed.program);
+            assert!(rebuilt.diagnostics.is_empty());
+            assert_eq!(actual, snapshot(rebuilt.semantic.scoping()));
+        }
+    }
 
     #[test]
     fn renames_distinguish_bindings_and_references_with_shared_source_anchors() {
