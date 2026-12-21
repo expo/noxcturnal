@@ -44,10 +44,13 @@ struct CapturedLoop {
     body_capture: bool,
     header_capture: bool,
     init_capture: bool,
+    captures_eval: bool,
+    captures_body_local: bool,
 }
 
 struct PendingCapturedLoop {
     captured: CapturedLoop,
+    direct_eval: bool,
     statement_root: NodeId,
     exit_labels: FxHashMap<NodeId, String>,
     content_start: u32,
@@ -69,6 +72,7 @@ pub(super) struct CapturedLoopAstPlan {
 
 struct CapturedLoopMutation {
     extract_body: bool,
+    inline_copies: Option<Vec<String>>,
     loop_id: NodeId,
     insertion_anchor: Span,
     anchor: Span,
@@ -203,6 +207,9 @@ fn mutate_captured_loop<'a>(
     if !mutation.extract_body {
         return Ok(oxc_allocator::Vec::new_in(ast.builder()));
     }
+    if let Some(copies) = &mutation.inline_copies {
+        return inline_eval_loop(&ast, root, &mutation, copies, header_expressions);
+    }
     let dispatch = captured_loop_dispatch(&ast, &mutation);
     let mut mover = CapturedLoopBodyMover {
         ast: AstBuilder::new(allocator),
@@ -230,80 +237,9 @@ fn mutate_captured_loop<'a>(
             statements
         }
     };
-    if let Some((test, update)) = header_expressions {
-        let plan = mutation.header.as_ref().unwrap();
-        if let Some(test) = test {
-            helper_body.insert(
-                0,
-                oxc_ast::ast::Statement::new_if_statement(
-                    mutation.anchor,
-                    oxc_ast::ast::Expression::new_unary_expression(
-                        mutation.anchor,
-                        oxc_syntax::operator::UnaryOperator::LogicalNot,
-                        test,
-                        ast.builder(),
-                    ),
-                    oxc_ast::ast::Statement::new_return_statement(
-                        mutation.anchor,
-                        Some(captured_loop_result(
-                            &ast,
-                            &mutation,
-                            mutation.anchor,
-                            "break",
-                            None,
-                        )),
-                        ast.builder(),
-                    ),
-                    None,
-                    ast.builder(),
-                ),
-            );
-        }
-        if let Some(update) = update {
-            helper_body.insert(
-                0,
-                oxc_ast::ast::Statement::new_if_statement(
-                    mutation.anchor,
-                    oxc_ast::ast::Expression::new_unary_expression(
-                        mutation.anchor,
-                        oxc_syntax::operator::UnaryOperator::LogicalNot,
-                        oxc_ast::ast::Expression::new_identifier(
-                            mutation.anchor,
-                            allocator.alloc_str(plan.first.as_ref().expect("relocated update")),
-                            ast.builder(),
-                        ),
-                        ast.builder(),
-                    ),
-                    oxc_ast::ast::Statement::new_expression_statement(
-                        mutation.anchor,
-                        update,
-                        ast.builder(),
-                    ),
-                    None,
-                    ast.builder(),
-                ),
-            );
-        }
-    }
+    prepend_header(&ast, &mutation, header_expressions, &mut helper_body);
     let hoisted = body::rewrite(AstBuilder::new(allocator), &mut helper_body, &mutation);
-    for binding in mutation.bindings.iter().rev() {
-        if let Some(parameter) = &binding.parameter_alias {
-            helper_body.insert(
-                0,
-                binding_declaration(
-                    AstBuilder::new(ast.allocator()),
-                    mutation.anchor,
-                    VariableDeclarationKind::Const,
-                    &binding.name,
-                    Some(oxc_ast::ast::Expression::new_identifier(
-                        mutation.anchor,
-                        allocator.alloc_str(parameter),
-                        ast.builder(),
-                    )),
-                ),
-            );
-        }
-    }
+    protect_const_bindings(&ast, &mutation, &mut helper_body);
     helper_body.push(oxc_ast::ast::Statement::new_return_statement(
         mutation.anchor,
         Some(captured_loop_result(
@@ -418,6 +354,183 @@ fn mutate_captured_loop<'a>(
         Some(helper_expression),
     ));
     Ok(generated)
+}
+
+fn protect_const_bindings<'a>(
+    ast: &AstBuilder<'a>,
+    mutation: &CapturedLoopMutation,
+    helper_body: &mut ArenaVec<'a, Statement<'a>>,
+) {
+    for binding in mutation.bindings.iter().rev() {
+        if let Some(parameter) = &binding.parameter_alias {
+            helper_body.insert(
+                0,
+                binding_declaration(
+                    AstBuilder::new(ast.allocator()),
+                    mutation.anchor,
+                    VariableDeclarationKind::Const,
+                    &binding.name,
+                    Some(oxc_ast::ast::Expression::new_identifier(
+                        mutation.anchor,
+                        ast.allocator().alloc_str(parameter),
+                        ast.builder(),
+                    )),
+                ),
+            );
+        }
+    }
+}
+
+fn prepend_header<'a>(
+    ast: &AstBuilder<'a>,
+    mutation: &CapturedLoopMutation,
+    header_expressions: Option<(Option<Expression<'a>>, Option<Expression<'a>>)>,
+    helper_body: &mut ArenaVec<'a, Statement<'a>>,
+) {
+    if let Some((test, update)) = header_expressions {
+        let plan = mutation.header.as_ref().unwrap();
+        if let Some(test) = test {
+            helper_body.insert(
+                0,
+                oxc_ast::ast::Statement::new_if_statement(
+                    mutation.anchor,
+                    oxc_ast::ast::Expression::new_unary_expression(
+                        mutation.anchor,
+                        oxc_syntax::operator::UnaryOperator::LogicalNot,
+                        test,
+                        ast.builder(),
+                    ),
+                    if mutation.inline_copies.is_some() {
+                        Statement::new_break_statement(mutation.anchor, None, ast.builder())
+                    } else {
+                        Statement::new_return_statement(
+                            mutation.anchor,
+                            Some(captured_loop_result(
+                                ast,
+                                mutation,
+                                mutation.anchor,
+                                "break",
+                                None,
+                            )),
+                            ast.builder(),
+                        )
+                    },
+                    None,
+                    ast.builder(),
+                ),
+            );
+        }
+        if let Some(update) = update {
+            helper_body.insert(
+                0,
+                oxc_ast::ast::Statement::new_if_statement(
+                    mutation.anchor,
+                    oxc_ast::ast::Expression::new_unary_expression(
+                        mutation.anchor,
+                        oxc_syntax::operator::UnaryOperator::LogicalNot,
+                        oxc_ast::ast::Expression::new_identifier(
+                            mutation.anchor,
+                            ast.allocator()
+                                .alloc_str(plan.first.as_ref().expect("relocated update")),
+                            ast.builder(),
+                        ),
+                        ast.builder(),
+                    ),
+                    oxc_ast::ast::Statement::new_expression_statement(
+                        mutation.anchor,
+                        update,
+                        ast.builder(),
+                    ),
+                    None,
+                    ast.builder(),
+                ),
+            );
+        }
+    }
+}
+
+// Mixing an eval in the loop with an eval in an escaping closure needs
+// lexical isolation without a new function. A catch parameter is fresh on
+// every iteration. Nothing in the original body crosses a function boundary.
+fn inline_eval_loop<'a>(
+    ast: &AstBuilder<'a>,
+    root: &mut Statement<'a>,
+    mutation: &CapturedLoopMutation,
+    copies: &[String],
+    header: Option<(Option<Expression<'a>>, Option<Expression<'a>>)>,
+) -> Result<ArenaVec<'a, Statement<'a>>, &'static str> {
+    let mut current = root;
+    while let Statement::LabeledStatement(label) = current {
+        current = &mut label.body;
+    }
+    let span = mutation.anchor;
+    let id = |name: &str| Expression::new_identifier(span, ast.allocator().alloc_str(name), ast);
+    let mut save = ArenaVec::new_in(ast);
+    let body = match current {
+        Statement::ForStatement(stmt) => {
+            if !copies.is_empty() {
+                let mut update = ArenaVec::new_in(ast);
+                for (binding, temp) in mutation.bindings.iter().filter(|b| !b.is_const).zip(copies)
+                {
+                    save.push(binding_declaration(
+                        AstBuilder::new(ast.allocator()),
+                        span,
+                        VariableDeclarationKind::Var,
+                        temp,
+                        Some(id(&binding.name)),
+                    ));
+                    update.push(Expression::new_assignment_expression(
+                        span,
+                        AssignmentOperator::Assign,
+                        AssignmentTarget::new_assignment_target_identifier(
+                            span,
+                            ast.allocator().alloc_str(&binding.name),
+                            ast,
+                        ),
+                        id(temp),
+                        ast,
+                    ));
+                }
+                update.extend(stmt.update.take());
+                stmt.update = Some(Expression::new_sequence_expression(span, update, ast));
+            }
+            &mut stmt.body
+        }
+        Statement::ForInStatement(stmt) => &mut stmt.body,
+        Statement::ForOfStatement(stmt) => &mut stmt.body,
+        _ => return Err("captured-loop-ast-target-missing"),
+    };
+    let mut statements = ArenaVec::from_array_in([body.take_in(ast)], ast);
+    prepend_header(ast, mutation, header, &mut statements);
+    protect_const_bindings(ast, mutation, &mut statements);
+    if !save.is_empty() {
+        // Continue must save the final values after any user finally blocks.
+        let block = oxc_ast::ast::BlockStatement::boxed(span, statements, ast);
+        let finally = oxc_ast::ast::BlockStatement::boxed(span, save, ast);
+        statements = ArenaVec::from_array_in(
+            [Statement::new_try_statement(
+                span,
+                block,
+                None::<ArenaBox<'a, oxc_ast::ast::CatchClause<'a>>>,
+                Some(finally),
+                ast,
+            )],
+            ast,
+        );
+    }
+    for binding in &mutation.bindings {
+        wrap_binding(
+            ast,
+            &mut statements,
+            ast.allocator()
+                .alloc_str(binding.parameter_alias.as_deref().unwrap_or(&binding.name)),
+            id(&binding.name),
+        );
+    }
+    *body = statements
+        .pop()
+        .expect("captured loop has a header binding");
+    Ok(ArenaVec::new_in(ast))
 }
 
 fn binding_declaration<'a>(
@@ -997,6 +1110,7 @@ fn captured_loop_mutations(
             };
             PendingCapturedLoop {
                 captured,
+                direct_eval: false,
                 statement_root,
                 exit_labels: FxHashMap::default(),
                 content_start,
@@ -1065,6 +1179,12 @@ fn captured_loop_mutations(
         };
         let loop_plan = &mut pending[index];
         let belongs_to_body = context.functions == 0;
+        if belongs_to_body
+            && loop_plan.captured.captures_eval
+            && crate::semantic::is_direct_eval_call(node.kind())
+        {
+            loop_plan.direct_eval = true;
+        }
         let ancestors = || {
             nodes
                 .ancestor_ids(node_id)
@@ -1152,6 +1272,7 @@ fn captured_loop_mutations(
     for loop_plan in pending {
         let PendingCapturedLoop {
             mut captured,
+            direct_eval,
             statement_root,
             exit_labels,
             content_start,
@@ -1189,11 +1310,27 @@ fn captured_loop_mutations(
                 .init_capture
                 .then(|| reserve_name("_initial", &mut reserved)),
         });
+        // A sibling direct eval must stay in its original variable environment.
+        // For a classic let loop, carry writes across the iteration boundary.
+        // A separately captured body local still requires the ordinary helper.
+        let inline_copies = (direct_eval && !captured.captures_body_local).then(|| {
+            if matches!(nodes.kind(captured.node_id), AstKind::ForStatement(_)) {
+                captured
+                    .header_bindings
+                    .iter()
+                    .filter(|binding| !binding.is_const)
+                    .map(|_| reserve_name("_next", &mut reserved))
+                    .collect()
+            } else {
+                Vec::new()
+            }
+        });
         roots
             .entry(statement_root)
             .or_default()
             .push(CapturedLoopMutation {
                 extract_body,
+                inline_copies,
                 loop_id: captured.node_id,
                 insertion_anchor: Span::new(captured.span.start, captured.span.start),
                 anchor: Span::new(content_start, content_start),
@@ -1247,6 +1384,8 @@ fn classify_captured_loops(semantic: &Semantic<'_>) -> FxHashMap<NodeId, Capture
                     body_capture: false,
                     header_capture: false,
                     init_capture: false,
+                    captures_eval: false,
+                    captures_body_local: false,
                 },
             );
         }
@@ -1321,6 +1460,7 @@ fn classify_captured_loops(semantic: &Semantic<'_>) -> FxHashMap<NodeId, Capture
                             let fact = loop_facts.get_mut(&loop_id).unwrap();
                             if child_id == fact.body_node_id {
                                 fact.body_capture = true;
+                                fact.captures_body_local |= in_body;
                             } else if fact
                                 .header_bindings
                                 .iter()
@@ -1380,11 +1520,13 @@ fn classify_captured_loops(semantic: &Semantic<'_>) -> FxHashMap<NodeId, Capture
                         })
                     {
                         if child == fact.body_node_id {
+                            fact.captures_eval = true;
                             fact.body_capture = true;
                         } else if let AstKind::ForStatement(stmt) = nodes.kind(ancestor)
                             && matches!(&stmt.init, Some(oxc_ast::ast::ForStatementInit::VariableDeclaration(decl))
                                 if decl.kind == VariableDeclarationKind::Let && decl.node_id.get() != child)
                         {
+                            fact.captures_eval = true;
                             fact.header_capture = true;
                         }
                     }
@@ -1827,6 +1969,36 @@ pub(super) fn run<'a>(
     requests
 }
 
+fn wrap_binding<'a>(
+    ast: &AstBuilder<'a>,
+    statements: &mut ArenaVec<'a, Statement<'a>>,
+    name: &'a str,
+    value: Expression<'a>,
+) {
+    let span = Span::default();
+    let throw = Statement::new_throw_statement(span, value, ast.builder());
+    let body = oxc_ast::ast::BlockStatement::boxed(span, statements.take_in(ast), ast.builder());
+    let param = oxc_ast::ast::CatchParameter::new(
+        span,
+        oxc_ast::ast::BindingPattern::new_binding_identifier(span, name, ast.builder()),
+        None::<ArenaBox<'a, TSTypeAnnotation<'a>>>,
+        ast.builder(),
+    );
+    let catch = oxc_ast::ast::CatchClause::boxed(span, Some(param), body, ast.builder());
+    let start = oxc_ast::ast::BlockStatement::boxed(
+        span,
+        ArenaVec::from_array_in([throw], ast),
+        ast.builder(),
+    );
+    statements.push(Statement::new_try_statement(
+        span,
+        start,
+        Some(catch),
+        None::<ArenaBox<'a, oxc_ast::ast::BlockStatement<'a>>>,
+        ast.builder(),
+    ));
+}
+
 // A catch parameter provides a lexical binding even on ES5 targets. Use it
 // only for a block local that would otherwise be renamed across dynamic
 // lookup. Unlike a function wrapper this preserves return, break and this.
@@ -1933,37 +2105,12 @@ pub(super) fn preserve_dynamic_bindings<'a>(
         fn wrap(&self, statements: &mut ArenaVec<'a, Statement<'a>>, scope: DynamicScope<'a>) {
             let ast = &self.ast;
             for name in scope.names {
-                let span = Span::default();
-                let throw = Statement::new_throw_statement(
-                    span,
-                    super::void_zero(ast, span),
-                    ast.builder(),
+                wrap_binding(
+                    ast,
+                    statements,
+                    name,
+                    super::void_zero(ast, Span::default()),
                 );
-                let body = oxc_ast::ast::BlockStatement::boxed(
-                    span,
-                    statements.take_in(ast),
-                    ast.builder(),
-                );
-                let param = oxc_ast::ast::CatchParameter::new(
-                    span,
-                    oxc_ast::ast::BindingPattern::new_binding_identifier(span, name, ast.builder()),
-                    None::<ArenaBox<'a, TSTypeAnnotation<'a>>>,
-                    ast.builder(),
-                );
-                let catch =
-                    oxc_ast::ast::CatchClause::boxed(span, Some(param), body, ast.builder());
-                let start = oxc_ast::ast::BlockStatement::boxed(
-                    span,
-                    ArenaVec::from_array_in([throw], ast),
-                    ast.builder(),
-                );
-                statements.push(Statement::new_try_statement(
-                    span,
-                    start,
-                    Some(catch),
-                    None::<ArenaBox<'a, oxc_ast::ast::BlockStatement<'a>>>,
-                    ast.builder(),
-                ));
             }
         }
     }

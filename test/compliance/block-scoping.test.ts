@@ -9,6 +9,60 @@ import { nativePreflightOptions } from '../../js/native/binding';
 // too so each expected value is independently grounded in JavaScript semantics.
 const cases = [
   {
+    name: 'a direct eval beside a closure still declares vars in its containing function',
+    source: `
+      function run() {
+        const reads = [];
+        for (let i = 0; i < 2; i++) {
+          reads.push(() => eval('i'));
+          eval('var observed = 42');
+        }
+        return [observed, reads.map(read => read())];
+      }
+      globalThis.result = run();
+    `,
+    expected: [42, [0, 1]],
+  },
+  {
+    name: 'eval captures in a loop test preserve its ordinary eval declarations',
+    source: `
+      const reads = [];
+      for (let i = 0; (eval('var observed = 42'), reads.push(() => eval('i')), i < 2); i++) {}
+      globalThis.result = [observed, reads.map(read => read())];
+    `,
+    expected: [42, [0, 1, 2]],
+  },
+  {
+    name: 'mixed eval preserves writes from finally before a labelled continue',
+    source: `
+      const reads = [];
+      outer: for (let i = 0, j = 10; i < 4; i++, j++) {
+        try {
+          reads.push(() => eval('i + j'));
+          eval('var observed = 42');
+          continue outer;
+        } finally {
+          i++;
+        }
+      }
+      globalThis.result = [observed, reads.map(read => read())];
+    `,
+    expected: [42, [11, 14]],
+  },
+  {
+    name: 'mixed eval in for-of preserves const writes and the outer var declaration',
+    source: `
+      const reads = [];
+      for (const value of [1, 2]) {
+        reads.push(() => eval('value'));
+        (eval)('var observed = 42');
+        try { value = 9; } catch (error) { reads.push(() => error.name); }
+      }
+      globalThis.result = [observed, reads.map(read => read())];
+    `,
+    expected: [42, [1, 'TypeError', 2, 'TypeError']],
+  },
+  {
     name: 'nested loop initializer resets on each outer iteration',
     source: `
       const seen = [];

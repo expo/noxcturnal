@@ -793,6 +793,15 @@ test.each([
 
 const dynamicLoaderCases = [
   {
+    name: 'direct eval and delayed loader reads in one loop',
+    source: `for (let require = 0; require < 2; require++) {
+      reads.push(() => eval('require'));
+      eval('var observed = 42');
+    }
+    reads.push(() => observed);`,
+    expected: [0, 1, 42],
+  },
+  {
     name: 'classic loop iterations',
     source: `for (let require = 0; require < 3; require++) {
       reads.push(() => eval('require'));
