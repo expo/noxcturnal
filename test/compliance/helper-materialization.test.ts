@@ -327,3 +327,45 @@ test.each([false, true])(
     expect(await mod.result).toBe(42);
   },
 );
+
+test.each([false, true])(
+  'DCE removes a hoisted declaration but retains the effectful var, folding %s',
+  async constantFolding => {
+    const code = compile(
+      `function Promise() {}
+       var Promise = sideEffect();
+       var Object = 7;
+       globalThis.observed = globalThis.Object === Object;
+       globalThis.result = (async () => 42)();`,
+      {
+        transforms: { asyncFunctions: true },
+        optimize: { deadCodeElimination: true, moduleContext: true, constantFolding },
+      },
+    );
+    let calls = 0;
+    const context = { sideEffect: () => ++calls, observed: undefined, result: undefined };
+    runInNewContext(code, context);
+    expect(calls).toBe(1);
+    expect(await context.result).toBe(42);
+    expect(context.observed).toBe(true);
+  },
+);
+
+test('DCE preserves the name of a live hoisted function sharing a var binding', async () => {
+  const code = compile(
+    `globalThis.observed = Promise.name;
+     function Promise() {}
+     var Promise = sideEffect();
+     globalThis.result = (async () => 42)();`,
+    {
+      transforms: { asyncFunctions: true },
+      optimize: { deadCodeElimination: true, moduleContext: true },
+    },
+  );
+  let calls = 0;
+  const context = { sideEffect: () => ++calls, observed: undefined, result: undefined };
+  runInNewContext(code, context);
+  expect(context.observed).toBe('Promise');
+  expect(calls).toBe(1);
+  expect(await context.result).toBe(42);
+});

@@ -2560,17 +2560,21 @@ fn protect_helper_globals<'a>(
     generated_references: &[ReferenceId],
     block_scoping: bool,
 ) {
-    use oxc_ast::ast::{ClassType, ExportDefaultDeclarationKind, VariableDeclarationKind};
+    use oxc_ast::ast::{
+        ClassType, ExportDefaultDeclarationKind, FunctionType, VariableDeclarationKind,
+    };
     let mut renames = FxHashMap::default();
     let bindings = scoping.get_bindings(scoping.root_scope_id());
     if !globals.iter().any(|name| bindings.contains_key(*name)) {
         return;
     }
-    // Scoping still describes the input when type erasure removed declarations.
-    // Only surviving runtime bindings can capture an injected free global.
+    // Type erasure and DCE can remove declarations. A surviving var can share
+    // a symbol with a removed function, so its flags alone cannot prove that
+    // a hoisted function exists when the name restoration runs.
     struct RuntimeBindings<'s> {
         scoping: &'s Scoping,
         symbols: FxHashSet<oxc_semantic::SymbolId>,
+        functions: FxHashSet<oxc_semantic::SymbolId>,
         ambient_depth: u32,
     }
     impl<'a> Visit<'a> for RuntimeBindings<'_> {
@@ -2586,8 +2590,16 @@ fn protect_helper_globals<'a>(
             {
                 self.ambient_depth += 1;
             }
-            if self.ambient_depth == 0
-                && let AstKind::BindingIdentifier(id) = kind
+            if self.ambient_depth != 0 {
+                return;
+            }
+            if let AstKind::Function(function) = kind
+                && function.r#type == FunctionType::FunctionDeclaration
+                && let Some(symbol) = function.id.as_ref().and_then(|id| id.symbol_id.get())
+            {
+                self.functions.insert(symbol);
+            }
+            if let AstKind::BindingIdentifier(id) = kind
                 && let Some(symbol) = id.symbol_id.get()
             {
                 let flags = self.scoping.symbol_flags(symbol);
@@ -2613,6 +2625,7 @@ fn protect_helper_globals<'a>(
     let mut runtime = RuntimeBindings {
         scoping,
         symbols: FxHashSet::default(),
+        functions: FxHashSet::default(),
         ambient_depth: 0,
     };
     runtime.visit_program(program);
@@ -2629,10 +2642,7 @@ fn protect_helper_globals<'a>(
     // Declarations are hoisted. Restore the configurable name before any
     // authored statement can inspect it, including calls before the definition.
     let mut names = String::new();
-    if renames
-        .keys()
-        .any(|&id| scoping.symbol_flags(id).is_function())
-    {
+    if renames.keys().any(|id| runtime.functions.contains(id)) {
         if let Some(&id) = bindings.get("Object")
             && runtime.symbols.contains(&id)
         {
@@ -2641,7 +2651,7 @@ fn protect_helper_globals<'a>(
                 .or_insert_with(|| reservations.reserve("_Object"));
         }
         for (&id, local) in &renames {
-            if scoping.symbol_flags(id).is_function() {
+            if runtime.functions.contains(&id) {
                 let name = scoping.symbol_name(id);
                 let _ = write!(
                     names,
