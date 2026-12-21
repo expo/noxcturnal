@@ -1352,6 +1352,47 @@ fn classify_captured_loops(semantic: &Semantic<'_>) -> FxHashMap<NodeId, Capture
             }
         }
     }
+    // A direct eval can close over a header without an identifier reference.
+    // Use the existing per-iteration lowering, including its handling of
+    // labels and writes. After extraction the parameter shadows the header.
+    if !loop_facts.is_empty() && scoping.root_scope_flags().contains_direct_eval() {
+        for (id, node) in nodes.iter_enumerated() {
+            if !crate::semantic::is_direct_eval_call(node.kind()) {
+                continue;
+            }
+            let mut child = id;
+            let mut crosses_function = false;
+            for ancestor in nodes.ancestor_ids(id) {
+                crosses_function |= nodes.kind(ancestor).is_function_like();
+                if crosses_function
+                    && let Some(fact) = loop_facts.get_mut(&ancestor)
+                    && !fact.header_bindings.is_empty()
+                {
+                    let scope = match nodes.kind(ancestor) {
+                        AstKind::ForStatement(stmt) => stmt.scope_id.get(),
+                        AstKind::ForInStatement(stmt) => stmt.scope_id.get(),
+                        AstKind::ForOfStatement(stmt) => stmt.scope_id.get(),
+                        _ => None,
+                    };
+                    if let Some(scope) = scope
+                        && scoping.get_bindings(scope).iter().any(|(name, symbol)| {
+                            scoping.find_binding(node.scope_id(), *name) == Some(*symbol)
+                        })
+                    {
+                        if child == fact.body_node_id {
+                            fact.body_capture = true;
+                        } else if let AstKind::ForStatement(stmt) = nodes.kind(ancestor)
+                            && matches!(&stmt.init, Some(oxc_ast::ast::ForStatementInit::VariableDeclaration(decl))
+                                if decl.kind == VariableDeclarationKind::Let && decl.node_id.get() != child)
+                        {
+                            fact.header_capture = true;
+                        }
+                    }
+                }
+                child = ancestor;
+            }
+        }
+    }
     loop_facts.retain(|_, fact| fact.body_capture || fact.header_capture || fact.init_capture);
     loop_facts
 }
@@ -1445,7 +1486,6 @@ pub(super) fn prepare_with_reserved<'a>(
                             .any(|reference| super::in_with_scope(semantic, reference.scope_id()))))
                 && let AstKind::VariableDeclarator(decl) =
                     semantic.nodes().kind(scoping.symbol_declaration(symbol))
-                && matches!(decl.id, oxc_ast::ast::BindingPattern::BindingIdentifier(_))
             {
                 dynamic_bindings.insert(decl.id.address());
             }
@@ -1799,55 +1839,100 @@ pub(super) fn preserve_dynamic_bindings<'a>(
     if dynamic.is_empty() {
         return;
     }
+    #[derive(Default)]
+    struct DynamicScope<'a> {
+        names: Vec<&'a str>,
+        alias: Option<&'a str>,
+    }
     struct Preserve<'a, 's> {
         ast: AstBuilder<'a>,
         dynamic: &'s FxHashSet<Address>,
         renames: &'s mut FxHashMap<SymbolId, String>,
     }
-    impl<'a> VisitMut<'a> for Preserve<'a, '_> {
-        fn visit_block_statement(&mut self, block: &mut oxc_ast::ast::BlockStatement<'a>) {
-            walk_mut::walk_block_statement(self, block);
-            let ast = &self.ast;
-            let mut names = Vec::new();
-            for statement in &mut block.body {
-                let Statement::VariableDeclaration(decl) = statement else {
-                    continue;
-                };
-                for declarator in &mut decl.declarations {
-                    if !self.dynamic.contains(&declarator.id.address()) {
-                        continue;
-                    }
-                    let oxc_ast::ast::BindingPattern::BindingIdentifier(id) = &mut declarator.id
-                    else {
-                        continue;
-                    };
-                    let Some(alias) = id.symbol_id.get().and_then(|s| self.renames.remove(&s))
-                    else {
-                        continue;
-                    };
-                    // Keep evaluation in place, including within a declaration
-                    // list. The var uses the reserved alias, while the original
-                    // references and dynamic lookups resolve to the catch binding.
-                    let name = id.name;
-                    names.push(name);
-                    id.name = ast.allocator().alloc_str(&alias).into();
-                    if let Some(init) = declarator.init.take() {
-                        declarator.init = Some(Expression::new_assignment_expression(
-                            id.span,
-                            AssignmentOperator::Assign,
-                            SimpleAssignmentTarget::new_assignment_target_identifier(
-                                id.span,
-                                name,
-                                ast.builder(),
-                            )
-                            .into(),
-                            init,
-                            ast.builder(),
-                        ));
-                    }
+    impl<'a> Preserve<'a, '_> {
+        fn declarations(&mut self, statements: &mut [Statement<'a>], scope: &mut DynamicScope<'a>) {
+            for statement in statements {
+                if let Statement::VariableDeclaration(decl) = statement {
+                    self.declaration(decl, scope);
                 }
             }
-            for name in names {
+        }
+
+        fn collision(
+            &mut self,
+            pattern: &oxc_ast::ast::BindingPattern<'a>,
+            scope: &mut DynamicScope<'a>,
+        ) -> Option<String> {
+            if !self.dynamic.contains(&pattern.address()) {
+                return None;
+            }
+            let ids = pattern.get_binding_identifiers();
+            let alias = ids
+                .iter()
+                .find_map(|id| id.symbol_id.get().and_then(|s| self.renames.remove(&s)))?;
+            // Keep the entire pattern in one assignment so defaults,
+            // getters and computed keys retain their evaluation order.
+            for id in ids {
+                scope.names.push(id.name.as_str());
+                if let Some(symbol) = id.symbol_id.get() {
+                    self.renames.remove(&symbol);
+                }
+            }
+            Some(alias)
+        }
+
+        fn declaration(
+            &mut self,
+            decl: &mut VariableDeclaration<'a>,
+            scope: &mut DynamicScope<'a>,
+        ) {
+            for declarator in &mut decl.declarations {
+                let Some(alias) = self.collision(&declarator.id, scope) else {
+                    continue;
+                };
+                let ast = &self.ast;
+                let span = declarator.id.span();
+                let pattern = declarator.id.take_in(ast);
+                let alias = ast.allocator().alloc_str(&alias);
+                scope.alias = Some(alias);
+                declarator.id = oxc_ast::ast::BindingPattern::new_binding_identifier(
+                    span,
+                    alias,
+                    ast.builder(),
+                );
+                if let Some(init) = declarator.init.take() {
+                    declarator.init = Some(Expression::new_assignment_expression(
+                        span,
+                        AssignmentOperator::Assign,
+                        body::assignment_target(AstBuilder::new(ast.allocator()), pattern),
+                        init,
+                        ast.builder(),
+                    ));
+                }
+            }
+        }
+
+        fn iteration(
+            &mut self,
+            left: &mut oxc_ast::ast::ForStatementLeft<'a>,
+            scope: &mut DynamicScope<'a>,
+        ) {
+            let oxc_ast::ast::ForStatementLeft::VariableDeclaration(decl) = left else {
+                return;
+            };
+            let Some(declarator) = decl.declarations.first_mut() else {
+                return;
+            };
+            if self.collision(&declarator.id, scope).is_none() {
+                return;
+            }
+            let pattern = declarator.id.take_in(&self.ast);
+            *left = body::assignment_target(AstBuilder::new(self.ast.allocator()), pattern).into();
+        }
+
+        fn wrap(&self, statements: &mut ArenaVec<'a, Statement<'a>>, scope: DynamicScope<'a>) {
+            let ast = &self.ast;
+            for name in scope.names {
                 let span = Span::default();
                 let throw = Statement::new_throw_statement(
                     span,
@@ -1856,7 +1941,7 @@ pub(super) fn preserve_dynamic_bindings<'a>(
                 );
                 let body = oxc_ast::ast::BlockStatement::boxed(
                     span,
-                    block.body.take_in(ast),
+                    statements.take_in(ast),
                     ast.builder(),
                 );
                 let param = oxc_ast::ast::CatchParameter::new(
@@ -1872,13 +1957,77 @@ pub(super) fn preserve_dynamic_bindings<'a>(
                     ArenaVec::from_array_in([throw], ast),
                     ast.builder(),
                 );
-                block.body.push(Statement::new_try_statement(
+                statements.push(Statement::new_try_statement(
                     span,
                     start,
                     Some(catch),
                     None::<ArenaBox<'a, oxc_ast::ast::BlockStatement<'a>>>,
                     ast.builder(),
                 ));
+            }
+        }
+    }
+    impl<'a> VisitMut<'a> for Preserve<'a, '_> {
+        fn visit_block_statement(&mut self, block: &mut oxc_ast::ast::BlockStatement<'a>) {
+            walk_mut::walk_block_statement(self, block);
+            let mut scope = DynamicScope::default();
+            self.declarations(&mut block.body, &mut scope);
+            self.wrap(&mut block.body, scope);
+        }
+
+        fn visit_statement(&mut self, statement: &mut Statement<'a>) {
+            // A labelled continue must still target the loop, so wrap the
+            // entire label chain rather than just its innermost statement.
+            let mut inner = &mut *statement;
+            while let Statement::LabeledStatement(label) = inner {
+                inner = &mut label.body;
+            }
+            walk_mut::walk_statement(self, inner);
+            let mut scope = DynamicScope::default();
+            let mut prefix = None;
+            match inner {
+                Statement::SwitchStatement(switch) => {
+                    // Cases share one environment, including across fallthrough.
+                    for case in &mut switch.cases {
+                        self.declarations(&mut case.consequent, &mut scope);
+                    }
+                    // The discriminant runs outside the case scope. Reuse a
+                    // reserved var before its case initializer can execute.
+                    if let Some(alias) = scope.alias {
+                        let ast = &self.ast;
+                        let value = switch.discriminant.take_in(ast);
+                        switch.discriminant =
+                            Expression::new_identifier(value.span(), alias, ast.builder());
+                        prefix = Some(binding_declaration(
+                            AstBuilder::new(ast.allocator()),
+                            value.span(),
+                            VariableDeclarationKind::Var,
+                            alias,
+                            Some(value),
+                        ));
+                    }
+                }
+                Statement::ForStatement(stmt) => {
+                    if let Some(oxc_ast::ast::ForStatementInit::VariableDeclaration(decl)) =
+                        &mut stmt.init
+                    {
+                        self.declaration(decl, &mut scope);
+                    }
+                }
+                Statement::ForOfStatement(stmt) => self.iteration(&mut stmt.left, &mut scope),
+                Statement::ForInStatement(stmt) => self.iteration(&mut stmt.left, &mut scope),
+                _ => {}
+            }
+            if !scope.names.is_empty() {
+                let mut statements =
+                    ArenaVec::from_array_in([statement.take_in(&self.ast)], &self.ast);
+                self.wrap(&mut statements, scope);
+                *statement = if let Some(prefix) = prefix {
+                    statements.insert(0, prefix);
+                    Statement::new_block_statement(Span::default(), statements, &self.ast)
+                } else {
+                    statements.pop().unwrap()
+                };
             }
         }
     }
@@ -1905,7 +2054,7 @@ fn has_captured_loop_binding(semantic: &Semantic<'_>) -> bool {
 }
 
 pub(super) struct BlockScopingPlan {
-    pub(super) dynamic_bindings: FxHashSet<Address>,
+    dynamic_bindings: FxHashSet<Address>,
     hoists_bindings: bool,
     binding_renames: FxHashMap<SymbolId, String>,
     reference_renames: FxHashMap<ReferenceId, String>,
@@ -1916,6 +2065,34 @@ pub(super) struct BlockScopingPlan {
 }
 
 impl BlockScopingPlan {
+    // Sibling blocks can force a rename before the helper registry runs.
+    // Preserve the spelling at the first rename and pass unconsumed identities
+    // through to the later helper-global check.
+    pub(super) fn prepare_dynamic_bindings<'a>(
+        &mut self,
+        allocator: &'a Allocator,
+        program: &mut Program<'a>,
+        pending: &mut FxHashSet<Address>,
+    ) -> bool {
+        let count = self.binding_renames.len();
+        if count != 0 && !self.dynamic_bindings.is_empty() {
+            preserve_dynamic_bindings(
+                allocator,
+                program,
+                &self.dynamic_bindings,
+                &mut self.binding_renames,
+            );
+        }
+        pending.extend(self.dynamic_bindings.drain());
+        if self.binding_renames.len() == count {
+            return false;
+        }
+        let remaining = self.binding_renames.values().collect::<FxHashSet<_>>();
+        self.reference_renames
+            .retain(|_, alias| remaining.contains(alias));
+        true
+    }
+
     pub(super) fn has_read_only_writes(&self) -> bool {
         !self.const_write_expressions.is_empty()
     }

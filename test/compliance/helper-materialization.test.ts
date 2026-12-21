@@ -790,3 +790,110 @@ test.each([
   expect(context.inferred).toBe('require');
   await expect(context.result).resolves.toBe(42);
 });
+
+const dynamicLoaderCases = [
+  {
+    name: 'classic loop iterations',
+    source: `for (let require = 0; require < 3; require++) {
+      reads.push(() => eval('require'));
+    }`,
+    expected: [0, 1, 2],
+  },
+  {
+    name: 'for-of closures with labelled continue',
+    source: `outer: for (const require of [() => 1, null, () => 3]) {
+      if (!require) continue outer;
+      reads.push(() => (eval)('require()'));
+    }`,
+    expected: [1, 3],
+  },
+  {
+    name: 'for-in closures',
+    source: `for (const require in {a: 1, b: 2}) reads.push(() => eval('require'));`,
+    expected: ['a', 'b'],
+  },
+  {
+    name: 'a shared switch scope across case fallthrough',
+    source: `switch (globalThis.which) {
+      case 1: const require = () => 42;
+      case 2: reads.push(() => eval('require()')); break;
+    }`,
+    expected: [42],
+  },
+  {
+    name: 'a switch discriminant outside the case scope',
+    source: `switch (typeof require) {
+      case 'function': let require = 42; reads.push(() => eval('require')); break;
+    }`,
+    expected: [42],
+  },
+  {
+    name: 'destructured siblings and ordered defaults',
+    source: `{
+      const {x: require = () => 42, y = require()} = {};
+      reads.push(() => eval('require()'), () => y);
+    }
+    {
+      let [require] = [() => 7];
+      reads.push(() => eval('require()'));
+    }`,
+    expected: [42, 42, 7],
+  },
+  {
+    name: 'direct calls in the original variable environment',
+    source: `outer: for (let require = 0; require < 2; require++) {
+      eval('var observed = require');
+      continue outer;
+    }
+    reads.push(() => observed);`,
+    expected: [1],
+  },
+  {
+    name: 'direct calls in for-of and for-in bodies',
+    source: `for (const require of [42]) {
+      const n = eval('require');
+      reads.push(() => n);
+    }
+    for (const require in {key: 1}) {
+      const key = eval('require');
+      reads.push(() => key);
+    }`,
+    expected: [42, 'key'],
+  },
+];
+
+describe.each([false, true])('dynamic helper collisions, Snackager transforms=%s', snack => {
+  test.each(dynamicLoaderCases)('$name', async ({ source, expected }) => {
+    const code = compile(
+      `const reads = [];
+       ${source}
+       globalThis.values = reads.map(read => read());
+       globalThis.result = (async () => 42)();`,
+      {
+        helpers: { mode: 'runtime', version: '7.23.9' },
+        injectedDependencies: 'require',
+        compact: snack,
+        comments: false,
+        transforms: {
+          asyncFunctions: true,
+          blockScoping: true,
+          ...(snack
+            ? {
+                classes: true,
+                parameters: true,
+                destructuring: true,
+                asyncGeneratorFunctions: true,
+                objectRestSpread: { loose: true, useBuiltIns: true },
+              }
+            : {}),
+        },
+      },
+      'input.cjs',
+    );
+    expect(code).not.toMatch(/\b(?:const|let) require\b|\basync\s*\(/);
+    const context = { require, which: 1, values: undefined, result: undefined };
+    runInNewContext(code, context, { timeout: 1000 });
+    expect(context.values).toEqual(expected);
+    await expect(context.result).resolves.toBe(42);
+  });
+});

@@ -1165,10 +1165,10 @@ fn transform_with_function_map(
                     Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
                 }
             };
-            dynamic_bindings = std::mem::take(&mut plan.dynamic_bindings);
+            let added_scopes = plan.prepare_dynamic_bindings(allocator, &mut program, &mut dynamic_bindings);
             // A standalone block-scoping pass has no later transform reading
             // binding names. Read-only writes still introduce fresh references.
-            block_scoping_invalidated = plan.has_read_only_writes()
+            block_scoping_invalidated = added_scopes || plan.has_read_only_writes()
                 || (plan.invalidates_scoping() && requires_pipeline_beyond_block_scoping(&options));
             let requests = block_scoping::run(
                 allocator,
@@ -1376,9 +1376,9 @@ fn transform_with_function_map(
             }
             match block_scoping::prepare(&semantic.semantic) {
                 Ok(mut plan) => {
-                    dynamic_bindings.extend(plan.dynamic_bindings.drain());
-                    post_block_invalidated = plan.invalidates_scoping();
                     transformed.scoping = semantic.semantic.into_scoping();
+                    post_block_invalidated = plan.prepare_dynamic_bindings(allocator, &mut program, &mut dynamic_bindings)
+                        || plan.invalidates_scoping();
                     let requests = block_scoping::run(
                         allocator,
                         &mut program,
