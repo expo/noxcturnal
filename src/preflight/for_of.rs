@@ -32,9 +32,21 @@ struct ForOfNames {
     caught: String,
 }
 
-pub(super) fn prepare(semantic: &Semantic<'_>) -> Plan {
+pub(super) fn has_syntax(semantic: &Semantic<'_>) -> bool {
+    semantic.nodes().iter().any(|node| is_selected(node.kind()))
+}
+
+fn is_selected(kind: AstKind<'_>) -> bool {
+    matches!(kind, AstKind::ForOfStatement(statement) if !statement.r#await)
+}
+
+pub(super) fn prepare<'a>(
+    semantic: &Semantic<'_>,
+    helper_names: impl Iterator<Item = &'a str>,
+) -> Plan {
     let nodes = semantic.nodes();
     let mut reserved = super::reserved_names(semantic.scoping());
+    reserved.extend(helper_names.map(str::to_owned));
     let shadowed_global = ["Symbol", "Array", "TypeError"].iter().any(|name| {
         semantic
             .scoping()
@@ -51,8 +63,7 @@ pub(super) fn prepare(semantic: &Semantic<'_>) -> Plan {
             ancestry.pop();
         }
         let depth = ancestry.last().map_or(0, |(_, depth)| *depth);
-        let selected =
-            matches!(node.kind(), AstKind::ForOfStatement(statement) if !statement.r#await);
+        let selected = is_selected(node.kind());
         ancestry.push((node_id, depth + usize::from(selected)));
         if !selected {
             continue;
@@ -454,7 +465,7 @@ mod tests {
         let semantic = SemanticBuilder::new()
             .with_build_nodes(true)
             .build(&parsed.program);
-        let plan = prepare(&semantic.semantic);
+        let plan = prepare(&semantic.semantic, std::iter::empty());
         assert_eq!(plan.names.len(), 3);
         let loops = semantic
             .semantic
@@ -494,7 +505,7 @@ mod tests {
         let semantic = SemanticBuilder::new()
             .with_build_nodes(true)
             .build(&parsed.program);
-        let plan = prepare(&semantic.semantic);
+        let plan = prepare(&semantic.semantic, std::iter::empty());
         assert_eq!(plan.names.len(), 64);
     }
 }
