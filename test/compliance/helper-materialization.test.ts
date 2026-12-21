@@ -369,3 +369,24 @@ test('DCE preserves the name of a live hoisted function sharing a var binding', 
   expect(calls).toBe(1);
   expect(await context.result).toBe(42);
 });
+
+test.each([false, true])(
+  'hoisted names follow directives and precede user code, compact=%s',
+  async compact => {
+    const code = compile(
+      `#!/usr/bin/env node
+"use strict";
+globalThis.observed = [Object.name, Promise.name, (function () { return this; })()];
+function Object() {}
+function Promise() {}
+globalThis.result = (async () => 42)();`,
+      { compact, transforms: { asyncFunctions: true } },
+      'input.cjs',
+    );
+    expect(code.startsWith('#!/usr/bin/env node')).toBe(true);
+    const context = { observed: undefined, result: undefined };
+    runInNewContext(code, context);
+    expect(context.observed).toEqual(['Object', 'Promise', undefined]);
+    expect(await context.result).toBe(42);
+  },
+);

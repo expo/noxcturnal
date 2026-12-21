@@ -1507,7 +1507,6 @@ fn transform_with_function_map(
         helpers_used.extend(emitted.names.into_iter().map(str::to_string));
         helpers_used.sort_unstable();
         helpers_used.dedup();
-        let mut inline_prefix = None;
         let materializes_helpers = (!oxc_runtime_loader && !helper_requests.is_empty())
             || !emitted.fragments.is_empty();
         let protect_require = options.injected_dependencies.as_deref() == Some("require")
@@ -1516,7 +1515,7 @@ fn transform_with_function_map(
         if protect_require {
             helper_globals.insert("require");
         }
-        if materializes_helpers || protect_require {
+        let mut inline_prefix = if materializes_helpers || protect_require {
             protect_helper_globals(
                 allocator,
                 &mut program,
@@ -1525,8 +1524,10 @@ fn transform_with_function_map(
                 &transformed.scoping,
                 &transformed.injected_dependency_references,
                 options.block_scoping == Some(true),
-            );
-        }
+            )
+        } else {
+            String::new()
+        };
         if materializes_helpers {
             let runtime_bindings = transformed.runtime_helper_bindings.iter()
                 .map(|(_, symbol)| *symbol).collect::<FxHashSet<_>>();
@@ -1580,14 +1581,14 @@ fn transform_with_function_map(
                 if fallback.is_some() && custom_inline_prefix.is_none() {
                     declarations.insert_str(0, &format!("var {binding}={code};"));
                 } else {
-                    inline_prefix = Some(format!("var {binding}={code};\n"));
+                    inline_prefix.reserve(binding.len() + code.len() + 7);
+                    let _ = writeln!(inline_prefix, "var {binding}={code};");
                 }
             }
             if let Some(custom_prefix) = custom_inline_prefix.filter(|source| !source.is_empty()) {
-                let prefix = inline_prefix.get_or_insert_with(String::new);
-                prefix.push_str(&custom_prefix);
-                if !prefix.ends_with('\n') {
-                    prefix.push('\n');
+                inline_prefix.push_str(&custom_prefix);
+                if !inline_prefix.ends_with('\n') {
+                    inline_prefix.push('\n');
                 }
             }
             if !declarations.is_empty() {
@@ -1654,7 +1655,7 @@ fn transform_with_function_map(
             &filename,
             options.compact.unwrap_or(false),
             options.comments.unwrap_or(true),
-            inline_prefix.as_deref(),
+            (!inline_prefix.is_empty()).then_some(inline_prefix.as_str()),
         )?;
         rewrite_layers.push(codegen_layer);
         let layer = if rewrite_layers.len() == 1 {
@@ -2559,14 +2560,14 @@ fn protect_helper_globals<'a>(
     scoping: &Scoping,
     generated_references: &[ReferenceId],
     block_scoping: bool,
-) {
+) -> String {
     use oxc_ast::ast::{
         ClassType, ExportDefaultDeclarationKind, FunctionType, VariableDeclarationKind,
     };
     let mut renames = FxHashMap::default();
     let bindings = scoping.get_bindings(scoping.root_scope_id());
     if !globals.iter().any(|name| bindings.contains_key(*name)) {
-        return;
+        return String::new();
     }
     // Type erasure and DCE can remove declarations. A surviving var can share
     // a symbol with a removed function, so its flags alone cannot prove that
@@ -2637,7 +2638,7 @@ fn protect_helper_globals<'a>(
         }
     }
     if renames.is_empty() {
-        return;
+        return String::new();
     }
     // Declarations are hoisted. Restore the configurable name before any
     // authored statement can inspect it, including calls before the definition.
@@ -2653,7 +2654,7 @@ fn protect_helper_globals<'a>(
         for (&id, local) in &renames {
             if runtime.functions.contains(&id) {
                 let name = scoping.symbol_name(id);
-                let _ = write!(
+                let _ = writeln!(
                     names,
                     "Object.defineProperty({local},'name',{{value:'{name}',configurable:true}});"
                 );
@@ -2766,18 +2767,14 @@ fn protect_helper_globals<'a>(
         inner_class: None,
     }
     .visit_program(program);
-    if !names.is_empty() {
-        let mut parsed =
-            Parser::new(allocator, allocator.alloc_str(&names), SourceType::mjs()).parse();
-        SyntheticSpanZeroer.visit_program(&mut parsed.program);
-        parsed.program.body.append(&mut program.body);
-        program.body = parsed.program.body;
-    }
     if !exports.is_empty() {
         let parsed =
             Parser::new(allocator, allocator.alloc_str(&exports), SourceType::mjs()).parse();
         program.body.extend(parsed.program.body);
     }
+    // Name restoration is fully generated. Emit it in the unmapped preamble
+    // after directives instead of parsing and printing these statements again.
+    names
 }
 
 struct InlineHelperRenamer<'a, 'r> {
