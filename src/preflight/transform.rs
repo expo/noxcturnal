@@ -1546,8 +1546,7 @@ fn transform_with_function_map(
         }
         // DCE can reassign IDs, but only collision renames need its live IDs.
         if !refreshed && options.dead_code_elimination == Some(true)
-            && !helper_globals.is_empty()
-            && transformed.scoping.symbol_names().any(|name| helper_globals.contains(name))
+            && has_helper_global_collision(&transformed.scoping, &helper_globals)
         {
             let rebuilt = rebuild_semantics().build(&program);
             if !rebuilt.diagnostics.is_empty() {
@@ -2670,6 +2669,11 @@ fn declaration_modifier(kind: AstKind<'_>) -> Option<bool> {
     })
 }
 
+fn has_helper_global_collision(scoping: &Scoping, globals: &rustc_hash::FxHashSet<&str>) -> bool {
+    let bindings = scoping.get_bindings(scoping.root_scope_id());
+    globals.iter().any(|name| bindings.contains_key(*name))
+}
+
 /// Keep Babel's free globals free when embedding its module bodies in the source
 /// program. Rename only colliding program bindings, preserving reference identity
 /// and public export names. Nested source bindings cannot capture root helpers.
@@ -2686,10 +2690,10 @@ fn protect_helper_globals<'a>(
         ClassType, ExportDefaultDeclarationKind, FunctionType, VariableDeclarationKind,
     };
     let mut renames = FxHashMap::default();
-    let bindings = scoping.get_bindings(scoping.root_scope_id());
-    if !globals.iter().any(|name| bindings.contains_key(*name)) {
+    if !has_helper_global_collision(scoping, globals) {
         return String::new();
     }
+    let bindings = scoping.get_bindings(scoping.root_scope_id());
     // Type erasure and DCE can remove declarations. A surviving var can share
     // a symbol with a removed function, so its flags alone cannot prove that
     // a hoisted function exists when the name restoration runs.
@@ -3396,6 +3400,39 @@ mod tests {
                 SEMANTIC_REBUILDS.get(),
                 expected + usize::from(force_semantic_rebuild()),
                 "{pattern}"
+            );
+        }
+    }
+
+    #[test]
+    fn dce_only_refreshes_helper_collisions_at_program_scope() {
+        for (source, root_collision) in [
+            (
+                "module.exports = async function f(Promise) { return Promise; };",
+                false,
+            ),
+            (
+                "const Promise = value; module.exports = async () => Promise;",
+                true,
+            ),
+        ] {
+            SEMANTIC_REBUILDS.set(0);
+            let result = transform(
+                source.into(),
+                "input.js".into(),
+                NativePreflightOptions {
+                    async_functions: Some(true),
+                    helpers_mode: Some("inline".into()),
+                    dead_code_elimination: Some(true),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            assert_eq!(result.status, "complete", "{source}");
+            assert_eq!(
+                SEMANTIC_REBUILDS.get(),
+                usize::from(root_collision || force_semantic_rebuild()),
+                "{source}"
             );
         }
     }
