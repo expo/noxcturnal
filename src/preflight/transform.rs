@@ -1175,12 +1175,16 @@ fn transform_with_function_map(
         // `_readOnlyError` calls are new references with no `ReferenceId`. Oxc
         // reads that ID (for example in the static block lowering), so it needs
         // fresh scoping.
-        if had_classes_ast_syntax
+        // Class rewriting already refreshed semantics. Keep the later refresh
+        // when block scoping has since flattened bindings from that snapshot.
+        if (had_classes_ast_syntax && had_block_scoping_syntax)
             || had_block_scoping_read_only_writes
             || had_for_of_syntax
             || had_parameters_ast_syntax
             || had_destructuring_ast_syntax
         {
+            #[cfg(test)]
+            FUSED_REFRESHES.with(|count| count.set(count.get() + 1));
             // ForOf introduces a try/catch scope and six bindings. Oxc 0.141
             // has no incremental semantic update, so refresh scoping after all
             // pre-transform mutations and before handing the program to Oxc.
@@ -2986,8 +2990,38 @@ fn identity_result(
 }
 
 #[cfg(test)]
+thread_local! {
+    static FUSED_REFRESHES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn class_semantics_are_reused_until_another_rewrite() {
+        for (source, expected) in [
+            ("class C {} module.exports = C;", 0),
+            (
+                "class C { m(...args) { return args; } } module.exports = C;",
+                1,
+            ),
+        ] {
+            FUSED_REFRESHES.with(|count| count.set(0));
+            let result = transform(
+                source.into(),
+                "fixture.js".into(),
+                NativePreflightOptions {
+                    classes: Some(true),
+                    parameters: (expected != 0).then_some(true),
+                    ..NativePreflightOptions::default()
+                },
+            )
+            .unwrap();
+            assert_eq!(result.status, "complete", "{:?}", result.reason);
+            assert_eq!(FUSED_REFRESHES.with(std::cell::Cell::get), expected);
+        }
+    }
 
     #[test]
     fn injected_dependency_policy_is_validated_at_the_native_boundary() {
