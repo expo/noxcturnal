@@ -979,6 +979,11 @@ fn transform_with_function_map(
         } else {
             None
         };
+        // The block-scoping plan uses this same semantic tree. Any intervening
+        // structural rewrite that changes it already requires a fresh graph.
+        let downstream_scoping = had_block_scoping_syntax && !had_classes_ast_syntax
+            && (!structural_custom_helper_requests.is_empty()
+                || needs_downstream_scoping(&options, &semantic.semantic));
         let mut scoping = semantic.semantic.into_scoping();
         let had_parameters_ast_syntax =
             if let Some(plan) = parameters_ast_plan.filter(|plan| !plan.is_empty()) {
@@ -1166,10 +1171,10 @@ fn transform_with_function_map(
                 }
             };
             let added_scopes = plan.prepare_dynamic_bindings(allocator, &mut program, &mut dynamic_bindings);
-            // A standalone block-scoping pass has no later transform reading
-            // binding names. Read-only writes still introduce fresh references.
+            // Fresh scopes and read-only writes always need new IDs. Plain
+            // hoists and renames only matter to a live downstream consumer.
             block_scoping_invalidated = added_scopes || plan.has_read_only_writes()
-                || (plan.invalidates_scoping() && requires_pipeline_beyond_block_scoping(&options));
+                || (plan.invalidates_scoping() && downstream_scoping);
             let requests = block_scoping::run(
                 allocator,
                 &mut program,
@@ -1771,6 +1776,70 @@ fn validate_option_ownership(options: &NativePreflightOptions) -> Result<()> {
         return Err(invalid("React Refresh options require reactRefresh"));
     }
     Ok(())
+}
+
+// Only the fused Oxc traversal is still pending here. The structural passes
+// have their own change flags. Keep whole-program integrations conservative.
+fn needs_downstream_scoping(
+    options: &NativePreflightOptions,
+    semantic: &oxc_semantic::Semantic<'_>,
+) -> bool {
+    if options.react_compiler == Some(true)
+        || options.react_refresh == Some(true)
+        || options.typescript.is_some()
+    {
+        return true;
+    }
+    let async_functions = options.async_functions == Some(true);
+    let generators = options.async_generator_functions == Some(true);
+    if !requires_pipeline_beyond_block_scoping(options) {
+        return false;
+    }
+    semantic.nodes().iter().any(|node| match node.kind() {
+        AstKind::Function(f) => {
+            f.r#async
+                && if f.generator {
+                    generators
+                } else {
+                    async_functions
+                }
+        }
+        AstKind::ArrowFunctionExpression(f) => async_functions && f.r#async,
+        AstKind::ForOfStatement(stmt) => generators && stmt.r#await,
+        AstKind::JSXElement(_) | AstKind::JSXFragment(_) => options.jsx.is_some(),
+        AstKind::VariableDeclaration(decl) => {
+            options.explicit_resource_management == Some(true) && decl.kind.is_using()
+        }
+        AstKind::Class(_) => {
+            options.class_static_block == Some(true)
+                || options.class_properties == Some(true)
+                || options.private_methods == Some(true)
+                || options.private_property_in_object == Some(true)
+        }
+        AstKind::AssignmentExpression(expr) => {
+            (options.logical_assignment_operators == Some(true) && expr.operator.is_logical())
+                || (options.exponentiation_operator == Some(true)
+                    && expr.operator == oxc_syntax::operator::AssignmentOperator::Exponential)
+        }
+        AstKind::BinaryExpression(expr) => {
+            options.exponentiation_operator == Some(true)
+                && expr.operator == oxc_syntax::operator::BinaryOperator::Exponential
+        }
+        AstKind::ChainExpression(_) => options.optional_chaining == Some(true),
+        AstKind::LogicalExpression(expr) => {
+            options.nullish_coalescing_operator == Some(true)
+                && expr.operator == oxc_syntax::operator::LogicalOperator::Coalesce
+        }
+        AstKind::ExportAllDeclaration(_) => options.export_namespace_from == Some(true),
+        AstKind::CatchClause(clause) => {
+            options.optional_catch_binding == Some(true) && clause.param.is_none()
+        }
+        AstKind::ObjectPattern(_)
+        | AstKind::ObjectAssignmentTarget(_)
+        | AstKind::SpreadElement(_) => options.object_rest_spread == Some(true),
+        AstKind::RegExpLiteral(_) => true,
+        _ => false,
+    })
 }
 
 fn requires_generic_pipeline(options: &NativePreflightOptions) -> bool {
@@ -3260,6 +3329,37 @@ mod tests {
             .unwrap();
             assert_eq!(result.status, "complete", "{:?}", result.reason);
             assert_eq!(FUSED_REFRESHES.with(std::cell::Cell::get), expected);
+        }
+    }
+
+    #[test]
+    fn block_scoping_checks_live_downstream_syntax() {
+        let options = NativePreflightOptions {
+            block_scoping: Some(true),
+            async_functions: Some(true),
+            async_generator_functions: Some(true),
+            optional_chaining: Some(true),
+            ..Default::default()
+        };
+        for (source, expected) in [
+            ("{ let x = value; sink(x); } // async () => 0", false),
+            ("{ let x = value; sink(x); } async function f() {}", true),
+            ("{ let x = value; sink(x); } const f = async () => 0;", true),
+            ("async function* f() {}", true),
+            ("for await (const x of xs) {}", true),
+            ("{ let x = value; sink(x?.y); }", true),
+        ] {
+            let allocator = Allocator::default();
+            let parsed = Parser::new(&allocator, source, SourceType::mjs()).parse();
+            assert!(parsed.diagnostics.is_empty());
+            let built = SemanticBuilder::new()
+                .with_build_nodes(true)
+                .build(&parsed.program);
+            assert_eq!(
+                needs_downstream_scoping(&options, &built.semantic),
+                expected,
+                "{source}"
+            );
         }
     }
 
