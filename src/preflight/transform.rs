@@ -12,11 +12,12 @@ use oxc_allocator::{Allocator, Box as ArenaBox, CloneIn, TakeIn};
 use oxc_ast::{
     AstKind,
     ast::{
-        Argument, AssignmentTargetPattern, CatchClause, Class, Decorator, Expression,
-        ForOfStatement, FormalParameters, IdentifierReference, ImportDeclarationSpecifier,
-        MethodDefinition, PrivateInExpression, Program, PropertyKey, RegExpFlags, RegExpLiteral,
-        Statement, StaticMemberExpression, StringLiteral, TSTypeParameterInstantiation,
-        VariableDeclarator, WithClause,
+        Argument, AssignmentPattern, AssignmentTarget, AssignmentTargetPattern,
+        AssignmentTargetProperty, AssignmentTargetWithDefault, BindingPattern, CatchClause, Class,
+        Decorator, Expression, ForOfStatement, FormalParameters, IdentifierReference,
+        ImportDeclarationSpecifier, MethodDefinition, PrivateInExpression, Program, PropertyKey,
+        RegExpFlags, RegExpLiteral, Statement, StaticMemberExpression, StringLiteral,
+        TSTypeParameterInstantiation, VariableDeclarator, WithClause,
     },
     builder::AstBuilder,
 };
@@ -2757,6 +2758,32 @@ fn protect_helper_globals<'a>(
         inner_class: Option<oxc_semantic::SymbolId>,
     }
     impl<'a> Renamer<'a, '_> {
+        fn renames_reference(&self, id: &IdentifierReference<'a>) -> bool {
+            id.reference_id
+                .get()
+                .and_then(|reference| self.scoping.get_reference(reference).symbol_id())
+                .is_some_and(|symbol| self.renames.contains_key(&symbol))
+        }
+
+        fn binding_default(&self, binding: &BindingPattern<'a>, init: &mut Expression<'a>) {
+            if let BindingPattern::BindingIdentifier(id) = binding
+                && id
+                    .symbol_id
+                    .get()
+                    .is_some_and(|symbol| self.renames.contains_key(&symbol))
+            {
+                self.preserve_name(init, id.name.as_str());
+            }
+        }
+
+        fn assignment_default(&self, target: &AssignmentTarget<'a>, init: &mut Expression<'a>) {
+            if let AssignmentTarget::AssignmentTargetIdentifier(id) = target
+                && self.renames_reference(id)
+            {
+                self.preserve_name(init, id.name.as_str());
+            }
+        }
+
         // Property initialization performs NamedEvaluation without introducing
         // a self-binding or changing the lexical environment of an arrow.
         fn preserve_name(&self, init: &mut Expression<'a>, name: &'a str) {
@@ -2803,28 +2830,40 @@ fn protect_helper_globals<'a>(
             self.inner_class = previous;
         }
         fn visit_variable_declarator(&mut self, decl: &mut VariableDeclarator<'a>) {
-            if let oxc_ast::ast::BindingPattern::BindingIdentifier(id) = &decl.id
-                && id
-                    .symbol_id
-                    .get()
-                    .is_some_and(|symbol| self.renames.contains_key(&symbol))
-                && let Some(init) = &mut decl.init
-            {
-                self.preserve_name(init, id.name.as_str());
+            if let Some(init) = &mut decl.init {
+                self.binding_default(&decl.id, init);
             }
             walk_mut::walk_variable_declarator(self, decl);
+        }
+        fn visit_assignment_pattern(&mut self, pattern: &mut AssignmentPattern<'a>) {
+            self.binding_default(&pattern.left, &mut pattern.right);
+            walk_mut::walk_assignment_pattern(self, pattern);
+        }
+        fn visit_assignment_target_property(
+            &mut self,
+            property: &mut AssignmentTargetProperty<'a>,
+        ) {
+            if let AssignmentTargetProperty::AssignmentTargetPropertyIdentifier(shorthand) =
+                property
+                && self.renames_reference(&shorthand.binding)
+            {
+                block_scoping::expand_assignment_shorthand(self.allocator, property);
+            }
+            walk_mut::walk_assignment_target_property(self, property);
+        }
+        fn visit_assignment_target_with_default(
+            &mut self,
+            target: &mut AssignmentTargetWithDefault<'a>,
+        ) {
+            self.assignment_default(&target.binding, &mut target.init);
+            walk_mut::walk_assignment_target_with_default(self, target);
         }
         fn visit_assignment_expression(
             &mut self,
             expr: &mut oxc_ast::ast::AssignmentExpression<'a>,
         ) {
-            if (expr.operator.is_assign() || expr.operator.is_logical())
-                && let oxc_ast::ast::AssignmentTarget::AssignmentTargetIdentifier(id) = &expr.left
-                && let Some(reference) = id.reference_id.get()
-                && let Some(symbol) = self.scoping.get_reference(reference).symbol_id()
-                && self.renames.contains_key(&symbol)
-            {
-                self.preserve_name(&mut expr.right, id.name.as_str());
+            if expr.operator.is_assign() || expr.operator.is_logical() {
+                self.assignment_default(&expr.left, &mut expr.right);
             }
             walk_mut::walk_assignment_expression(self, expr);
         }

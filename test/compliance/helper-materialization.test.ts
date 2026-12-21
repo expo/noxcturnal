@@ -737,3 +737,56 @@ test('assignments preserve inferred names and live references after a helper ren
   expect(context.saved()).toBe(9);
   await expect(context.result).resolves.toBe(42);
 });
+
+test.each(['inline', '7.23.9', '7.29.7'])(
+  'helper protection preserves shorthand assignment keys and defaults, %s',
+  async version => {
+    const name = version === 'inline' ? 'Promise' : 'require';
+    const code = compile(
+      `{
+        let ${name}, calls = 0;
+        const source = {${name}: 42, _${name}: 7};
+        ({${name}} = source);
+        const first = ${name};
+        ({nested: {${name} = ++calls}} = {nested: source});
+        const second = ${name};
+        ({${name} = ++calls} = {});
+        globalThis.observed = [first, second, ${name}, calls];
+      }
+      globalThis.result = (async () => 42)();`,
+      {
+        helpers: version === 'inline' ? { mode: 'inline' } : { mode: 'runtime', version },
+        injectedDependencies: 'require',
+        transforms: { asyncFunctions: true, blockScoping: true },
+      },
+    );
+    const context = { require, observed: undefined, result: undefined };
+    runInNewContext(code, context);
+    expect(context.observed).toEqual([42, 42, 1, 1]);
+    await expect(context.result).resolves.toBe(42);
+  },
+);
+
+test.each([
+  'let [require = () => 42] = []',
+  'let {require = function () {}} = {}',
+  'let {nested: {key: require = class {}}} = {nested: {}}',
+  'let require; [require = function () {}] = []',
+  'let require; ({require = () => 42} = {})',
+  'let require; ({key: require = class {}} = {})',
+])('helper protection preserves inferred names in %s', async declaration => {
+  const code = compile(
+    `{ ${declaration}; globalThis.inferred = require.name; }
+     globalThis.result = (async () => 42)();`,
+    {
+      helpers: { mode: 'runtime', version: '7.23.9' },
+      injectedDependencies: 'require',
+      transforms: { asyncFunctions: true, blockScoping: true },
+      optimize: { deadCodeElimination: true },
+    },
+  );
+  const context = { require, inferred: undefined, result: undefined };
+  runInNewContext(code, context);
+  expect(context.inferred).toBe('require');
+  await expect(context.result).resolves.toBe(42);
+});

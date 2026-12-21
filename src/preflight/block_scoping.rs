@@ -2045,48 +2045,45 @@ impl<'a> Visit<'a> for RemainingBlockScopingDetector {
     }
 }
 
+// A shorthand assignment stores its key and target in one identifier.
+// Separate them before renaming. Move the reference so its semantic ID and
+// any default expression are visited by the normal assignment target walk.
+pub(super) fn expand_assignment_shorthand<'a>(
+    allocator: &'a Allocator,
+    property: &mut AssignmentTargetProperty<'a>,
+) {
+    let AssignmentTargetProperty::AssignmentTargetPropertyIdentifier(shorthand) = property else {
+        return;
+    };
+    let ast = AstBuilder::new(allocator);
+    let span = shorthand.span;
+    let key = PropertyKey::new_static_identifier(span, shorthand.binding.name, &ast);
+    let target = AssignmentTarget::AssignmentTargetIdentifier(ArenaBox::new_in(
+        shorthand.binding.take_in(&ast),
+        &ast,
+    ));
+    let binding = if let Some(init) = shorthand.init.take() {
+        AssignmentTargetMaybeDefault::new_assignment_target_with_default(span, target, init, &ast)
+    } else {
+        AssignmentTargetMaybeDefault::from(target)
+    };
+    *property = AssignmentTargetProperty::new_assignment_target_property_property(
+        span, key, binding, false, &ast,
+    );
+}
+
 impl<'a> VisitMut<'a> for BlockScopingLowerer<'a> {
     fn visit_assignment_target_property(&mut self, property: &mut AssignmentTargetProperty<'a>) {
-        let AssignmentTargetProperty::AssignmentTargetPropertyIdentifier(shorthand) = property
-        else {
-            walk_mut::walk_assignment_target_property(self, property);
-            return;
-        };
-        let Some(replacement) = shorthand
-            .binding
-            .reference_id
-            .get()
-            .and_then(|id| self.plan.reference_renames.get(&id))
-        else {
-            walk_mut::walk_assignment_target_property(self, property);
-            return;
-        };
-        let ast = AstBuilder::new(self.allocator);
-        let span = shorthand.span;
-        let original_name = shorthand.binding.name;
-        let target = oxc_ast::ast::SimpleAssignmentTarget::new_assignment_target_identifier(
-            shorthand.binding.span,
-            self.allocator.alloc_str(replacement),
-            ast.builder(),
-        );
-        let binding = if let Some(mut init) = shorthand.init.take() {
-            self.visit_expression(&mut init);
-            oxc_ast::ast::AssignmentTargetMaybeDefault::new_assignment_target_with_default(
-                span,
-                AssignmentTarget::from(target),
-                init,
-                &ast,
-            )
-        } else {
-            AssignmentTargetMaybeDefault::from(target)
-        };
-        *property = oxc_ast::ast::AssignmentTargetProperty::new_assignment_target_property_property(
-            span,
-            oxc_ast::ast::PropertyKey::new_static_identifier(span, original_name, ast.builder()),
-            binding,
-            false,
-            ast.builder(),
-        );
+        if let AssignmentTargetProperty::AssignmentTargetPropertyIdentifier(shorthand) = property
+            && shorthand
+                .binding
+                .reference_id
+                .get()
+                .is_some_and(|id| self.plan.reference_renames.contains_key(&id))
+        {
+            expand_assignment_shorthand(self.allocator, property);
+        }
+        walk_mut::walk_assignment_target_property(self, property);
     }
 
     fn visit_expression(&mut self, expression: &mut Expression<'a>) {
