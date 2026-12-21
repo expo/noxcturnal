@@ -1406,15 +1406,17 @@ fn transform_with_function_map(
             }
         }
         let inserted_strictness = crate::output::materialize_module_strictness(allocator, &mut program, input_is_module);
-        if options.constant_folding == Some(true) || options.dead_code_elimination == Some(true) {
-            optimize::run(
-                allocator,
-                &mut program,
-                options.constant_folding == Some(true),
-                options.dead_code_elimination == Some(true),
-                options.optimization_module_context == Some(true),
-                None,
-            );
+        let dce_scoping = optimize::run(
+            allocator,
+            &mut program,
+            options.constant_folding == Some(true),
+            options.dead_code_elimination == Some(true),
+            options.optimization_module_context == Some(true),
+            None,
+        );
+        let dce_analysis_failed = options.dead_code_elimination == Some(true) && dce_scoping.is_none();
+        if let Some(scoping) = dce_scoping {
+            transformed.scoping = scoping;
         }
         #[expect(deprecated)]
         let helper_requests: Vec<_> = transformed.helpers_used.into_iter().collect();
@@ -1544,8 +1546,9 @@ fn transform_with_function_map(
         if protect_require {
             helper_globals.insert("require");
         }
-        // DCE can reassign IDs, but only collision renames need its live IDs.
-        if !refreshed && options.dead_code_elimination == Some(true)
+        // If DCE abandoned analysis on diagnostics, the AST may already
+        // have new IDs. Recover a checked graph before renaming a collision.
+        if !refreshed && dce_analysis_failed
             && has_helper_global_collision(&transformed.scoping, &helper_globals)
         {
             let rebuilt = rebuild_semantics().build(&program);
@@ -3405,35 +3408,46 @@ mod tests {
     }
 
     #[test]
-    fn dce_only_refreshes_helper_collisions_at_program_scope() {
-        for (source, root_collision) in [
+    fn helper_protection_reuses_dce_ids_for_surviving_bindings() {
+        for (source, renamed) in [
             (
-                "module.exports = async function f(Promise) { return Promise; };",
+                "export async function f(Promise) { return Promise; }",
                 false,
             ),
+            ("const Promise = 0; export const f = async () => 42;", false),
             (
-                "const Promise = value; module.exports = async () => Promise;",
+                "const Promise = value; export const f = async () => Promise;",
+                true,
+            ),
+            (
+                "if (false) { var dead = 1; } const Promise = value; export const f = async () => Promise;",
                 true,
             ),
         ] {
-            SEMANTIC_REBUILDS.set(0);
-            let result = transform(
-                source.into(),
-                "input.js".into(),
-                NativePreflightOptions {
-                    async_functions: Some(true),
-                    helpers_mode: Some("inline".into()),
-                    dead_code_elimination: Some(true),
-                    ..Default::default()
-                },
-            )
-            .unwrap();
-            assert_eq!(result.status, "complete", "{source}");
-            assert_eq!(
-                SEMANTIC_REBUILDS.get(),
-                usize::from(root_collision || force_semantic_rebuild()),
-                "{source}"
-            );
+            for folding in [false, true] {
+                SEMANTIC_REBUILDS.set(0);
+                let result = transform(
+                    source.into(),
+                    "input.mjs".into(),
+                    NativePreflightOptions {
+                        async_functions: Some(true),
+                        helpers_mode: Some("inline".into()),
+                        dead_code_elimination: Some(true),
+                        constant_folding: Some(folding),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+                assert_eq!(result.status, "complete", "{source}");
+                let code = result.code.unwrap();
+                assert_eq!(code.contains("const _Promise"), renamed, "{code}");
+                assert!(!code.contains("const Promise = 0"), "{code}");
+                assert_eq!(
+                    SEMANTIC_REBUILDS.get(),
+                    usize::from(force_semantic_rebuild()),
+                    "{source}"
+                );
+            }
         }
     }
 

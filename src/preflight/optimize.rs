@@ -29,7 +29,7 @@ pub(super) fn run<'a>(
     dead_code_elimination: bool,
     module_context: bool,
     checked_scoping: Option<Scoping>,
-) {
+) -> Option<Scoping> {
     debug_assert!(
         !constant_folding || checked_scoping.is_none(),
         "folding invalidates checked scoping"
@@ -53,7 +53,9 @@ pub(super) fn run<'a>(
             module_context,
             checked_scoping,
             !constant_folding,
-        );
+        )
+    } else {
+        None
     }
 }
 
@@ -544,7 +546,7 @@ fn eliminate_dead_bindings<'a>(
     module_context: bool,
     checked_scoping: Option<Scoping>,
     control_flow: bool,
-) {
+) -> Option<Scoping> {
     // Follow candidate dependencies from observable roots. Reference-count
     // peeling alone cannot reclaim an unreachable recursive group.
     // Validation's graph is reusable only when no AST pass has run since it.
@@ -553,7 +555,7 @@ fn eliminate_dead_bindings<'a>(
     } else {
         let semantic = SemanticBuilder::new().build(program);
         if !semantic.diagnostics.is_empty() {
-            return;
+            return None;
         }
         semantic.semantic.into_scoping()
     };
@@ -579,11 +581,10 @@ fn eliminate_dead_bindings<'a>(
         let mut folder = ConstantFolder::<false, true>::new(allocator);
         folder.visit_program(program);
         let checked = if folder.changed { None } else { Some(scoping) };
-        eliminate_dead_bindings(allocator, program, module_context, checked, false);
-        return;
+        return eliminate_dead_bindings(allocator, program, module_context, checked, false);
     }
     if collector.candidates.is_empty() {
-        return;
+        return Some(scoping);
     }
     let mut analysis =
         DeadBindingDependencyAnalysis::new(&collector.candidates, &collector.roots, &scoping);
@@ -594,6 +595,9 @@ fn eliminate_dead_bindings<'a>(
         ast: AstBuilder::new(allocator),
     }
     .visit_program(program);
+    // Removal keeps the IDs of surviving nodes. Deleted symbols may still
+    // be present, so consumers must check for a live declaration in the AST.
+    Some(scoping)
 }
 
 fn function_initializer(expression: &Expression<'_>) -> bool {
