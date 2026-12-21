@@ -1837,7 +1837,18 @@ fn needs_downstream_scoping(
         AstKind::ObjectPattern(_)
         | AstKind::ObjectAssignmentTarget(_)
         | AstKind::SpreadElement(_) => options.object_rest_spread == Some(true),
-        AstKind::RegExpLiteral(_) => true,
+        // Named groups and Unicode sets are handled before this traversal.
+        // Only syntax selected for Oxc's RegExp rewrite can add a reference.
+        AstKind::RegExpLiteral(literal) => {
+            let flags = literal.regex.flags;
+            (options.regexp_sticky == Some(true) && flags.contains(RegExpFlags::Y))
+                || (options.regexp_dot_all == Some(true) && flags.contains(RegExpFlags::S))
+                || (options.regexp_unicode == Some(true) && flags.contains(RegExpFlags::U))
+                || (options.regexp_unicode_property_escapes == Some(true)
+                    && super::regexp::pattern_has_unicode_property(
+                        literal.regex.pattern.text.as_str(),
+                    ))
+        }
         _ => false,
     })
 }
@@ -3361,6 +3372,38 @@ mod tests {
                 "{source}"
             );
         }
+    }
+
+    #[test]
+    fn regexp_rebuild_requires_a_matching_downstream_transform() {
+        let mut options = NativePreflightOptions {
+            block_scoping: Some(true),
+            async_functions: Some(true),
+            ..Default::default()
+        };
+        let needs_scoping = |source: &str, options: &NativePreflightOptions| {
+            let allocator = Allocator::default();
+            let parsed = Parser::new(&allocator, source, SourceType::mjs()).parse();
+            assert!(parsed.diagnostics.is_empty());
+            let built = SemanticBuilder::new()
+                .with_build_nodes(true)
+                .build(&parsed.program);
+            needs_downstream_scoping(options, &built.semantic)
+        };
+        let ordinary = "const pattern = /needle/; { let x = value; sink(x); }";
+        assert!(!needs_scoping(ordinary, &options));
+        assert!(!needs_scoping("/needle/y;", &options));
+        options.regexp_sticky = Some(true);
+        assert!(needs_scoping("/needle/y;", &options));
+        assert!(!needs_scoping("/needle/s;", &options));
+        options.regexp_dot_all = Some(true);
+        options.regexp_unicode_property_escapes = Some(true);
+        assert!(needs_scoping("/./s;", &options));
+        assert!(needs_scoping(r"/\p{L}/u;", &options));
+        assert!(!needs_scoping("/needle/u;", &options));
+        options.regexp_unicode = Some(true);
+        assert!(needs_scoping("/needle/u;", &options));
+        assert!(!needs_scoping(ordinary, &options));
     }
 
     #[test]
