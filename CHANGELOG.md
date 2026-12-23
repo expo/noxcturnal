@@ -1,5 +1,13 @@
 # noxcturnal
 
+## 0.2.4
+
+### Patch Changes
+
+- ⚠️ Fix generated Babel helper calls that could reference an undefined `babelHelpers` global or use the wrong argument after block scoping or dead code elimination. Preserve user-defined bindings when async functions, JSX, and other transforms inject helpers or `require` calls in the same phase, by [@kitten](https://github.com/kitten) (See [#136](https://github.com/expo/noxcturnal/pull/136))
+- Keep local bindings from capturing generated reads of built-ins during exponentiation, regular expression, private class member and TypeScript enum lowering. Preserve the initial values of script globals and the initialization timing of class declarations when isolating generated code. Fix captured loop initializers with direct eval and preserve anonymous class names and dynamic lookups in lowered switches, by [@kitten](https://github.com/kitten) (See [#138](https://github.com/expo/noxcturnal/pull/138))
+- Reduce generated JavaScript size by sharing repeated class and rest-parameter operations and emitting only the inline Babel helpers each file needs. Preserve the constructor prototype for classes that extend `null`. Fix helper name collisions, respect the requested dependency format for `for...of`, and prevent a native abort when lowering static blocks with anonymous field initializers, by [@kitten](https://github.com/kitten) (See [#135](https://github.com/expo/noxcturnal/pull/135))
+
 ## 0.2.3
 
 ### Patch Changes
