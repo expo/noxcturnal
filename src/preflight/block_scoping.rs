@@ -460,8 +460,17 @@ fn inline_eval_loop<'a>(
     header: Option<(Option<Expression<'a>>, Option<Expression<'a>>)>,
 ) -> Result<ArenaVec<'a, Statement<'a>>, &'static str> {
     let mut current = root;
-    while let Statement::LabeledStatement(label) = current {
-        current = &mut label.body;
+    // header::prepare may prepend initializer statements around the
+    // entire label chain. The original loop remains the final statement.
+    while current.node_id() != mutation.loop_id {
+        current = match current {
+            Statement::LabeledStatement(label) => &mut label.body,
+            Statement::BlockStatement(block) => block
+                .body
+                .last_mut()
+                .ok_or("captured-loop-ast-target-missing")?,
+            _ => return Err("captured-loop-ast-target-missing"),
+        };
     }
     let span = mutation.anchor;
     let id = |name: &str| Expression::new_identifier(span, ast.allocator().alloc_str(name), ast);
