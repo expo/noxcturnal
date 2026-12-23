@@ -265,7 +265,10 @@ fn maybe_default<'a>(
     }
 }
 
-fn assignment_target<'a>(ast: AstBuilder<'a>, pattern: BindingPattern<'a>) -> AssignmentTarget<'a> {
+pub(super) fn assignment_target<'a>(
+    ast: AstBuilder<'a>,
+    pattern: BindingPattern<'a>,
+) -> AssignmentTarget<'a> {
     match pattern {
         BindingPattern::BindingIdentifier(identifier) => {
             AssignmentTarget::new_assignment_target_identifier(

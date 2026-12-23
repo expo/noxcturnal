@@ -47,8 +47,14 @@ pub(super) struct AstPlan {
 
 impl AstPlan {
     pub(super) fn is_empty(&self) -> bool {
+        self.oxc_declarations.is_empty() && self.preserves_bindings()
+    }
+
+    // Declarations delegated to Oxc only wrap an identifier initializer in
+    // (0, source). This preserves the binding and reference nodes used by
+    // block scoping. The actual rest lowering still runs in the fused pass.
+    pub(super) fn preserves_bindings(&self) -> bool {
         self.declarations.is_empty()
-            && self.oxc_declarations.is_empty()
             && self.catches.is_empty()
             && self.assignments.is_empty()
             && self.loop_assignments.is_empty()

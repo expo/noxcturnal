@@ -499,3 +499,39 @@ test('with keeps derived construction and private brand checks local above the s
   runInNewContext(code, context);
   expect(context.out).toEqual([true, true, false]);
 });
+
+test.each(['inline', '7.23.9', '7.29.7', '8.0.0'])(
+  'async parameter lowering preserves shared helpers and authored bindings (%s)',
+  async version => {
+    const code = compile(
+      `const babelHelpers = 7, babelHelpersFallback = 8, key = Symbol('key');
+       function require() { return 'authored'; }
+       const read = async ({[key]: x, ...rest}) => {
+         const copy = {...rest};
+         return [x, copy.y, key in copy, babelHelpers, babelHelpersFallback, require()];
+       };
+       globalThis.out = read({[key]: 42, y: 1});`,
+      {
+        helpers: version === 'inline' ? { mode: 'inline' } : { ...runtime, version },
+        injectedDependencies: 'require',
+        transforms: {
+          asyncFunctions: true,
+          parameters: true,
+          blockScoping: true,
+          destructuring: true,
+          objectRestSpread: { loose: false, useBuiltIns: false },
+        },
+        optimize: { deadCodeElimination: true },
+      },
+    );
+    expect(code).not.toMatch(/async\s*\(|\.\.\.rest/);
+    if (version === 'inline' || version === '8.0.0') {
+      expect(inlineFactoryCalls(code, 'toPropertyKey')).toHaveLength(1);
+    } else {
+      expect(code.match(/@babel\/runtime\/helpers\/toPropertyKey/g)).toHaveLength(1);
+    }
+    const context = { require, out: undefined };
+    runInNewContext(code, context);
+    await expect(context.out).resolves.toEqual([42, 1, false, 7, 8, 'authored']);
+  },
+);

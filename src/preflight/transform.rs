@@ -1,4 +1,4 @@
-use oxc_allocator::{GetAddress, GetAllocator};
+use oxc_allocator::{Address, GetAddress, GetAllocator};
 use oxc_ast::builder::GetAstBuilder;
 use std::collections::VecDeque;
 use std::fmt::Write as _;
@@ -12,11 +12,12 @@ use oxc_allocator::{Allocator, Box as ArenaBox, CloneIn, TakeIn};
 use oxc_ast::{
     AstKind,
     ast::{
-        Argument, AssignmentTargetPattern, CatchClause, Class, Decorator, Expression,
-        ForOfStatement, FormalParameters, IdentifierReference, ImportDeclarationSpecifier,
-        MethodDefinition, PrivateInExpression, Program, PropertyKey, RegExpFlags, RegExpLiteral,
-        Statement, StaticMemberExpression, StringLiteral, TSTypeParameterInstantiation,
-        VariableDeclarator, WithClause,
+        Argument, AssignmentPattern, AssignmentTarget, AssignmentTargetPattern,
+        AssignmentTargetProperty, AssignmentTargetWithDefault, BindingPattern, CatchClause, Class,
+        Decorator, Expression, ForOfStatement, FormalParameters, IdentifierReference,
+        ImportDeclarationSpecifier, MethodDefinition, PrivateInExpression, Program, PropertyKey,
+        RegExpFlags, RegExpLiteral, Statement, StaticMemberExpression, StringLiteral,
+        TSTypeParameterInstantiation, VariableDeclarator, WithClause,
     },
     builder::AstBuilder,
 };
@@ -27,7 +28,7 @@ use oxc_parser::Parser;
 use oxc_react_compiler::{
     CompilationMode, CompilerTarget, PanicThreshold, PluginOptions as ReactCompilerOptions,
 };
-use oxc_semantic::{NodeId, ReferenceId, Scoping, SemanticBuilder, SymbolFlags};
+use oxc_semantic::{NodeId, Scoping, SemanticBuilder, SymbolFlags};
 use oxc_span::{GetSpan, SourceType, Span};
 use oxc_syntax::scope::ScopeFlags;
 use oxc_transformer::{
@@ -235,6 +236,30 @@ struct ResidentInput {
     normalized_javascript: bool,
     resident_jsx: Option<bool>,
     parsed: Option<OwnedProgram>,
+}
+
+#[cfg(test)]
+thread_local! {
+    static SEMANTIC_REBUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn force_semantic_rebuild() -> bool {
+    cfg!(debug_assertions)
+        && std::env::var_os("NOXCTURNAL_TEST_REBUILD_SEMANTICS").as_deref() == Some("1".as_ref())
+}
+
+fn rebuild_semantics<'a>() -> SemanticBuilder<'a> {
+    #[cfg(test)]
+    SEMANTIC_REBUILDS.set(SEMANTIC_REBUILDS.get() + 1);
+    SemanticBuilder::new()
+}
+
+fn rebuild_for_planning<'a>(program: &'a Program<'a>) -> oxc_semantic::SemanticBuilderReturn<'a> {
+    rebuild_semantics()
+        .with_build_nodes(true)
+        .with_excess_capacity(2.0)
+        .with_enum_eval(true)
+        .build(program)
 }
 
 pub fn transform(
@@ -778,6 +803,7 @@ fn transform_with_function_map(
                 .with_build_nodes(
                     options.block_scoping == Some(true)
                         || options.parameters == Some(true)
+                        || options.for_of == Some(true)
                         || options.destructuring == Some(true)
                         || focused_object_rest
                         || class_rewrite_selected
@@ -819,13 +845,7 @@ fn transform_with_function_map(
                     }
                     Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
                 }
-                semantic = {
-                    SemanticBuilder::new()
-                        .with_build_nodes(true)
-                        .with_excess_capacity(2.0)
-                        .with_enum_eval(true)
-                        .build(&program)
-                };
+                semantic = rebuild_for_planning(&program);
                 if !semantic.diagnostics.is_empty() {
                     return Ok(fatal(
                         "captured-loop-post-rewrite-semantic-error",
@@ -882,13 +902,7 @@ fn transform_with_function_map(
                 if !changed {
                     return Ok(fatal("classes-ast-target-missing", [] as [String; 0]));
                 }
-                let rebuilt = {
-                    SemanticBuilder::new()
-                        .with_build_nodes(true)
-                        .with_excess_capacity(2.0)
-                        .with_enum_eval(true)
-                        .build(&program)
-                };
+                let rebuilt = rebuild_for_planning(&program);
                 if !rebuilt.diagnostics.is_empty() {
                     return Ok(fatal(
                         "classes-post-rewrite-semantic-error",
@@ -923,25 +937,6 @@ fn transform_with_function_map(
         }
         let had_block_scoping_syntax =
             options.block_scoping == Some(true) && block_scoping::has_remaining_syntax(&program);
-        let early_block_scoping_plan = if had_block_scoping_syntax
-            && !had_classes_ast_syntax
-            && options.parameters != Some(true)
-            && options.for_of != Some(true)
-            && options.destructuring != Some(true)
-            && !focused_object_rest
-        {
-            match block_scoping::prepare_with_reserved(
-                &semantic.semantic,
-                structural_custom_helper_requests
-                    .scope_names()
-                    .chain(classes_custom_helper_requests.scope_names()),
-            ) {
-                Ok(plan) => Some(plan),
-                Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
-            }
-        } else {
-            None
-        };
         let parameters_ast_plan = if options.parameters == Some(true) {
             match super::parameters::prepare_ast(source, &semantic.semantic) {
                 Ok(plan) => Some(plan),
@@ -959,12 +954,17 @@ fn transform_with_function_map(
         } else {
             None
         };
+        // Empty plans leave the tree and its IDs intact. Reuse that snapshot
+        // until a preceding pass actually has work that can introduce bindings.
+        let parameters_pending = parameters_ast_plan.as_ref().is_some_and(|plan| !plan.is_empty());
+        // Parameter lowering can move loops but never creates a for-of.
+        let loops_pending = options.for_of == Some(true) && super::for_of::has_syntax(&semantic.semantic);
+        let early_for_of_plan = (loops_pending && !parameters_pending).then(|| {
+            super::for_of::prepare(&semantic.semantic, structural_custom_helper_requests.scope_names())
+        });
         let early_destructuring_ast_plan = if (options.destructuring == Some(true)
             || focused_object_rest)
-            && parameters_ast_plan
-                .as_ref()
-                .is_none_or(super::parameters::AstPlan::is_empty)
-            && options.for_of != Some(true)
+            && !parameters_pending && !loops_pending
         {
             match super::destructuring::prepare_ast(
                 &semantic.semantic,
@@ -977,6 +977,33 @@ fn transform_with_function_map(
             }
         } else {
             None
+        };
+        let early_block_scoping_plan = if had_block_scoping_syntax
+            && !had_classes_ast_syntax
+            && !parameters_pending
+            && !loops_pending
+            && early_destructuring_ast_plan.as_ref().is_none_or(super::destructuring::AstPlan::preserves_bindings)
+        {
+            match block_scoping::prepare_with_reserved(
+                &semantic.semantic,
+                structural_custom_helper_requests
+                    .scope_names()
+                    .chain(classes_custom_helper_requests.scope_names()),
+            ) {
+                Ok(plan) => Some(plan),
+                Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
+            }
+        } else {
+            None
+        };
+        // Apply moves only to the graph that produced the plan. Late plans
+        // observe new bindings and cannot update this earlier snapshot.
+        let rebuild_for_downstream = match &early_block_scoping_plan {
+            None => true,
+            Some(plan) if !plan.invalidates_scoping() || plan.has_read_only_writes() => false,
+            Some(_) if structural_custom_helper_requests.is_empty()
+                && !needs_downstream_scoping(&options, &semantic.semantic) => false,
+            Some(plan) => !plan.try_apply_hoists(semantic.semantic.scoping_mut()),
         };
         let mut scoping = semantic.semantic.into_scoping();
         let had_parameters_ast_syntax =
@@ -991,27 +1018,22 @@ fn transform_with_function_map(
             } else {
                 false
             };
-        let for_of_plan = if options.for_of == Some(true) {
+        let for_of_plan = if early_for_of_plan.is_some() {
+            early_for_of_plan
+        } else if loops_pending {
             // Parameters can introduce `_len`, `_key`, and capture aliases.
             // Rebuild before planning ForOf so its reservation set includes
             // every binding now present in the program.
-            let mut semantic = {
-                SemanticBuilder::new()
-                    .with_build_nodes(true)
-                    .with_excess_capacity(2.0)
-                    .with_enum_eval(true)
-                    .build(&program)
-            };
+            let semantic = rebuild_for_planning(&program);
             if !semantic.diagnostics.is_empty() {
                 return Ok(fatal("pre-for-of-semantic-error", semantic.diagnostics));
             }
-            reserve_custom_helper_scope_names(
-                semantic.semantic.scoping_mut(),
+            Some(super::for_of::prepare(
+                &semantic.semantic,
                 classes_custom_helper_requests
                     .scope_names()
                     .chain(structural_custom_helper_requests.scope_names()),
-            );
-            Some(super::for_of::prepare(&semantic.semantic))
+            ))
         } else {
             None
         };
@@ -1052,13 +1074,7 @@ fn transform_with_function_map(
         let mut destructuring_ast_plan = if early_destructuring_ast_plan.is_some() {
             early_destructuring_ast_plan
         } else if options.destructuring == Some(true) || focused_object_rest {
-            let mut semantic = {
-                SemanticBuilder::new()
-                    .with_build_nodes(true)
-                    .with_excess_capacity(2.0)
-                    .with_enum_eval(true)
-                    .build(&program)
-            };
+            let mut semantic = rebuild_for_planning(&program);
             if !semantic.diagnostics.is_empty() {
                 return Ok(fatal(
                     "pre-destructuring-semantic-error",
@@ -1110,23 +1126,20 @@ fn transform_with_function_map(
                 return Ok(fatal("parameters-postcondition-failed", [] as [String; 0]));
             }
         }
-        let mut had_block_scoping_read_only_writes = false;
+        let mut dynamic_bindings = FxHashSet::default();
+        let mut block_scoping_invalidated = false;
         if had_block_scoping_syntax {
             // Plan block scoping from the AST after Parameters, ForOf, and
             // Destructuring have introduced bindings. The earlier semantic
             // snapshot cannot safely determine collisions or loop ownership.
-            let plan = if let Some(plan) = early_block_scoping_plan {
+            let mut plan = if let Some(plan) = early_block_scoping_plan {
                 plan
             } else {
                 // Parameter and destructuring lowering can introduce lexical
                 // locals captured by callbacks inside a loop. Settle those new
                 // captures before the flat block-scoping plan checks its postcondition.
                 let semantic = loop {
-                    let semantic = SemanticBuilder::new()
-                        .with_build_nodes(true)
-                        .with_excess_capacity(2.0)
-                        .with_enum_eval(true)
-                        .build(&program);
+                    let semantic = rebuild_for_planning(&program);
                     if !semantic.diagnostics.is_empty() {
                         return Ok(fatal(
                             "pre-block-scoping-semantic-error",
@@ -1163,7 +1176,11 @@ fn transform_with_function_map(
                     Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
                 }
             };
-            had_block_scoping_read_only_writes = plan.has_read_only_writes();
+            let added_scopes = plan.prepare_dynamic_bindings(allocator, &mut program, &mut dynamic_bindings);
+            // Fresh scopes and read-only writes always need new IDs. Plain
+            // hoists and renames only matter to a live downstream consumer.
+            block_scoping_invalidated = added_scopes || plan.has_read_only_writes()
+                || (plan.invalidates_scoping() && rebuild_for_downstream);
             let requests = block_scoping::run(
                 allocator,
                 &mut program,
@@ -1172,24 +1189,20 @@ fn transform_with_function_map(
             );
             structural_custom_helper_requests.prepend(requests);
         }
-        // `_readOnlyError` calls are new references with no `ReferenceId`. Oxc
-        // reads that ID (for example in the static block lowering), so it needs
-        // fresh scoping.
         // Class rewriting already refreshed semantics. Keep the later refresh
         // when block scoping has since flattened bindings from that snapshot.
         if (had_classes_ast_syntax && had_block_scoping_syntax)
-            || had_block_scoping_read_only_writes
+            || block_scoping_invalidated
             || had_for_of_syntax
             || had_parameters_ast_syntax
             || had_destructuring_ast_syntax
         {
             #[cfg(test)]
             FUSED_REFRESHES.with(|count| count.set(count.get() + 1));
-            // ForOf introduces a try/catch scope and six bindings. Oxc 0.141
-            // has no incremental semantic update, so refresh scoping after all
-            // pre-transform mutations and before handing the program to Oxc.
+            // Structural changes such as ForOf's new try/catch scope need
+            // a complete graph before handing the program to Oxc.
             let rebuilt = {
-                SemanticBuilder::new()
+                rebuild_semantics()
                     .with_excess_capacity(2.0)
                     .with_enum_eval(true)
                     .build(&program)
@@ -1274,7 +1287,7 @@ fn transform_with_function_map(
             transformed.helpers_used.extend(async_pass.helpers_used);
             transformed.external_helper_references.extend(async_pass.external_helper_references);
             transformed.runtime_helper_bindings.extend(async_pass.runtime_helper_bindings);
-            transformed.injected_requires |= async_pass.injected_requires;
+            transformed.injected_dependency_references.extend(async_pass.injected_dependency_references);
         }
         if !transformed.generated_async_iterators.is_empty() && transformed.diagnostics.is_empty() {
             let requests = validate_generated_async_iterator_results(
@@ -1347,6 +1360,9 @@ fn transform_with_function_map(
                 ));
             }
         }
+        let runtime_declarations =
+            runtime_helper_declarations(&program, &transformed.runtime_helper_bindings);
+        let mut post_block_invalidated = false;
         if options.block_scoping == Some(true) && block_scoping::has_remaining_syntax(&program) {
             // The pass above runs before the Oxc transformer, and the transformer
             // lowers TypeScript enums and namespaces into `let` bindings of its own
@@ -1357,7 +1373,7 @@ fn transform_with_function_map(
             // planning the first round used. Only files that would otherwise have
             // been rejected here pay for the extra semantic build.
             let semantic = {
-                SemanticBuilder::new()
+                rebuild_semantics()
                     .with_build_nodes(true)
                     .with_excess_capacity(2.0)
                     .build(&program)
@@ -1369,7 +1385,10 @@ fn transform_with_function_map(
                 ));
             }
             match block_scoping::prepare(&semantic.semantic) {
-                Ok(plan) => {
+                Ok(mut plan) => {
+                    transformed.scoping = semantic.semantic.into_scoping();
+                    post_block_invalidated = plan.prepare_dynamic_bindings(allocator, &mut program, &mut dynamic_bindings)
+                        || plan.invalidates_scoping();
                     let requests = block_scoping::run(
                         allocator,
                         &mut program,
@@ -1388,15 +1407,19 @@ fn transform_with_function_map(
             }
         }
         let inserted_strictness = crate::output::materialize_module_strictness(allocator, &mut program, input_is_module);
-        if options.constant_folding == Some(true) || options.dead_code_elimination == Some(true) {
-            optimize::run(
-                allocator,
-                &mut program,
-                options.constant_folding == Some(true),
-                options.dead_code_elimination == Some(true),
-                options.optimization_module_context == Some(true),
-                None,
-            );
+        let dce_scoping = optimize::run(
+            allocator,
+            &mut program,
+            options.constant_folding == Some(true),
+            options.dead_code_elimination == Some(true),
+            options.optimization_module_context == Some(true),
+            None,
+        );
+        let dce_analysis_failed = options.dead_code_elimination == Some(true) && dce_scoping.is_none();
+        if let Some(scoping) = dce_scoping {
+            // DCE analyzed the tree after the second block-scoping pass.
+            transformed.scoping = scoping;
+            post_block_invalidated = false;
         }
         #[expect(deprecated)]
         let helper_requests: Vec<_> = transformed.helpers_used.into_iter().collect();
@@ -1482,10 +1505,21 @@ fn transform_with_function_map(
             && runtime_policy
                 .as_ref()
                 .is_some_and(RuntimeHelperPolicy::all_generated_available);
+        let injected_requires = !transformed.injected_dependency_references.is_empty();
+        let needs_reservations = !requests.is_empty() || (!oxc_runtime_loader && !contracts.is_empty())
+            || (injected_requires && options.injected_dependencies.as_deref() == Some("require"));
+        // Hoisting and renaming change the names available to the shared registry.
+        // Also exercise this boundary in debug tests with no natural rebuild.
+        let refreshed = force_semantic_rebuild() || (post_block_invalidated && needs_reservations);
+        if refreshed {
+            let rebuilt = rebuild_semantics().build(&program);
+            if !rebuilt.diagnostics.is_empty() {
+                return Ok(fatal("helper-global-semantic-error", rebuilt.diagnostics));
+            }
+            transformed.scoping = rebuilt.semantic.into_scoping();
+        }
         let mut reservations = SourceNameReservations::default();
-        if !requests.is_empty() || (!oxc_runtime_loader && !contracts.is_empty())
-            || (transformed.injected_requires && options.injected_dependencies.as_deref() == Some("require"))
-        {
+        if needs_reservations {
             reservations = SourceNameReservations::new(source);
             reservations.include(transformed.scoping.symbol_names().map(str::to_owned));
             reservations.include(requests.scope_names().map(str::to_owned));
@@ -1511,9 +1545,20 @@ fn transform_with_function_map(
             || !emitted.fragments.is_empty();
         let protect_require = options.injected_dependencies.as_deref() == Some("require")
             && !inject_imports
-            && (transformed.injected_requires || (helper_mode == "runtime" && materializes_helpers));
+            && (injected_requires || (helper_mode == "runtime" && materializes_helpers));
         if protect_require {
             helper_globals.insert("require");
+        }
+        // If DCE abandoned analysis on diagnostics, the AST may already
+        // have new IDs. Recover a checked graph before renaming a collision.
+        if !refreshed && dce_analysis_failed
+            && has_helper_global_collision(&transformed.scoping, &helper_globals)
+        {
+            let rebuilt = rebuild_semantics().build(&program);
+            if !rebuilt.diagnostics.is_empty() {
+                return Ok(fatal("helper-global-semantic-error", rebuilt.diagnostics));
+            }
+            transformed.scoping = rebuilt.semantic.into_scoping();
         }
         let mut inline_prefix = if materializes_helpers || protect_require {
             protect_helper_globals(
@@ -1523,17 +1568,15 @@ fn transform_with_function_map(
                 &mut reservations,
                 &transformed.scoping,
                 &transformed.injected_dependency_references,
-                options.block_scoping == Some(true),
+                (options.block_scoping == Some(true)).then_some(&dynamic_bindings),
             )
         } else {
             String::new()
         };
         if materializes_helpers {
-            let runtime_bindings = transformed.runtime_helper_bindings.iter()
-                .map(|(_, symbol)| *symbol).collect::<FxHashSet<_>>();
             let insertion = program.body.iter().take_while(|statement| {
                 !input_statements.contains(&statement.address())
-                    && is_safe_helper_preamble(statement, &runtime_bindings)
+                    && is_safe_helper_preamble(statement, &runtime_declarations)
             }).count();
             // Generated fragments are already formatted by our code generator.
             // Keep them opaque, as with Oxc's inline bundle. Runtime module
@@ -1742,13 +1785,104 @@ fn validate_option_ownership(options: &NativePreflightOptions) -> Result<()> {
     Ok(())
 }
 
+// Only the fused Oxc traversal is still pending here. The structural passes
+// have their own change flags. Keep whole-program integrations conservative.
+fn needs_downstream_scoping(
+    options: &NativePreflightOptions,
+    semantic: &oxc_semantic::Semantic<'_>,
+) -> bool {
+    if options.react_compiler == Some(true)
+        || options.react_refresh == Some(true)
+        || semantic.source_type().is_typescript()
+    {
+        return true;
+    }
+    let async_functions = options.async_functions == Some(true);
+    let generators = options.async_generator_functions == Some(true);
+    if !requires_pipeline_beyond_block_scoping(options) {
+        return false;
+    }
+    semantic.nodes().iter().any(|node| match node.kind() {
+        AstKind::Function(f) => {
+            f.r#async
+                && if f.generator {
+                    generators
+                } else {
+                    async_functions
+                }
+        }
+        AstKind::ArrowFunctionExpression(f) => async_functions && f.r#async,
+        AstKind::ForOfStatement(stmt) => generators && stmt.r#await,
+        AstKind::JSXElement(_) | AstKind::JSXFragment(_) => options.jsx.is_some(),
+        AstKind::VariableDeclaration(decl) => {
+            options.explicit_resource_management == Some(true) && decl.kind.is_using()
+        }
+        AstKind::StaticBlock(_) => options.class_static_block == Some(true),
+        AstKind::PropertyDefinition(_) => options.class_properties == Some(true),
+        AstKind::MethodDefinition(method) => {
+            (options.class_properties == Some(true) || options.private_methods == Some(true))
+                && matches!(method.key, PropertyKey::PrivateIdentifier(_))
+        }
+        AstKind::PrivateInExpression(_) => options.private_property_in_object == Some(true),
+        AstKind::AssignmentExpression(expr) => {
+            (options.logical_assignment_operators == Some(true) && expr.operator.is_logical())
+                || (options.exponentiation_operator == Some(true)
+                    && expr.operator == oxc_syntax::operator::AssignmentOperator::Exponential)
+        }
+        AstKind::BinaryExpression(expr) => {
+            options.exponentiation_operator == Some(true)
+                && expr.operator == oxc_syntax::operator::BinaryOperator::Exponential
+        }
+        AstKind::ChainExpression(_) => options.optional_chaining == Some(true),
+        AstKind::LogicalExpression(expr) => {
+            options.nullish_coalescing_operator == Some(true)
+                && expr.operator == oxc_syntax::operator::LogicalOperator::Coalesce
+        }
+        AstKind::ExportAllDeclaration(export) => {
+            options.export_namespace_from == Some(true) && export.exported.is_some()
+        }
+        AstKind::CatchClause(clause) => {
+            options.optional_catch_binding == Some(true) && clause.param.is_none()
+        }
+        AstKind::ObjectPattern(pattern) => {
+            options.object_rest_spread == Some(true) && pattern.rest.is_some()
+        }
+        AstKind::ObjectAssignmentTarget(target) => {
+            options.object_rest_spread == Some(true) && target.rest.is_some()
+        }
+        AstKind::SpreadElement(_) => {
+            options.object_rest_spread == Some(true)
+                && matches!(
+                    semantic.nodes().parent_kind(node.id()),
+                    AstKind::ObjectExpression(_)
+                )
+        }
+        // Named groups and Unicode sets are handled before this traversal.
+        // Only syntax selected for Oxc's RegExp rewrite can add a reference.
+        AstKind::RegExpLiteral(literal) => {
+            let flags = literal.regex.flags;
+            (options.regexp_sticky == Some(true) && flags.contains(RegExpFlags::Y))
+                || (options.regexp_dot_all == Some(true) && flags.contains(RegExpFlags::S))
+                || (options.regexp_unicode == Some(true) && flags.contains(RegExpFlags::U))
+                || (options.regexp_unicode_property_escapes == Some(true)
+                    && super::regexp::pattern_has_unicode_property(
+                        literal.regex.pattern.text.as_str(),
+                    ))
+        }
+        _ => false,
+    })
+}
+
 fn requires_generic_pipeline(options: &NativePreflightOptions) -> bool {
+    options.block_scoping == Some(true) || requires_pipeline_beyond_block_scoping(options)
+}
+
+fn requires_pipeline_beyond_block_scoping(options: &NativePreflightOptions) -> bool {
     options.react_compiler == Some(true)
         || options.react_refresh == Some(true)
         || options.typescript.is_some()
         || options.jsx.is_some()
         || [
-            options.block_scoping,
             options.classes,
             options.legacy_decorators,
             options.destructuring,
@@ -2284,7 +2418,7 @@ fn decorator_helpers(
 }
 
 struct DecoratorHelperReferenceRewriter<'a, 'n> {
-    references: &'n FxHashSet<ReferenceId>,
+    references: &'n FxHashSet<Address>,
     allocator: &'a Allocator,
     decorate_name: &'n str,
     decorate_param_name: &'n str,
@@ -2296,15 +2430,7 @@ impl<'a> VisitMut<'a> for DecoratorHelperReferenceRewriter<'a, '_> {
             walk_mut::walk_expression(self, expression);
             return;
         };
-        let Expression::Identifier(object) = &member.object else {
-            walk_mut::walk_expression(self, expression);
-            return;
-        };
-        if !object
-            .reference_id
-            .get()
-            .is_some_and(|id| self.references.contains(&id))
-        {
+        if !self.references.contains(&member.object.address()) {
             walk_mut::walk_expression(self, expression);
             return;
         }
@@ -2549,6 +2675,11 @@ fn declaration_modifier(kind: AstKind<'_>) -> Option<bool> {
     })
 }
 
+fn has_helper_global_collision(scoping: &Scoping, globals: &rustc_hash::FxHashSet<&str>) -> bool {
+    let bindings = scoping.get_bindings(scoping.root_scope_id());
+    globals.iter().any(|name| bindings.contains_key(*name))
+}
+
 /// Keep Babel's free globals free when embedding its module bodies in the source
 /// program. Rename only colliding program bindings, preserving reference identity
 /// and public export names. Nested source bindings cannot capture root helpers.
@@ -2558,17 +2689,17 @@ fn protect_helper_globals<'a>(
     globals: &rustc_hash::FxHashSet<&str>,
     reservations: &mut SourceNameReservations,
     scoping: &Scoping,
-    generated_references: &[ReferenceId],
-    block_scoping: bool,
+    generated_references: &[Address],
+    dynamic_bindings: Option<&FxHashSet<Address>>,
 ) -> String {
     use oxc_ast::ast::{
         ClassType, ExportDefaultDeclarationKind, FunctionType, VariableDeclarationKind,
     };
     let mut renames = FxHashMap::default();
-    let bindings = scoping.get_bindings(scoping.root_scope_id());
-    if !globals.iter().any(|name| bindings.contains_key(*name)) {
+    if !has_helper_global_collision(scoping, globals) {
         return String::new();
     }
+    let bindings = scoping.get_bindings(scoping.root_scope_id());
     // Type erasure and DCE can remove declarations. A surviving var can share
     // a symbol with a removed function, so its flags alone cannot prove that
     // a hoisted function exists when the name restoration runs.
@@ -2640,6 +2771,12 @@ fn protect_helper_globals<'a>(
     if renames.is_empty() {
         return String::new();
     }
+    if let Some(bindings) = dynamic_bindings {
+        block_scoping::preserve_dynamic_bindings(allocator, program, bindings, &mut renames);
+        if renames.is_empty() {
+            return String::new();
+        }
+    }
     // Declarations are hoisted. Restore the configurable name before any
     // authored statement can inspect it, including calls before the definition.
     let mut names = String::new();
@@ -2703,7 +2840,7 @@ fn protect_helper_globals<'a>(
                 let _ = write!(exports, "export {{{local} as default}};");
             }
             class.r#type = ClassType::ClassExpression;
-            let kind = if block_scoping {
+            let kind = if dynamic_bindings.is_some() {
                 VariableDeclarationKind::Var
             } else {
                 VariableDeclarationKind::Let
@@ -2722,8 +2859,69 @@ fn protect_helper_globals<'a>(
         allocator: &'a Allocator,
         scoping: &'s Scoping,
         renames: &'s FxHashMap<oxc_semantic::SymbolId, String>,
-        generated_references: &'s FxHashSet<ReferenceId>,
+        generated_references: &'s FxHashSet<Address>,
         inner_class: Option<oxc_semantic::SymbolId>,
+    }
+    impl<'a> Renamer<'a, '_> {
+        fn renames_reference(&self, id: &IdentifierReference<'a>) -> bool {
+            id.reference_id
+                .get()
+                .and_then(|reference| self.scoping.get_reference(reference).symbol_id())
+                .is_some_and(|symbol| self.renames.contains_key(&symbol))
+        }
+
+        fn binding_default(&self, binding: &BindingPattern<'a>, init: &mut Expression<'a>) {
+            if let BindingPattern::BindingIdentifier(id) = binding
+                && id
+                    .symbol_id
+                    .get()
+                    .is_some_and(|symbol| self.renames.contains_key(&symbol))
+            {
+                self.preserve_name(init, id.name.as_str());
+            }
+        }
+
+        fn assignment_default(&self, target: &AssignmentTarget<'a>, init: &mut Expression<'a>) {
+            if let AssignmentTarget::AssignmentTargetIdentifier(id) = target
+                && self.renames_reference(id)
+            {
+                self.preserve_name(init, id.name.as_str());
+            }
+        }
+
+        // Property initialization performs NamedEvaluation without introducing
+        // a self-binding or changing the lexical environment of an arrow.
+        fn preserve_name(&self, init: &mut Expression<'a>, name: &'a str) {
+            if init
+                .get_inner_expression()
+                .is_anonymous_function_definition()
+            {
+                let ast = AstBuilder::new(self.allocator);
+                let span = init.span();
+                let property = oxc_ast::ast::ObjectPropertyKind::new_object_property(
+                    span,
+                    oxc_ast::ast::PropertyKind::Init,
+                    PropertyKey::new_static_identifier(span, name, ast.builder()),
+                    init.take_in(&ast),
+                    false,
+                    false,
+                    false,
+                    ast.builder(),
+                );
+                let object = Expression::new_object_expression(
+                    span,
+                    oxc_allocator::Vec::from_array_in([property], &ast),
+                    ast.builder(),
+                );
+                *init = Expression::new_static_member_expression(
+                    span,
+                    object,
+                    oxc_ast::ast::IdentifierName::new(span, name, ast.builder()),
+                    false,
+                    ast.builder(),
+                );
+            }
+        }
     }
     impl<'a> VisitMut<'a> for Renamer<'a, '_> {
         fn visit_class(&mut self, class: &mut Class<'a>) {
@@ -2736,6 +2934,44 @@ fn protect_helper_globals<'a>(
             walk_mut::walk_class(self, class);
             self.inner_class = previous;
         }
+        fn visit_variable_declarator(&mut self, decl: &mut VariableDeclarator<'a>) {
+            if let Some(init) = &mut decl.init {
+                self.binding_default(&decl.id, init);
+            }
+            walk_mut::walk_variable_declarator(self, decl);
+        }
+        fn visit_assignment_pattern(&mut self, pattern: &mut AssignmentPattern<'a>) {
+            self.binding_default(&pattern.left, &mut pattern.right);
+            walk_mut::walk_assignment_pattern(self, pattern);
+        }
+        fn visit_assignment_target_property(
+            &mut self,
+            property: &mut AssignmentTargetProperty<'a>,
+        ) {
+            if let AssignmentTargetProperty::AssignmentTargetPropertyIdentifier(shorthand) =
+                property
+                && self.renames_reference(&shorthand.binding)
+            {
+                block_scoping::expand_assignment_shorthand(self.allocator, property);
+            }
+            walk_mut::walk_assignment_target_property(self, property);
+        }
+        fn visit_assignment_target_with_default(
+            &mut self,
+            target: &mut AssignmentTargetWithDefault<'a>,
+        ) {
+            self.assignment_default(&target.binding, &mut target.init);
+            walk_mut::walk_assignment_target_with_default(self, target);
+        }
+        fn visit_assignment_expression(
+            &mut self,
+            expr: &mut oxc_ast::ast::AssignmentExpression<'a>,
+        ) {
+            if expr.operator.is_assign() || expr.operator.is_logical() {
+                self.assignment_default(&expr.left, &mut expr.right);
+            }
+            walk_mut::walk_assignment_expression(self, expr);
+        }
         fn visit_binding_identifier(&mut self, id: &mut oxc_ast::ast::BindingIdentifier<'a>) {
             if let Some(symbol) = id.symbol_id.get()
                 && Some(symbol) != self.inner_class
@@ -2746,7 +2982,9 @@ fn protect_helper_globals<'a>(
         }
         fn visit_identifier_reference(&mut self, id: &mut IdentifierReference<'a>) {
             if let Some(reference) = id.reference_id.get()
-                && !self.generated_references.contains(&reference)
+                && !self
+                    .generated_references
+                    .contains(&AstKind::IdentifierReference(id).address())
                 && let Some(symbol) = self.scoping.get_reference(reference).symbol_id()
                 && Some(symbol) != self.inner_class
                 && let Some(name) = self.renames.get(&symbol)
@@ -2778,13 +3016,45 @@ fn protect_helper_globals<'a>(
 }
 
 struct InlineHelperRenamer<'a, 'r> {
-    references: &'r FxHashSet<ReferenceId>,
+    references: &'r FxHashSet<Address>,
     binding: &'a str,
+}
+
+// Consume Oxc's symbol IDs before block scoping or DCE can reassign them.
+// Imports are always safe. Only generated variable declarations need tracking.
+fn runtime_helper_declarations(
+    program: &Program<'_>,
+    bindings: &[(oxc_transformer::Helper, oxc_semantic::SymbolId)],
+) -> FxHashSet<Address> {
+    if bindings.is_empty() {
+        return FxHashSet::default();
+    }
+    let symbols = bindings
+        .iter()
+        .map(|(_, symbol)| *symbol)
+        .collect::<FxHashSet<_>>();
+    let mut declarations = FxHashSet::default();
+    for statement in &program.body {
+        let Statement::VariableDeclaration(declaration) = statement else {
+            continue;
+        };
+        for declarator in &declaration.declarations {
+            if let oxc_ast::ast::BindingPattern::BindingIdentifier(binding) = &declarator.id
+                && binding
+                    .symbol_id
+                    .get()
+                    .is_some_and(|id| symbols.contains(&id))
+            {
+                declarations.insert(declarator.id.address());
+            }
+        }
+    }
+    declarations
 }
 
 fn is_safe_helper_preamble(
     statement: &Statement<'_>,
-    runtime_bindings: &FxHashSet<oxc_semantic::SymbolId>,
+    runtime_declarations: &FxHashSet<Address>,
 ) -> bool {
     fn constant(expression: &Expression<'_>) -> bool {
         match expression {
@@ -2806,8 +3076,7 @@ fn is_safe_helper_preamble(
         | Statement::EmptyStatement(_) => true,
         Statement::VariableDeclaration(declaration) => {
             declaration.declarations.iter().all(|declarator| {
-                matches!(&declarator.id, oxc_ast::ast::BindingPattern::BindingIdentifier(binding)
-                if binding.symbol_id.get().is_some_and(|id| runtime_bindings.contains(&id)))
+                runtime_declarations.contains(&declarator.id.address())
                     || (matches!(
                         declarator.id,
                         oxc_ast::ast::BindingPattern::BindingIdentifier(_)
@@ -2820,7 +3089,7 @@ fn is_safe_helper_preamble(
 
 struct ObjectRestLooseCompletionRewriter<'a> {
     allocator: &'a Allocator,
-    references: FxHashSet<ReferenceId>,
+    references: FxHashSet<Address>,
     runtime_bindings: FxHashSet<oxc_semantic::SymbolId>,
 }
 
@@ -2878,11 +3147,7 @@ impl<'a> VisitMut<'a> for ObjectRestLooseCompletionRewriter<'a> {
 
     fn visit_static_member_expression(&mut self, member: &mut StaticMemberExpression<'a>) {
         if member.property.name == "objectWithoutProperties"
-            && matches!(
-                &member.object,
-                Expression::Identifier(identifier)
-                    if identifier.reference_id.get().is_some_and(|id| self.references.contains(&id))
-            )
+            && self.references.contains(&member.object.address())
         {
             member.property.name = self
                 .allocator
@@ -2894,20 +3159,18 @@ impl<'a> VisitMut<'a> for ObjectRestLooseCompletionRewriter<'a> {
 }
 
 impl<'a> VisitMut<'a> for InlineHelperRenamer<'a, '_> {
-    fn visit_identifier_reference(&mut self, identifier: &mut IdentifierReference<'a>) {
-        if identifier
-            .reference_id
-            .get()
-            .is_some_and(|id| self.references.contains(&id))
+    fn visit_static_member_expression(&mut self, member: &mut StaticMemberExpression<'a>) {
+        if self.references.contains(&member.object.address())
+            && let Expression::Identifier(identifier) = &mut member.object
         {
             identifier.name = self.binding.into();
         }
-        walk_mut::walk_identifier_reference(self, identifier);
+        walk_mut::walk_static_member_expression(self, member);
     }
 }
 
 struct MixedHelperReferenceRewriter<'a, 'n> {
-    references: &'n FxHashSet<ReferenceId>,
+    references: &'n FxHashSet<Address>,
     allocator: &'a Allocator,
     fallback: Option<&'n str>,
     replacements: &'n [(&'static str, Option<String>)],
@@ -2927,15 +3190,7 @@ impl<'a> VisitMut<'a> for MixedHelperReferenceRewriter<'a, '_> {
             walk_mut::walk_expression(self, expression);
             return;
         };
-        let Expression::Identifier(object) = &member.object else {
-            walk_mut::walk_expression(self, expression);
-            return;
-        };
-        if !object
-            .reference_id
-            .get()
-            .is_some_and(|id| self.references.contains(&id))
-        {
+        if !self.references.contains(&member.object.address()) {
             walk_mut::walk_expression(self, expression);
             return;
         }
@@ -3088,6 +3343,243 @@ thread_local! {
 mod tests {
     use super::*;
 
+    fn needs_scoping(source: &str, options: &NativePreflightOptions) -> bool {
+        let allocator = Allocator::default();
+        let parsed = Parser::new(&allocator, source, SourceType::mjs()).parse();
+        assert!(parsed.diagnostics.is_empty());
+        let built = SemanticBuilder::new()
+            .with_build_nodes(true)
+            .build(&parsed.program);
+        needs_downstream_scoping(options, &built.semantic)
+    }
+
+    #[test]
+    fn async_lowering_reuses_plain_hoists_and_rebuilds_after_renames() {
+        for (blocks, expected) in [
+            (
+                "{ const x = value; sink(x); } { let y = value; sink(y); }",
+                0,
+            ),
+            ("{ const Promise = value; sink(Promise); }", 0),
+            ("{ let x = value; sink(x); } { let x = value; sink(x); }", 1),
+            ("{ let x = value; sink(x); } sink(x);", 1),
+            ("{ const x = value; x = other; }", 1),
+        ] {
+            for dce in [false, true] {
+                FUSED_REFRESHES.set(0);
+                let result = transform(
+                    format!("globalThis.f = async () => 42; {blocks}"),
+                    "input.js".into(),
+                    NativePreflightOptions {
+                        block_scoping: Some(true),
+                        async_functions: Some(true),
+                        helpers_mode: Some("inline".into()),
+                        dead_code_elimination: Some(dce),
+                        constant_folding: Some(dce),
+                        optimization_module_context: Some(true),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+                assert_eq!(result.status, "complete", "{:?}", result.reason);
+                assert_eq!(FUSED_REFRESHES.get(), expected, "{blocks}, DCE={dce}");
+                if blocks.contains("Promise") {
+                    assert!(result.code.unwrap().contains("sink(_Promise)"));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn empty_plans_share_the_initial_semantic_tree() {
+        for (source, expected) in [
+            ("class C { method() {} } const a = [...items]; f(...a);", 0),
+            ("export * from 'mod'; const p = /needle/;", 0),
+            ("class C { field = value; }", 1),
+            ("export * as ns from 'mod';", 1),
+            ("sink(value?.field);", 1),
+        ] {
+            // Only a conflicting outer binding forces a rename.
+            for prefix in ["", "let local; "] {
+                SEMANTIC_REBUILDS.set(0);
+                let result = transform(
+                    format!("{prefix}{{ let local = value; sink(local); }} {source}"),
+                    "input.js".into(),
+                    NativePreflightOptions {
+                        block_scoping: Some(true),
+                        parameters: Some(true),
+                        for_of: Some(true),
+                        destructuring: Some(true),
+                        object_rest_spread: Some(true),
+                        class_properties: Some(true),
+                        class_static_block: Some(true),
+                        export_namespace_from: Some(true),
+                        optional_chaining: Some(true),
+                        async_functions: Some(true),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+                assert_eq!(result.status, "complete", "{source}");
+                let forced = usize::from(force_semantic_rebuild());
+                assert_eq!(
+                    SEMANTIC_REBUILDS.get(),
+                    (expected * usize::from(!prefix.is_empty())) + forced,
+                    "{source}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn object_rest_distinguishes_plain_patterns_from_deferred_oxc_work() {
+        for (pattern, expected) in [("{value}", 0), ("{value, ...rest}", 1)] {
+            // Only a conflicting outer binding forces a rename.
+            for prefix in ["", "let x; "] {
+                SEMANTIC_REBUILDS.set(0);
+                let result = transform(
+                    format!("const {pattern} = source; {prefix}{{ let x = value; sink(x); }}"),
+                    "input.js".into(),
+                    NativePreflightOptions {
+                        block_scoping: Some(true),
+                        object_rest_spread: Some(true),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+                assert_eq!(result.status, "complete");
+                assert_eq!(
+                    SEMANTIC_REBUILDS.get(),
+                    (expected * usize::from(!prefix.is_empty()))
+                        + usize::from(force_semantic_rebuild()),
+                    "{pattern}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn dce_supplies_the_graph_after_post_transform_block_scoping() {
+        for dce in [false, true] {
+            SEMANTIC_REBUILDS.set(0);
+            let result = transform(
+                "{ using Promise = disposable; sink(Promise); } globalThis.result = (async () => 42)();".into(),
+                "input.js".into(),
+                NativePreflightOptions {
+                    explicit_resource_management: Some(true),
+                    async_functions: Some(true),
+                    block_scoping: Some(true),
+                    helpers_mode: Some("inline".into()),
+                    dead_code_elimination: Some(dce),
+                    ..Default::default()
+                },
+            ).unwrap();
+            assert_eq!(result.status, "complete", "{:?}", result.reason);
+            // One build plans block scoping for lowered using declarations.
+            // DCE's own analysis is outside this preflight refresh counter.
+            assert_eq!(
+                SEMANTIC_REBUILDS.get(),
+                1 + usize::from(!dce || force_semantic_rebuild()),
+                "DCE enabled = {dce}"
+            );
+        }
+    }
+
+    #[test]
+    fn helper_protection_reuses_dce_ids_for_surviving_bindings() {
+        for (source, renamed) in [
+            (
+                "export async function f(Promise) { return Promise; }",
+                false,
+            ),
+            ("const Promise = 0; export const f = async () => 42;", false),
+            (
+                "const Promise = value; export const f = async () => Promise;",
+                true,
+            ),
+            (
+                "if (false) { var dead = 1; } const Promise = value; export const f = async () => Promise;",
+                true,
+            ),
+            (
+                "while (false) { var dead = 1; } const Promise = value; export const f = async () => Promise;",
+                true,
+            ),
+        ] {
+            for folding in [false, true] {
+                SEMANTIC_REBUILDS.set(0);
+                let result = transform(
+                    source.into(),
+                    "input.mjs".into(),
+                    NativePreflightOptions {
+                        async_functions: Some(true),
+                        helpers_mode: Some("inline".into()),
+                        dead_code_elimination: Some(true),
+                        constant_folding: Some(folding),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+                assert_eq!(result.status, "complete", "{source}");
+                let code = result.code.unwrap();
+                assert_eq!(code.contains("const _Promise"), renamed, "{code}");
+                assert!(!code.contains("const Promise = 0"), "{code}");
+                assert!(!code.contains("while (false)"), "{code}");
+                assert_eq!(
+                    SEMANTIC_REBUILDS.get(),
+                    usize::from(force_semantic_rebuild()),
+                    "{source}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn scoping_requires_the_selected_class_object_or_export_feature() {
+        let mut options = NativePreflightOptions {
+            block_scoping: Some(true),
+            object_rest_spread: Some(true),
+            class_properties: Some(true),
+            export_namespace_from: Some(true),
+            typescript: Some("strip".into()),
+            ..Default::default()
+        };
+        for source in [
+            "const {x} = obj;",
+            "({x} = obj);",
+            "const [x, ...xs] = items;",
+            "[...items]; f(...items); new C(...items);",
+            "class C { static method() {} }",
+            "class C { static {} }",
+            "export * from 'mod';",
+        ] {
+            assert!(!needs_scoping(source, &options), "{source}");
+        }
+        for source in [
+            "const {x: {...rest}} = obj;",
+            "({x, ...rest} = obj);",
+            "fn({...obj});",
+            "class C { x; }",
+            "class C { static #x; }",
+            "class C { #method() {} }",
+            "export * as ns from 'mod';",
+        ] {
+            assert!(needs_scoping(source, &options), "{source}");
+        }
+        options.class_properties = None;
+        options.class_static_block = Some(true);
+        assert!(needs_scoping("class C { static {} }", &options));
+        assert!(!needs_scoping("class C { static x; }", &options));
+        options.private_methods = Some(true);
+        options.private_property_in_object = Some(true);
+        assert!(!needs_scoping("class C { method() {} }", &options));
+        assert!(needs_scoping("class C { #method() {} }", &options));
+        assert!(needs_scoping(
+            "class C { #x; has(o) { return #x in o; } }",
+            &options
+        ));
+    }
+
     #[test]
     fn class_semantics_are_reused_until_another_rewrite() {
         for (source, expected) in [
@@ -3111,6 +3603,50 @@ mod tests {
             assert_eq!(result.status, "complete", "{:?}", result.reason);
             assert_eq!(FUSED_REFRESHES.with(std::cell::Cell::get), expected);
         }
+    }
+
+    #[test]
+    fn block_scoping_checks_live_downstream_syntax() {
+        let options = NativePreflightOptions {
+            block_scoping: Some(true),
+            async_functions: Some(true),
+            async_generator_functions: Some(true),
+            optional_chaining: Some(true),
+            ..Default::default()
+        };
+        for (source, expected) in [
+            ("{ let x = value; sink(x); } // async () => 0", false),
+            ("{ let x = value; sink(x); } async function f() {}", true),
+            ("{ let x = value; sink(x); } const f = async () => 0;", true),
+            ("async function* f() {}", true),
+            ("for await (const x of xs) {}", true),
+            ("{ let x = value; sink(x?.y); }", true),
+        ] {
+            assert_eq!(needs_scoping(source, &options), expected, "{source}");
+        }
+    }
+
+    #[test]
+    fn regexp_rebuild_requires_a_matching_downstream_transform() {
+        let mut options = NativePreflightOptions {
+            block_scoping: Some(true),
+            async_functions: Some(true),
+            ..Default::default()
+        };
+        let ordinary = "const pattern = /needle/; { let x = value; sink(x); }";
+        assert!(!needs_scoping(ordinary, &options));
+        assert!(!needs_scoping("/needle/y;", &options));
+        options.regexp_sticky = Some(true);
+        assert!(needs_scoping("/needle/y;", &options));
+        assert!(!needs_scoping("/needle/s;", &options));
+        options.regexp_dot_all = Some(true);
+        options.regexp_unicode_property_escapes = Some(true);
+        assert!(needs_scoping("/./s;", &options));
+        assert!(needs_scoping(r"/\p{L}/u;", &options));
+        assert!(!needs_scoping("/needle/u;", &options));
+        options.regexp_unicode = Some(true);
+        assert!(needs_scoping("/needle/u;", &options));
+        assert!(!needs_scoping(ordinary, &options));
     }
 
     #[test]
@@ -3156,6 +3692,84 @@ mod tests {
         edit::{EditCommand, EditKind, MappingPolicy, build},
         sourcemap::{compose, compose_layer_chain, render},
     };
+
+    #[test]
+    fn generated_helper_ownership_survives_reference_id_reuse() {
+        // The authored and generated calls have identical names. Move the
+        // generated call in front and make every source location coincide.
+        let source = "babelHelpers.asyncToGenerator(7); async () => value;";
+        for inline in [false, true] {
+            let allocator = Allocator::default();
+            let mut parsed = Parser::new(&allocator, source, SourceType::cjs()).parse();
+            assert!(parsed.diagnostics.is_empty());
+            let built = SemanticBuilder::new().build(&parsed.program);
+            let mut options = TransformOptions::default();
+            options.helper_loader.mode = HelperLoaderMode::External;
+            options.env.es2017.async_to_generator = true;
+            let transformed = Transformer::new(&allocator, Path::new("input.js"), &options)
+                .build_with_scoping(built.semantic.into_scoping(), &mut parsed.program);
+            assert!(transformed.diagnostics.is_empty());
+            let references = transformed
+                .external_helper_references
+                .into_iter()
+                .collect::<FxHashSet<_>>();
+            assert_eq!(references.len(), 1);
+
+            fn object(program: &Program<'_>, index: usize) -> (Address, oxc_semantic::ReferenceId) {
+                let Statement::ExpressionStatement(statement) = &program.body[index] else {
+                    panic!()
+                };
+                let Expression::CallExpression(call) = &statement.expression else {
+                    panic!()
+                };
+                let Expression::StaticMemberExpression(member) = &call.callee else {
+                    panic!()
+                };
+                let Expression::Identifier(id) = &member.object else {
+                    panic!()
+                };
+                (member.object.address(), id.reference_id())
+            }
+            let (generated, before) = object(&parsed.program, 1);
+            assert!(references.contains(&generated));
+            parsed.program.body.swap(0, 1);
+            SyntheticSpanZeroer.visit_program(&mut parsed.program);
+            let rebuilt = SemanticBuilder::new().build(&parsed.program);
+            assert!(rebuilt.diagnostics.is_empty());
+            let (same_object, after) = object(&parsed.program, 0);
+            assert_eq!(same_object, generated);
+            assert_ne!(before, after);
+            assert_eq!(
+                object(&parsed.program, 1).1,
+                before,
+                "the authored call must reuse the old ID"
+            );
+
+            if inline {
+                InlineHelperRenamer {
+                    references: &references,
+                    binding: "owned",
+                }
+                .visit_program(&mut parsed.program);
+            } else {
+                MixedHelperReferenceRewriter {
+                    references: &references,
+                    allocator: &allocator,
+                    fallback: None,
+                    replacements: &[("asyncToGenerator", Some("owned".into()))],
+                }
+                .visit_program(&mut parsed.program);
+            }
+            let code = Codegen::new().build(&parsed.program).code;
+            assert!(code.contains("babelHelpers.asyncToGenerator(7)"), "{code}");
+            let callee = if inline {
+                "owned.asyncToGenerator("
+            } else {
+                "owned("
+            };
+            assert!(code.contains(callee), "{code}");
+        }
+    }
 
     #[test]
     fn loose_rest_completion_preserves_user_nodes_across_source_anchors() {

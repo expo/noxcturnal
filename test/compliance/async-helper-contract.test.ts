@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, test } from 'vitest';
 import { compile } from './runtime';
 
@@ -286,5 +287,77 @@ test.each(['inline', 'runtime'] as const)(
     });
     expect(code).not.toMatch(/async\s*\(/);
     expect(await observe(code)).toBe(true);
+  },
+);
+
+test('one native phase binds the runtime helper for an async destructured arrow', async () => {
+  const code = compile('module.exports = async ({x}) => x', {
+    helpers: { mode: 'runtime', version: '7.23.9' },
+    injectedDependencies: 'require',
+    compact: true,
+    comments: false,
+    transforms: {
+      blockScoping: true,
+      classes: true,
+      destructuring: true,
+      parameters: true,
+      asyncFunctions: true,
+      asyncGeneratorFunctions: true,
+      objectRestSpread: { loose: true, useBuiltIns: true },
+    },
+  });
+  expect(code).toContain('@babel/runtime/helpers/asyncToGenerator');
+  const module = { exports: {} };
+  runInNewContext(code, { module, require });
+  const read = module.exports as (input: { x: number }) => Promise<number>;
+  await expect(read({ x: 42 })).resolves.toBe(42);
+});
+
+test('inline async lowering preserves authored helper calls across block scoping', async () => {
+  const code = compile(
+    `const babelHelpers = { asyncToGenerator: x => x + 1 };
+     module.exports = async ({x}) => babelHelpers.asyncToGenerator(x);`,
+    {
+      transforms: {
+        parameters: true,
+        destructuring: true,
+        blockScoping: true,
+        asyncFunctions: true,
+      },
+      helpers: { mode: 'inline' },
+    },
+  );
+  const module = { exports: {} };
+  runInNewContext(code, { module });
+  const read = module.exports as (input: { x: number }) => Promise<number>;
+  await expect(read({ x: 42 })).resolves.toBe(43);
+});
+
+test.each([false, true])(
+  'for-await validates only generated iterator calls, refresh=%s',
+  async refresh => {
+    const code = compile(
+      `const _iterator = { next: () => 7, return: () => 8 };
+     const _iteratorResult = value => value + 1;
+     async function read() {
+       const calls = [await _iterator.next(), await _iterator.return(), _iteratorResult(8)];
+       const source = { [Symbol.asyncIterator]() { return { next: () => 1 }; } };
+       try {
+         for await (const item of source) { calls.push(item); break; }
+       } catch (error) {
+         calls.push(error.name);
+       }
+       return calls;
+     }
+     globalThis.result = read();`,
+      {
+        transforms: { asyncFunctions: true, asyncGeneratorFunctions: true, blockScoping: true },
+        helpers: { mode: 'runtime', version: '7.23.9' },
+        reactRefresh: refresh ? {} : undefined,
+        optimize: { deadCodeElimination: true },
+      },
+    );
+    expect(code).not.toMatch(/for\s+await/);
+    expect(await observe(code)).toEqual([7, 8, 9, 'TypeError']);
   },
 );

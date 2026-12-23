@@ -247,3 +247,36 @@ test('resolved eval calls follow ordinary converted-arrow behavior', () => {
   // Converted functions expose their own call arguments to direct eval.
   expect(runInNewContext(compile(source, { transforms: { parameters: true } }))).toBe(9);
 });
+
+test.each([false, true])(
+  'live arguments and loop bindings survive async lowering, DCE=%s',
+  async deadCodeElimination => {
+    const source = `function read() {
+    const callbacks = [];
+    for (const {x} of [{x: 1}, {x: 2}]) {
+      callbacks.push(async ({y} = {y: arguments[0]}) => {
+        await 0;
+        return [x, y, arguments[0], (function () { return arguments[0]; })(x + 10)];
+      });
+    }
+    arguments = [7];
+    return Promise.all(callbacks.map(callback => callback()));
+  }
+  globalThis.result = read(9);`;
+    const code = compile(source, {
+      transforms: {
+        asyncFunctions: true,
+        parameters: true,
+        forOf: true,
+        destructuring: true,
+        blockScoping: true,
+      },
+      optimize: { deadCodeElimination },
+    });
+    expect(code).not.toMatch(/\basync\s*\(|\bfor\s*\(const/);
+    await expect(runInNewContext(code)).resolves.toEqual([
+      [1, 7, 7, 11],
+      [2, 7, 7, 12],
+    ]);
+  },
+);

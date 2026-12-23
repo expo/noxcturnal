@@ -390,3 +390,542 @@ globalThis.result = (async () => 42)();`,
     expect(await context.result).toBe(42);
   },
 );
+
+test('block scoping protects inline helpers from globals hoisted out of a block', async () => {
+  const code = compile(
+    `{ const Promise = null; globalThis.saved = Promise; }
+     globalThis.result = (async () => 42)();`,
+    { transforms: { asyncFunctions: true, blockScoping: true } },
+  );
+  expect(code).not.toContain('const Promise');
+  const context = { saved: undefined, result: undefined };
+  runInNewContext(code, context);
+  expect(context.saved).toBeNull();
+  await expect(context.result).resolves.toBe(42);
+});
+
+test.each(['7.23.9', '7.29.7'])(
+  'authored require survives async parameter lowering with runtime %s',
+  async version => {
+    const code = compile(
+      `function require() { return 'authored'; }
+     globalThis.result = (async ({x}) => [x, require()])({x: 42});`,
+      {
+        helpers: { mode: 'runtime', version },
+        injectedDependencies: 'require',
+        transforms: {
+          parameters: true,
+          destructuring: true,
+          asyncFunctions: true,
+          blockScoping: true,
+        },
+      },
+    );
+    const context = { require, result: undefined };
+    runInNewContext(code, context);
+    await expect(context.result).resolves.toEqual([42, 'authored']);
+  },
+);
+
+test('DCE preserves generated and authored require calls in deferred async lowering', async () => {
+  const code = compile(
+    `function require() { return 'authored'; }
+     async function read() { return [<View/>, require()]; }
+     globalThis.result = read();`,
+    {
+      helpers: { mode: 'runtime', version: '7.29.7' },
+      injectedDependencies: 'require',
+      jsx: 'automatic',
+      reactRefresh: {},
+      transforms: { asyncFunctions: true },
+      optimize: { deadCodeElimination: true },
+    },
+    'input.jsx',
+  );
+  const context = {
+    View: 'View',
+    require: (name: string) => (name === 'react/jsx-runtime' ? { jsx: () => 42 } : require(name)),
+    result: undefined,
+  };
+  runInNewContext(code, context);
+  await expect(context.result).resolves.toEqual([42, 'authored']);
+});
+
+test('dead code elimination preserves the authored argument of an inline spread helper', () => {
+  const code = compile('const source = {x: 42}; globalThis.result = {...source}.x;', {
+    helpers: { mode: 'inline' },
+    transforms: { objectRestSpread: { loose: false, useBuiltIns: false } },
+    optimize: { deadCodeElimination: true },
+  });
+  expect(code).toContain('.objectSpread2(');
+  const context = { result: undefined };
+  runInNewContext(code, context);
+  expect(context.result).toBe(42);
+});
+
+test('block scoping preserves the inline disposal fallback for older runtimes', () => {
+  const code = compile(
+    `{
+      using resource = {
+        [Symbol.dispose || Symbol.for('Symbol.dispose')]() { globalThis.disposed = true; }
+      };
+    }`,
+    {
+      helpers: { mode: 'runtime', version: '7.0.0' },
+      transforms: { explicitResourceManagement: true, blockScoping: true },
+    },
+  );
+  expect(code).not.toContain('require(');
+  const context = { Symbol, disposed: false };
+  runInNewContext(code, context);
+  expect(context.disposed).toBe(true);
+});
+
+// A successful parse alone misses stale IDs that silently redirect an argument.
+// Keep the result local in ESM so concurrent cases never share a global observation.
+const helperPrograms = [
+  {
+    name: 'destructured async arrow',
+    source: 'result = (async ({x}) => x)({x: 42});',
+    transforms: { asyncFunctions: true, parameters: true, destructuring: true },
+    syntax: /\basync\s*\(/,
+  },
+  {
+    name: 'delegating async generator',
+    source: `async function* values() { yield* [await 42]; }
+      result = values().next().then(item => item.value);`,
+    transforms: { asyncFunctions: true, asyncGeneratorFunctions: true },
+    syntax: /async\s+function\s*\*/,
+  },
+  {
+    name: 'async iterator',
+    source: 'result = (async () => { for await (const value of [42]) return value; })();',
+    transforms: { asyncFunctions: true, asyncGeneratorFunctions: true },
+    syntax: /for\s+await/,
+  },
+  {
+    name: 'resource disposal',
+    source: `{
+      using resource = {
+        [Symbol.dispose || Symbol.for('Symbol.dispose')]() { result = 42; }
+      };
+    }`,
+    transforms: { explicitResourceManagement: true },
+    syntax: /using\s+resource/,
+  },
+  {
+    name: 'loose rest in a parameter',
+    source: `function read({x, ...rest}) { return rest.y; }
+      result = read({x: 1, y: 42});`,
+    transforms: { objectRestSpread: { loose: true, useBuiltIns: true } },
+    syntax: /\.\.\.rest/,
+  },
+  {
+    name: 'object spread',
+    source: 'const source = {x: 42}; result = {...source}.x;',
+    transforms: { objectRestSpread: { loose: false, useBuiltIns: false } },
+    syntax: /\.\.\.source/,
+  },
+  {
+    name: 'private field',
+    source: 'class box { #x = 42; read() { return this.#x; } } result = new box().read();',
+    transforms: { classProperties: { loose: false }, privateMethods: true },
+    syntax: /#x\b/,
+  },
+  {
+    name: 'loose private method',
+    source:
+      'class box { #m() { return 42; } read() { return this.#m(); } } result = new box().read();',
+    transforms: { classProperties: { loose: true }, privateMethods: true },
+    syntax: /#m\b/,
+  },
+  {
+    name: 'private field in a destructured async arrow',
+    source: `result = (async ({x}) => {
+      class box { #y = x; read() { return this.#y; } }
+      return new box().read();
+    })({x: 42});`,
+    transforms: {
+      asyncFunctions: true,
+      parameters: true,
+      destructuring: true,
+      classProperties: { loose: false },
+      privateMethods: true,
+    },
+    syntax: /#y\b|\basync\s*\(/,
+  },
+] satisfies {
+  name: string;
+  source: string;
+  transforms: PreflightPlan['transforms'];
+  syntax: RegExp;
+}[];
+
+// 7.0.0 exercises inline fallback, 7.23.9 the mixed loader, and 7.29.7 direct runtime bindings.
+describe.each(['inline', '7.0.0', '7.23.9', '7.29.7'] as const)(
+  'helper identity with %s',
+  version => {
+    for (const injectedDependencies of ['require', 'import'] as const)
+      for (const blockScoping of [false, true])
+        for (const deadCodeElimination of [false, true])
+          for (const refresh of [false, true]) {
+            const label = `${injectedDependencies}, blockScoping=${blockScoping}, DCE=${deadCodeElimination}, refresh=${refresh}`;
+            test.each(helperPrograms)(`$name, ${label}`, async ({ source, transforms, syntax }) => {
+              const esm = injectedDependencies === 'import';
+              const code = compile(
+                `let result;
+               ${source}
+               ${esm ? 'export { result };' : 'globalThis.observed = result;'}`,
+                {
+                  helpers: version === 'inline' ? { mode: 'inline' } : { mode: 'runtime', version },
+                  injectedDependencies,
+                  transforms: { ...transforms, blockScoping },
+                  reactRefresh: refresh ? {} : undefined,
+                  optimize: deadCodeElimination
+                    ? { constantFolding: true, deadCodeElimination }
+                    : undefined,
+                },
+                esm ? 'input.mjs' : 'input.js',
+              );
+              expect(code).not.toMatch(syntax);
+              if (esm) {
+                expect(code).not.toMatch(/\brequire\(/);
+                const module = await importCode(moduleImports(code));
+                expect(await module.result).toBe(42);
+              } else {
+                const context = { require, Symbol, observed: undefined };
+                runInNewContext(code, context);
+                expect(await context.observed).toBe(42);
+              }
+            });
+          }
+  },
+);
+
+test.each(['inline', 'runtime'] as const)(
+  'decorator and async helper ownership across a TypeScript prepass, %s',
+  async mode => {
+    const code = compile(
+      `const babelHelpers = { decorate: () => 'authored', asyncToGenerator: () => 42 };
+     function mark(target: any) { target.marked = true; }
+     @mark class Example {
+       async read({x}: {x: number}) { return [Example.marked, babelHelpers.decorate(), x]; }
+     }
+     globalThis.result = new Example().read({x: babelHelpers.asyncToGenerator()});`,
+      {
+        typescript: 'strip',
+        transforms: {
+          legacyDecorators: true,
+          parameters: true,
+          destructuring: true,
+          asyncFunctions: true,
+          blockScoping: true,
+        },
+        helpers: { mode, version: '7.23.9' },
+        injectedDependencies: 'require',
+        optimize: { deadCodeElimination: true },
+      },
+      'input.ts',
+    );
+    expect(code).not.toMatch(/@mark|async\s+read/);
+    const context = { require, result: undefined };
+    runInNewContext(code, context);
+    await expect(context.result).resolves.toEqual([true, 'authored', 42]);
+  },
+);
+
+test.each(['7.23.9', '7.29.7'])(
+  'hoisted loader collisions preserve direct eval closures, runtime %s',
+  async version => {
+    for (const deadCodeElimination of [false, true]) {
+      const code = compile(
+        `{
+          let before = 40, require = () => before + 2, after = require.name;
+          globalThis.read = () => (eval)('require()');
+          globalThis.inferred = after;
+        }
+        globalThis.result = (async () => 42)();`,
+        {
+          transforms: { asyncFunctions: true, blockScoping: true },
+          helpers: { mode: 'runtime', version },
+          injectedDependencies: 'require',
+          optimize: { deadCodeElimination },
+        },
+        'input.cjs',
+      );
+      expect(code).not.toMatch(/\blet\b|\basync\s*\(/);
+      const context = { result: undefined, inferred: undefined, read: () => 0 };
+      new Function('globalThis', 'require', code)(context, require);
+      await expect(context.result).resolves.toBe(42);
+      expect(context.inferred).toBe('require');
+      expect(context.read()).toBe(42);
+    }
+  },
+);
+
+test.each(['() => 1', 'function () {}', 'class {}'])(
+  'hoisted helper collisions preserve the inferred name of %s',
+  async initializer => {
+    const code = compile(
+      `{ const require = ${initializer}; globalThis.inferred = require.name; }
+       globalThis.result = (async () => 42)();`,
+      {
+        helpers: { mode: 'runtime', version: '7.23.9' },
+        injectedDependencies: 'require',
+        transforms: { asyncFunctions: true, blockScoping: true },
+      },
+    );
+    expect(code).not.toContain('const require');
+    expect(code).not.toContain('catch');
+    const context = { require, inferred: undefined, result: undefined };
+    runInNewContext(code, context);
+    expect(context.inferred).toBe('require');
+    await expect(context.result).resolves.toBe(42);
+  },
+);
+
+test.each([false, true])(
+  'a lowered using binding cannot capture an async helper global, DCE %s',
+  async deadCodeElimination => {
+    const code = compile(
+      `{ using Promise = null; globalThis.saved = Promise; }
+     globalThis.result = (async () => 42)();`,
+      {
+        optimize: { deadCodeElimination },
+        transforms: { explicitResourceManagement: true, asyncFunctions: true, blockScoping: true },
+        helpers: { mode: 'inline' },
+      },
+    );
+    const context = { saved: undefined, result: undefined };
+    runInNewContext(code, context);
+    expect(context.saved).toBeNull();
+    await expect(context.result).resolves.toBe(42);
+  },
+);
+
+test.each([false, true])(
+  'a block-local TypeScript enum cannot capture an inline async helper global, DCE %s',
+  async deadCodeElimination => {
+    const code = compile(
+      `{ enum Promise { X } globalThis.saved = Promise.X; }
+     globalThis.result = (async () => 42)();`,
+      {
+        optimize: { deadCodeElimination },
+        typescript: 'strip',
+        transforms: { asyncFunctions: true, blockScoping: true },
+        helpers: { mode: 'inline' },
+      },
+      'input.ts',
+    );
+    expect(code).not.toMatch(/\benum\b|\blet Promise\b/);
+    const context = { saved: undefined, result: undefined };
+    runInNewContext(code, context);
+    expect(context.saved).toBe(0);
+    await expect(context.result).resolves.toBe(42);
+  },
+);
+
+test('a with environment can still intercept a hoisted loader binding', async () => {
+  const code = compile(
+    `{ let require = () => 'authored';
+       with ({require: () => 'dynamic'}) { globalThis.read = () => require(); }
+     }
+     globalThis.result = (async () => 42)();`,
+    {
+      helpers: { mode: 'runtime', version: '7.29.7' },
+      injectedDependencies: 'require',
+      transforms: { asyncFunctions: true, blockScoping: true },
+    },
+    'input.cjs',
+  );
+  const context = { require, read: () => '', result: undefined };
+  runInNewContext(code, context);
+  expect(context.read()).toBe('dynamic');
+  await expect(context.result).resolves.toBe(42);
+});
+
+test('assignments preserve inferred names and live references after a helper rename', async () => {
+  const code = compile(
+    `{ let Promise;
+       Promise = function () { return Promise; };
+       globalThis.saved = Promise;
+       Promise = 9;
+     }
+     globalThis.result = (async () => 42)();`,
+    { transforms: { asyncFunctions: true, blockScoping: true }, helpers: { mode: 'inline' } },
+  );
+  const context = { saved: () => 0, result: undefined };
+  runInNewContext(code, context);
+  expect(context.saved.name).toBe('Promise');
+  expect(context.saved()).toBe(9);
+  await expect(context.result).resolves.toBe(42);
+});
+
+test.each(['inline', '7.23.9', '7.29.7'])(
+  'helper protection preserves shorthand assignment keys and defaults, %s',
+  async version => {
+    const name = version === 'inline' ? 'Promise' : 'require';
+    const code = compile(
+      `{
+        let ${name}, calls = 0;
+        const source = {${name}: 42, _${name}: 7};
+        ({${name}} = source);
+        const first = ${name};
+        ({nested: {${name} = ++calls}} = {nested: source});
+        const second = ${name};
+        ({${name} = ++calls} = {});
+        globalThis.observed = [first, second, ${name}, calls];
+      }
+      globalThis.result = (async () => 42)();`,
+      {
+        helpers: version === 'inline' ? { mode: 'inline' } : { mode: 'runtime', version },
+        injectedDependencies: 'require',
+        transforms: { asyncFunctions: true, blockScoping: true },
+      },
+    );
+    const context = { require, observed: undefined, result: undefined };
+    runInNewContext(code, context);
+    expect(context.observed).toEqual([42, 42, 1, 1]);
+    await expect(context.result).resolves.toBe(42);
+  },
+);
+
+test.each([
+  'let [require = () => 42] = []',
+  'let {require = function () {}} = {}',
+  'let {nested: {key: require = class {}}} = {nested: {}}',
+  'let require; [require = function () {}] = []',
+  'let require; ({require = () => 42} = {})',
+  'let require; ({key: require = class {}} = {})',
+])('helper protection preserves inferred names in %s', async declaration => {
+  const code = compile(
+    `{ ${declaration}; globalThis.inferred = require.name; }
+     globalThis.result = (async () => 42)();`,
+    {
+      helpers: { mode: 'runtime', version: '7.23.9' },
+      injectedDependencies: 'require',
+      transforms: { asyncFunctions: true, blockScoping: true },
+      optimize: { deadCodeElimination: true },
+    },
+  );
+  const context = { require, inferred: undefined, result: undefined };
+  runInNewContext(code, context);
+  expect(context.inferred).toBe('require');
+  await expect(context.result).resolves.toBe(42);
+});
+
+const dynamicLoaderCases = [
+  {
+    name: 'direct eval and delayed loader reads in one loop',
+    source: `for (let require = 0; require < 2; require++) {
+      reads.push(() => eval('require'));
+      eval('var observed = 42');
+    }
+    reads.push(() => observed);`,
+    expected: [0, 1, 42],
+  },
+  {
+    name: 'classic loop iterations',
+    source: `for (let require = 0; require < 3; require++) {
+      reads.push(() => eval('require'));
+    }`,
+    expected: [0, 1, 2],
+  },
+  {
+    name: 'for-of closures with labelled continue',
+    source: `outer: for (const require of [() => 1, null, () => 3]) {
+      if (!require) continue outer;
+      reads.push(() => (eval)('require()'));
+    }`,
+    expected: [1, 3],
+  },
+  {
+    name: 'for-in closures',
+    source: `for (const require in {a: 1, b: 2}) reads.push(() => eval('require'));`,
+    expected: ['a', 'b'],
+  },
+  {
+    name: 'a shared switch scope across case fallthrough',
+    source: `switch (globalThis.which) {
+      case 1: const require = () => 42;
+      case 2: reads.push(() => eval('require()')); break;
+    }`,
+    expected: [42],
+  },
+  {
+    name: 'a switch discriminant outside the case scope',
+    source: `switch (typeof require) {
+      case 'function': let require = 42; reads.push(() => eval('require')); break;
+    }`,
+    expected: [42],
+  },
+  {
+    name: 'destructured siblings and ordered defaults',
+    source: `{
+      const {x: require = () => 42, y = require()} = {};
+      reads.push(() => eval('require()'), () => y);
+    }
+    {
+      let [require] = [() => 7];
+      reads.push(() => eval('require()'));
+    }`,
+    expected: [42, 42, 7],
+  },
+  {
+    name: 'direct calls in the original variable environment',
+    source: `outer: for (let require = 0; require < 2; require++) {
+      eval('var observed = require');
+      continue outer;
+    }
+    reads.push(() => observed);`,
+    expected: [1],
+  },
+  {
+    name: 'direct calls in for-of and for-in bodies',
+    source: `for (const require of [42]) {
+      const n = eval('require');
+      reads.push(() => n);
+    }
+    for (const require in {key: 1}) {
+      const key = eval('require');
+      reads.push(() => key);
+    }`,
+    expected: [42, 'key'],
+  },
+];
+
+describe.each([false, true])('dynamic helper collisions, Snackager transforms=%s', snack => {
+  test.each(dynamicLoaderCases)('$name', async ({ source, expected }) => {
+    const code = compile(
+      `const reads = [];
+       ${source}
+       globalThis.values = reads.map(read => read());
+       globalThis.result = (async () => 42)();`,
+      {
+        helpers: { mode: 'runtime', version: '7.23.9' },
+        injectedDependencies: 'require',
+        compact: snack,
+        comments: false,
+        transforms: {
+          asyncFunctions: true,
+          blockScoping: true,
+          ...(snack
+            ? {
+                classes: true,
+                parameters: true,
+                destructuring: true,
+                asyncGeneratorFunctions: true,
+                objectRestSpread: { loose: true, useBuiltIns: true },
+              }
+            : {}),
+        },
+      },
+      'input.cjs',
+    );
+    expect(code).not.toMatch(/\b(?:const|let) require\b|\basync\s*\(/);
+    const context = { require, which: 1, values: undefined, result: undefined };
+    runInNewContext(code, context, { timeout: 1000 });
+    expect(context.values).toEqual(expected);
+    await expect(context.result).resolves.toBe(42);
+  });
+});
