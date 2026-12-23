@@ -49,7 +49,6 @@ use oxc_ast::ast::*;
 use oxc_regular_expression::{
     RegexUnsupportedPatterns, has_unsupported_regular_expression_pattern,
 };
-use oxc_semantic::ReferenceFlags;
 use oxc_span::SPAN;
 use oxc_str::static_ident;
 use oxc_traverse::Traverse;
@@ -160,12 +159,8 @@ impl<'a> RegExp {
             }
         }
 
-        let callee = {
-            let regexp = static_ident!("RegExp");
-            let symbol_id = ctx.scoping().find_binding(ctx.current_scope_id(), regexp);
-            ctx.create_ident_expr(SPAN, regexp, symbol_id, ReferenceFlags::read())
-        };
-
+        let callee =
+            crate::context::intrinsic(static_ident!("RegExp"), ctx).create_read_expression(ctx);
         let arguments = [
             Argument::new_string_literal(SPAN, pattern_text, None, ctx),
             Argument::new_string_literal(

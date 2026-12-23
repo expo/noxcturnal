@@ -929,3 +929,33 @@ describe.each([false, true])('dynamic helper collisions, Snackager transforms=%s
     await expect(context.result).resolves.toBe(42);
   });
 });
+
+test.each([false, true])(
+  'helper isolation preserves class initialization timing with DCE %s',
+  async deadCodeElimination => {
+    const source = `
+    try { globalThis.before = typeof Promise; } catch (error) { globalThis.before = error.name; }
+    class Promise {}
+    globalThis.result = (async () => [globalThis.before, Promise.name])();
+  `;
+    const code = compile(source, {
+      transforms: { blockScoping: true, asyncFunctions: true },
+      optimize: { deadCodeElimination },
+    });
+    expect(code).not.toMatch(/\b(?:async|let|const)\b/);
+    await expect(runInNewContext(code)).resolves.toEqual(['ReferenceError', 'Promise']);
+  },
+);
+
+test('bare script vars retain their value before declaration and after assignment', async () => {
+  const code = compile(
+    `
+    globalThis.before = Promise === globalThis.Promise;
+    Promise = 42;
+    var Promise;
+    globalThis.result = (async () => [globalThis.before, Promise])();
+  `,
+    { transforms: { asyncFunctions: true, blockScoping: true } },
+  );
+  await expect(runInNewContext(code)).resolves.toEqual([true, 42]);
+});

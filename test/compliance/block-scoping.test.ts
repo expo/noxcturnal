@@ -9,6 +9,69 @@ import { nativePreflightOptions } from '../../js/native/binding';
 // too so each expected value is independently grounded in JavaScript semantics.
 const cases = [
   {
+    name: 'initializer closures and mixed eval keep distinct loop environments',
+    source: `
+      let init;
+      for (let i = (init = () => i, 0); i < 1; i++) {
+        (() => eval('i'))();
+        eval('var observed = 42');
+      }
+      globalThis.result = [init(), typeof observed];
+    `,
+    expected: [0, 'number'],
+  },
+  {
+    name: 'labelled continue targets the loop after a captured initializer',
+    source: `
+      let init;
+      const reads = [];
+      outer: inner: for (let i = (init = () => i, 0); i < 2; i++) {
+        reads.push(() => eval('i'));
+        eval('var observed = 42');
+        continue outer;
+      }
+      globalThis.result = [init(), observed, reads.map(read => read())];
+    `,
+    expected: [0, 42, [0, 1]],
+  },
+  {
+    name: 'a switch temporary does not name an anonymous discriminant',
+    source: `
+      var require = 42;
+      switch (class { static { globalThis.result = this.name; } }) {
+        default: let require = 1; with ({}) { globalThis.saved = require; }
+      }
+      [globalThis.result, globalThis.saved];
+    `,
+    expected: ['', 1],
+  },
+  {
+    name: 'an enclosing with cannot observe a synthetic switch binding',
+    source: `
+      var require = 42;
+      const records = [];
+      const p = new Proxy({}, { has(o, k) { records.push(k); return false; } });
+      with (p) {
+        switch (1) { default: let require = 1; globalThis.saved = require; }
+      }
+      [records, globalThis.saved];
+    `,
+    expected: [['globalThis'], 1],
+  },
+  {
+    name: 'the switch discriminant can throw before entering the case scope',
+    source: `
+      var value = 42;
+      try {
+        switch ((() => { throw value; })()) {
+          default: let value = 1; with ({}) { globalThis.saved = value; }
+        }
+      } catch (error) { globalThis.result = error; }
+      [globalThis.result, globalThis.saved];
+    `,
+    expected: [42, undefined],
+  },
+  {
     name: 'a direct eval beside a closure still declares vars in its containing function',
     source: `
       function run() {

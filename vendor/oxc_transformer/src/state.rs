@@ -17,6 +17,7 @@ use crate::{
 
 pub struct TransformState<'a> {
     errors: Vec<OxcDiagnostic>,
+    pub intrinsic_aliases: Vec<(&'static str, oxc_traverse::MaybeBoundIdentifier<'a>)>,
     pub generated_async_iterators: Vec<oxc_semantic::SymbolId>,
 
     /// <https://babeljs.io/docs/options#filename>
@@ -56,6 +57,7 @@ impl Default for TransformState<'_> {
     fn default() -> Self {
         Self {
             errors: vec![],
+            intrinsic_aliases: Vec::new(),
             generated_async_iterators: Vec::new(),
             filename: String::from("unknown"),
             source_path: PathBuf::new(),
@@ -82,6 +84,7 @@ impl TransformState<'_> {
 
         Self {
             errors: vec![],
+            intrinsic_aliases: Vec::new(),
             generated_async_iterators: Vec::new(),
             filename,
             source_path: source_path.to_path_buf(),

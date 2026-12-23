@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { compile, importCode } from './runtime';
+import { compile, execute, importCode } from './runtime';
 import { createRequire } from 'node:module';
 
 describe('typescript expression erasure', () => {
@@ -420,3 +420,21 @@ describe('typescript parameter properties after nested super', () => {
     );
   }
 });
+
+test.each([false, true])(
+  'folded enum constants avoid local names with block scoping %s',
+  blockScoping => {
+    const context = execute(
+      `
+    const Infinity = 42;
+    const NaN = 7;
+    enum E { value = 1 / 0, nan = 0 / 0 }
+    globalThis.result = [Infinity, E.value, NaN, E.nan];
+  `,
+      { typescript: 'strip', transforms: { blockScoping } },
+      {},
+      'input.ts',
+    );
+    expect(context.result).toEqual([42, Infinity, 7, NaN]);
+  },
+);

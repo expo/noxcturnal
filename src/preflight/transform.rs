@@ -1126,7 +1126,11 @@ fn transform_with_function_map(
                 return Ok(fatal("parameters-postcondition-failed", [] as [String; 0]));
             }
         }
-        let mut dynamic_bindings = FxHashSet::default();
+        let mut origins = BindingOrigins {
+            block_scoping: options.block_scoping == Some(true),
+            script: !input_is_module && options.optimization_module_context != Some(true),
+            ..BindingOrigins::default()
+        };
         let mut block_scoping_invalidated = false;
         if had_block_scoping_syntax {
             // Plan block scoping from the AST after Parameters, ForOf, and
@@ -1176,17 +1180,18 @@ fn transform_with_function_map(
                     Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
                 }
             };
-            let added_scopes = plan.prepare_dynamic_bindings(allocator, &mut program, &mut dynamic_bindings);
+            let added_scopes = plan.prepare_dynamic_bindings(allocator, &mut program, &mut origins.dynamic);
             // Fresh scopes and read-only writes always need new IDs. Plain
             // hoists and renames only matter to a live downstream consumer.
             block_scoping_invalidated = added_scopes || plan.has_read_only_writes()
                 || (plan.invalidates_scoping() && rebuild_for_downstream);
-            let requests = block_scoping::run(
+            let (requests, bare_lets) = block_scoping::run(
                 allocator,
                 &mut program,
                 plan,
                 options.helpers_mode.as_deref() != Some("runtime"),
             );
+            origins.lowered_lets = bare_lets;
             structural_custom_helper_requests.prepend(requests);
         }
         // Class rewriting already refreshed semantics. Keep the later refresh
@@ -1260,7 +1265,7 @@ fn transform_with_function_map(
         // Comment directives can select the classic runtime after options are
         // parsed, so record origins before the transform and apply them only when
         // the returned runtime is classic.
-        let origins = object_spread::JsxOrigins::collect(&program);
+        let jsx_origins = object_spread::JsxOrigins::collect(&program);
         let input_statements = program.body.iter().map(GetAddress::address).collect::<FxHashSet<_>>();
         let mut transformed = Transformer::new(
             allocator,
@@ -1285,6 +1290,7 @@ fn transform_with_function_map(
             transformed.scoping = async_pass.scoping;
             #[expect(deprecated)]
             transformed.helpers_used.extend(async_pass.helpers_used);
+            transformed.intrinsic_aliases.extend(async_pass.intrinsic_aliases);
             transformed.external_helper_references.extend(async_pass.external_helper_references);
             transformed.runtime_helper_bindings.extend(async_pass.runtime_helper_bindings);
             transformed.injected_dependency_references.extend(async_pass.injected_dependency_references);
@@ -1329,7 +1335,7 @@ fn transform_with_function_map(
                 allocator,
                 &mut program,
                 options.helpers_mode.as_deref() != Some("runtime"),
-                &origins,
+                &jsx_origins,
             );
             if changed {
                 structural_custom_helper_requests.prepend(jsx_helper_requests);
@@ -1387,14 +1393,15 @@ fn transform_with_function_map(
             match block_scoping::prepare(&semantic.semantic) {
                 Ok(mut plan) => {
                     transformed.scoping = semantic.semantic.into_scoping();
-                    post_block_invalidated = plan.prepare_dynamic_bindings(allocator, &mut program, &mut dynamic_bindings)
+                    post_block_invalidated = plan.prepare_dynamic_bindings(allocator, &mut program, &mut origins.dynamic)
                         || plan.invalidates_scoping();
-                    let requests = block_scoping::run(
+                    let (requests, bare_lets) = block_scoping::run(
                         allocator,
                         &mut program,
                         plan,
                         options.helpers_mode.as_deref() != Some("runtime"),
                     );
+                    origins.lowered_lets.extend(bare_lets);
                     structural_custom_helper_requests.prepend(requests);
                 }
                 Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
@@ -1506,7 +1513,8 @@ fn transform_with_function_map(
                 .as_ref()
                 .is_some_and(RuntimeHelperPolicy::all_generated_available);
         let injected_requires = !transformed.injected_dependency_references.is_empty();
-        let needs_reservations = !requests.is_empty() || (!oxc_runtime_loader && !contracts.is_empty())
+        let has_intrinsics = !transformed.intrinsic_aliases.is_empty();
+        let needs_reservations = has_intrinsics || !requests.is_empty() || (!oxc_runtime_loader && !contracts.is_empty())
             || (injected_requires && options.injected_dependencies.as_deref() == Some("require"));
         // Hoisting and renaming change the names available to the shared registry.
         // Also exercise this boundary in debug tests with no natural rebuild.
@@ -1522,6 +1530,7 @@ fn transform_with_function_map(
         if needs_reservations {
             reservations = SourceNameReservations::new(source);
             reservations.include(transformed.scoping.symbol_names().map(str::to_owned));
+            reservations.include(transformed.intrinsic_aliases.iter().map(|(_, alias)| alias.clone()));
             reservations.include(requests.scope_names().map(str::to_owned));
         }
         let emission = EmissionOptions {
@@ -1535,6 +1544,7 @@ fn transform_with_function_map(
             Err(reason) => return Ok(fatal(reason, ["missing inline registry for structural helper"])),
         };
         let mut helper_globals = emitted.globals;
+        helper_globals.extend(transformed.intrinsic_aliases.iter().map(|(global, _)| *global));
         let mut helpers_used: Vec<String> = contracts.iter()
             .map(|(spec, _)| spec.oxc_name.to_string())
             .collect();
@@ -1560,7 +1570,7 @@ fn transform_with_function_map(
             }
             transformed.scoping = rebuilt.semantic.into_scoping();
         }
-        let mut inline_prefix = if materializes_helpers || protect_require {
+        let mut inline_prefix = if has_intrinsics || materializes_helpers || protect_require {
             protect_helper_globals(
                 allocator,
                 &mut program,
@@ -1568,11 +1578,14 @@ fn transform_with_function_map(
                 &mut reservations,
                 &transformed.scoping,
                 &transformed.injected_dependency_references,
-                (options.block_scoping == Some(true)).then_some(&dynamic_bindings),
+                &origins,
             )
         } else {
             String::new()
         };
+        for (global, alias) in transformed.intrinsic_aliases {
+            let _ = writeln!(inline_prefix, "var {alias}={global};");
+        }
         if materializes_helpers {
             let insertion = program.body.iter().take_while(|statement| {
                 !input_statements.contains(&statement.address())
@@ -2680,6 +2693,68 @@ fn has_helper_global_collision(scoping: &Scoping, globals: &rustc_hash::FxHashSe
     globals.iter().any(|name| bindings.contains_key(*name))
 }
 
+#[derive(Default)]
+struct BindingOrigins {
+    block_scoping: bool,
+    script: bool,
+    dynamic: FxHashSet<Address>,
+    lowered_lets: Vec<Address>,
+}
+
+// A class declaration creates both the mutable outer binding and the
+// immutable self binding. Restore its name before static initialization or,
+// for classes without static effects, immediately after the declaration.
+fn restore_class_name<'a>(
+    ast: &AstBuilder<'a>,
+    class: &mut Class<'a>,
+    local: &str,
+    reservations: &mut SourceNameReservations,
+) -> Option<Statement<'a>> {
+    use oxc_ast::ast::ClassElement;
+    let name = class.id.as_ref()?.name;
+    let elements = &mut class.body.body;
+    let has_static_init = elements.iter().any(|element| {
+        element.is_static_block()
+            || (element.r#static() && !matches!(element, ClassElement::MethodDefinition(_)))
+    });
+    let target = if has_static_init { "this" } else { local };
+    // Methods (including computed getters) can override the built-in name.
+    // Inspect the descriptor without calling an authored accessor.
+    let guard = if elements.iter().any(|element| {
+        matches!(element,
+        ClassElement::MethodDefinition(method) if method.r#static &&
+            (method.computed || method.key.static_name().as_deref() == Some("name")))
+    }) {
+        format!("Object.getOwnPropertyDescriptor({target},'name').value==='{local}'&&")
+    } else {
+        String::new()
+    };
+    let call = format!(
+        "{guard}Object.defineProperty({target},'name',{{value:'{name}',configurable:true}})"
+    );
+    // Match the syntax that survived lowering. A private field can run the
+    // restoration on targets where static blocks have already been lowered.
+    let source = if !has_static_init {
+        format!("{call};")
+    } else if elements.iter().any(ClassElement::is_static_block) {
+        format!("class C {{ static {{ {call}; }} }}")
+    } else {
+        let key = reservations.reserve("_className");
+        format!("class C {{ static #{key} = {call}; }}")
+    };
+    let allocator = ast.allocator();
+    let mut parsed =
+        Parser::new(allocator, allocator.alloc_str(&source), SourceType::cjs()).parse();
+    SyntheticSpanZeroer.visit_program(&mut parsed.program);
+    let restore = parsed.program.body.pop().expect("class name restoration");
+    if let Statement::ClassDeclaration(mut shell) = restore {
+        elements.insert(0, shell.body.body.pop().expect("class name initializer"));
+        None
+    } else {
+        Some(restore)
+    }
+}
+
 /// Keep Babel's free globals free when embedding its module bodies in the source
 /// program. Rename only colliding program bindings, preserving reference identity
 /// and public export names. Nested source bindings cannot capture root helpers.
@@ -2690,7 +2765,7 @@ fn protect_helper_globals<'a>(
     reservations: &mut SourceNameReservations,
     scoping: &Scoping,
     generated_references: &[Address],
-    dynamic_bindings: Option<&FxHashSet<Address>>,
+    origins: &BindingOrigins,
 ) -> String {
     use oxc_ast::ast::{
         ClassType, ExportDefaultDeclarationKind, FunctionType, VariableDeclarationKind,
@@ -2707,6 +2782,9 @@ fn protect_helper_globals<'a>(
         scoping: &'s Scoping,
         symbols: FxHashSet<oxc_semantic::SymbolId>,
         functions: FxHashSet<oxc_semantic::SymbolId>,
+        bare_vars: FxHashSet<oxc_semantic::SymbolId>,
+        script: bool,
+        lowered_lets: FxHashSet<Address>,
         ambient_depth: u32,
     }
     impl<'a> Visit<'a> for RuntimeBindings<'_> {
@@ -2724,6 +2802,20 @@ fn protect_helper_globals<'a>(
             }
             if self.ambient_depth != 0 {
                 return;
+            }
+            if let AstKind::VariableDeclarator(decl) = kind
+                && self.script
+                && decl.init.is_none()
+                && let BindingPattern::BindingIdentifier(id) = &decl.id
+                && let Some(symbol) = id.symbol_id.get()
+                && self.scoping.symbol_scope_id(symbol) == self.scoping.root_scope_id()
+                && self
+                    .scoping
+                    .symbol_flags(symbol)
+                    .is_function_scoped_declaration()
+                && !self.lowered_lets.contains(&decl.id.address())
+            {
+                self.bare_vars.insert(symbol);
             }
             if let AstKind::Function(function) = kind
                 && function.r#type == FunctionType::FunctionDeclaration
@@ -2758,6 +2850,15 @@ fn protect_helper_globals<'a>(
         scoping,
         symbols: FxHashSet::default(),
         functions: FxHashSet::default(),
+        bare_vars: FxHashSet::default(),
+        script: origins.script,
+        // Index only on an actual script collision. Ordinary block lowering
+        // just appends bare binding addresses during its existing traversal.
+        lowered_lets: if origins.script {
+            origins.lowered_lets.iter().copied().collect()
+        } else {
+            FxHashSet::default()
+        },
         ambient_depth: 0,
     };
     runtime.visit_program(program);
@@ -2771,8 +2872,13 @@ fn protect_helper_globals<'a>(
     if renames.is_empty() {
         return String::new();
     }
-    if let Some(bindings) = dynamic_bindings {
-        block_scoping::preserve_dynamic_bindings(allocator, program, bindings, &mut renames);
+    if !origins.dynamic.is_empty() {
+        block_scoping::preserve_dynamic_bindings(
+            allocator,
+            program,
+            &origins.dynamic,
+            &mut renames,
+        );
         if renames.is_empty() {
             return String::new();
         }
@@ -2780,7 +2886,10 @@ fn protect_helper_globals<'a>(
     // Declarations are hoisted. Restore the configurable name before any
     // authored statement can inspect it, including calls before the definition.
     let mut names = String::new();
-    if renames.keys().any(|id| runtime.functions.contains(id)) {
+    if renames.keys().any(|id| {
+        runtime.functions.contains(id)
+            || (origins.block_scoping && scoping.symbol_flags(*id).is_class())
+    }) {
         if let Some(&id) = bindings.get("Object")
             && runtime.symbols.contains(&id)
         {
@@ -2798,9 +2907,21 @@ fn protect_helper_globals<'a>(
             }
         }
     }
+    // A bare script var starts with the existing global property. Seed its
+    // isolated binding before user code, even if the declaration comes later.
+    for symbol in runtime.bare_vars.difference(&runtime.functions) {
+        if let Some(local) = renames.get(symbol) {
+            let name = scoping.symbol_name(*symbol);
+            let _ = writeln!(
+                names,
+                "var {local}=typeof {name}==='undefined'?void 0:{name};"
+            );
+        }
+    }
     let mut exports = String::new();
     let ast = AstBuilder::new(allocator);
-    for statement in &mut program.body {
+    let mut after_classes = Vec::new();
+    for (index, statement) in program.body.iter_mut().enumerate() {
         if let Statement::ExportDeclaration(export) = statement {
             let declaration = &export.declaration;
             let mut bindings = Vec::new();
@@ -2839,21 +2960,31 @@ fn protect_helper_globals<'a>(
             if default {
                 let _ = write!(exports, "export {{{local} as default}};");
             }
+            if origins.block_scoping {
+                // Keep a declaration for its TDZ without reintroducing let.
+                // Default exports must continue to follow outer assignments.
+                if let Some(restore) = restore_class_name(&ast, class, local, reservations) {
+                    after_classes.push((index, restore));
+                }
+                if default {
+                    *statement =
+                        Statement::ClassDeclaration(ArenaBox::new_in(class.take_in(&ast), &ast));
+                }
+                continue;
+            }
             class.r#type = ClassType::ClassExpression;
-            let kind = if dynamic_bindings.is_some() {
-                VariableDeclarationKind::Var
-            } else {
-                VariableDeclarationKind::Let
-            };
             *statement = Statement::VariableDeclaration(super::classes::direct_class_variable(
                 &ast,
                 class.span,
                 local,
-                kind,
+                VariableDeclarationKind::Let,
                 None,
                 Expression::ClassExpression(ArenaBox::new_in(class.take_in(&ast), &ast)),
             ));
         }
+    }
+    for (index, restore) in after_classes.into_iter().rev() {
+        program.body.insert(index + 1, restore);
     }
     struct Renamer<'a, 's> {
         allocator: &'a Allocator,
@@ -2926,7 +3057,8 @@ fn protect_helper_globals<'a>(
     impl<'a> VisitMut<'a> for Renamer<'a, '_> {
         fn visit_class(&mut self, class: &mut Class<'a>) {
             let previous = self.inner_class;
-            if let Some(id) = class.id.as_ref().and_then(|id| id.symbol_id.get())
+            if class.r#type == ClassType::ClassExpression
+                && let Some(id) = class.id.as_ref().and_then(|id| id.symbol_id.get())
                 && self.renames.contains_key(&id)
             {
                 self.inner_class = Some(id);

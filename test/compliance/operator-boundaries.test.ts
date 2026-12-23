@@ -18,7 +18,7 @@ try {
     expected: 'TypeError',
   },
   {
-    name: 'exponentiation uses lexical Math lookup',
+    name: 'exponentiation ignores a shadowing Math parameter',
     source: `function power(Math, left, right) {
   return left ** right;
 }
@@ -28,7 +28,7 @@ try {
   globalThis.__result = error.name;
 }`,
     plan: { transforms: { exponentiationOperator: true } },
-    expected: 'TypeError',
+    expected: 8,
   },
   {
     name: 'strict optional method call uses own call dispatch',

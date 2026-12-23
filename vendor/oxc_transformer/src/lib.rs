@@ -89,6 +89,8 @@ pub use crate::{
 /// Result of running [`Transformer::build_with_scoping`].
 #[non_exhaustive]
 pub struct TransformerReturn {
+    /// Ambient names and collision-free root aliases for the unmapped preamble.
+    pub intrinsic_aliases: Vec<(&'static str, String)>,
     /// Arena addresses of compiler-owned loader references, excluded from authored binding renames.
     pub injected_dependency_references: Vec<Address>,
     /// Runtime helper bindings, owned by the returned semantic snapshot.
@@ -184,6 +186,7 @@ impl<'a> Transformer<'a> {
             diagnostics.extend(option_errors);
             #[expect(deprecated)]
             return TransformerReturn {
+                intrinsic_aliases: Vec::new(),
                 injected_dependency_references: Vec::new(),
                 generated_async_iterators: Vec::new(),
                 diagnostics,
@@ -206,6 +209,7 @@ impl<'a> Transformer<'a> {
         if !react_compiler_diagnostics.is_empty() {
             #[expect(deprecated)]
             return TransformerReturn {
+                intrinsic_aliases: Vec::new(),
                 injected_dependency_references: Vec::new(),
                 generated_async_iterators: Vec::new(),
                 diagnostics: react_compiler_diagnostics,
@@ -259,6 +263,11 @@ impl<'a> Transformer<'a> {
         let diagnostics = state.take_errors().into();
         #[expect(deprecated)]
         TransformerReturn {
+            intrinsic_aliases: state
+                .intrinsic_aliases
+                .into_iter()
+                .map(|(name, binding)| (name, binding.name.to_string()))
+                .collect(),
             injected_dependency_references: {
                 let mut references = state.module_imports.emitted_requires;
                 references.extend(compiler_requires);

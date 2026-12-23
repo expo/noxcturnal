@@ -460,8 +460,17 @@ fn inline_eval_loop<'a>(
     header: Option<(Option<Expression<'a>>, Option<Expression<'a>>)>,
 ) -> Result<ArenaVec<'a, Statement<'a>>, &'static str> {
     let mut current = root;
-    while let Statement::LabeledStatement(label) = current {
-        current = &mut label.body;
+    // header::prepare may prepend initializer statements around the
+    // entire label chain. The original loop remains the final statement.
+    while current.node_id() != mutation.loop_id {
+        current = match current {
+            Statement::LabeledStatement(label) => &mut label.body,
+            Statement::BlockStatement(block) => block
+                .body
+                .last_mut()
+                .ok_or("captured-loop-ast-target-missing")?,
+            _ => return Err("captured-loop-ast-target-missing"),
+        };
     }
     let span = mutation.anchor;
     let id = |name: &str| Expression::new_identifier(span, ast.allocator().alloc_str(name), ast);
@@ -1963,10 +1972,15 @@ pub(super) fn run<'a>(
     program: &mut Program<'a>,
     plan: BlockScopingPlan,
     inline_helpers: bool,
-) -> CustomHelperRequests {
+) -> (CustomHelperRequests, Vec<Address>) {
     let helper_name = plan.read_only_helper.clone();
     let temp_name = plan.read_only_temp.clone();
-    BlockScopingLowerer { allocator, plan }.visit_program(program);
+    let mut lowerer = BlockScopingLowerer {
+        allocator,
+        plan,
+        bare_lets: Vec::new(),
+    };
+    lowerer.visit_program(program);
     let mut requests = CustomHelperRequests::default();
     if let Some(helper_name) = helper_name {
         let temp_name = temp_name.expect("const writes reserve a temporary");
@@ -1978,7 +1992,7 @@ pub(super) fn run<'a>(
             &[("_readOnlyError", &helper_name)],
         );
     }
-    requests
+    (requests, lowerer.bare_lets)
 }
 
 fn wrap_binding<'a>(
@@ -2077,8 +2091,9 @@ pub(super) fn preserve_dynamic_bindings<'a>(
                 let ast = &self.ast;
                 let span = declarator.id.span();
                 let pattern = declarator.id.take_in(ast);
-                let alias = ast.allocator().alloc_str(&alias);
-                scope.alias = Some(alias);
+                let alias = *scope
+                    .alias
+                    .get_or_insert_with(|| ast.allocator().alloc_str(&alias));
                 declarator.id = oxc_ast::ast::BindingPattern::new_binding_identifier(
                     span,
                     alias,
@@ -2157,12 +2172,25 @@ pub(super) fn preserve_dynamic_bindings<'a>(
                         let value = switch.discriminant.take_in(ast);
                         switch.discriminant =
                             Expression::new_identifier(value.span(), alias, ast.builder());
-                        prefix = Some(binding_declaration(
-                            AstBuilder::new(ast.allocator()),
+                        // A bare anonymous class initializer would infer the alias
+                        // as its name, observable even during static initialization.
+                        let value = Expression::new_sequence_expression(
                             value.span(),
-                            VariableDeclarationKind::Var,
+                            ArenaVec::from_array_in(
+                                [super::void_zero(ast, Span::default()), value],
+                                ast,
+                            ),
+                            ast,
+                        );
+                        prefix = Some((
                             alias,
-                            Some(value),
+                            binding_declaration(
+                                AstBuilder::new(ast.allocator()),
+                                value.span(),
+                                VariableDeclarationKind::Var,
+                                alias,
+                                Some(value),
+                            ),
                         ));
                     }
                 }
@@ -2181,12 +2209,18 @@ pub(super) fn preserve_dynamic_bindings<'a>(
                 let mut statements =
                     ArenaVec::from_array_in([statement.take_in(&self.ast)], &self.ast);
                 self.wrap(&mut statements, scope);
-                *statement = if let Some(prefix) = prefix {
+                if let Some((alias, prefix)) = prefix {
                     statements.insert(0, prefix);
-                    Statement::new_block_statement(Span::default(), statements, &self.ast)
-                } else {
-                    statements.pop().unwrap()
-                };
+                    // Resolve the temporary inside any enclosing with. Evaluate
+                    // the discriminant in the catch body so its errors propagate.
+                    wrap_binding(
+                        &self.ast,
+                        &mut statements,
+                        alias,
+                        super::void_zero(&self.ast, Span::default()),
+                    );
+                }
+                *statement = statements.pop().unwrap();
             }
         }
     }
@@ -2288,6 +2322,7 @@ impl BlockScopingPlan {
 }
 
 struct BlockScopingLowerer<'a> {
+    bare_lets: Vec<Address>,
     allocator: &'a Allocator,
     plan: BlockScopingPlan,
 }
@@ -2556,6 +2591,10 @@ impl<'a> VisitMut<'a> for BlockScopingLowerer<'a> {
                     let span = declarator.span;
                     declarator.init =
                         Some(super::void_zero(&AstBuilder::new(self.allocator), span));
+                } else if declarator.init.is_none() {
+                    // Helper protection must distinguish a lowered let from
+                    // a script var that redeclares an ambient global.
+                    self.bare_lets.push(declarator.id.address());
                 }
             }
             declaration.kind = VariableDeclarationKind::Var;
