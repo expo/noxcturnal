@@ -184,13 +184,7 @@ pub(super) fn prepare(semantic: &Semantic<'_>, options: &NativePreflightOptions)
     if groups.is_empty() {
         return None;
     }
-    let mut reserved: FxHashSet<String> = scoping.symbol_names().map(str::to_owned).collect();
-    reserved.extend(
-        scoping
-            .root_unresolved_references()
-            .keys()
-            .map(ToString::to_string),
-    );
+    let mut reserved = super::reserved_names(scoping);
     let mut keys = FxHashMap::default();
     let mut names: FxHashMap<_, _> = groups
         .keys()
@@ -277,14 +271,10 @@ pub(super) fn run<'a>(
 ) -> CustomHelperRequests {
     let mut requests = CustomHelperRequests::default();
     if !plan.keys.is_empty() {
-        let runtime = super::reserve_generated_name("_toPropertyKey2", &mut plan.reserved.clone());
         requests.materialize_generated(
             &INLINE_TO_PROPERTY_KEY_HELPER_DESCRIPTOR,
             plan.inline_helpers,
-            &[
-                ("_toPropertyKey", &plan.key_helper),
-                ("_toPropertyKey2", &runtime),
-            ],
+            &[("_toPropertyKey", &plan.key_helper)],
         );
         let mut declarations: Vec<_> = plan.keys.values().cloned().collect();
         declarations.sort();

@@ -54,3 +54,8 @@ export async function importCode(code: string): Promise<Record<string, unknown>>
   const url = `data:text/javascript;base64,${Buffer.from(code).toString('base64')}#${crypto.randomUUID()}`;
   return import(url) as Promise<Record<string, unknown>>;
 }
+
+// Generated factories receive the cache and a literal export slot name.
+export function inlineFactoryCalls(code: string, name: string) {
+  return code.match(new RegExp('\\(c,\\s*["\'`]' + name + '["\'`]\\)', 'g')) ?? [];
+}

@@ -59,8 +59,7 @@ test('composes the native portion of the legacy Hermes language profile in one p
     import _babelHelper3 from '@babel/runtime/helpers/classPrivateFieldLooseBase';
     import _babelHelper4 from '@babel/runtime/helpers/classPrivateFieldLooseKey';
     import _babelHelper5 from '@babel/runtime/helpers/checkInRHS';
-    var _wrapRegExp2 = { wrapRegExp: _babelHelper },
-      _wrapRegExp = _wrapRegExp2.wrapRegExp;
+    var _wrapRegExp = _babelHelper;
     var _objectDestructuringEmpty2 = { objectDestructuringEmpty: _babelHelper2 };
     function _objectDestructuringEmpty(t) {
       return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
@@ -72,8 +71,7 @@ test('composes the native portion of the legacy Hermes language profile in one p
     function _classPrivateFieldLooseBase(e, s, a) {
       return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
     }
-    var _checkInRHS2 = { checkInRHS: _babelHelper5 },
-      _checkInRHS = _checkInRHS2.checkInRHS;
+    var _checkInRHS = _babelHelper5;
     export var Reader = (() => {
       'use strict';
       var _value = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey(\`__private_Reader_value\`);
@@ -102,9 +100,9 @@ test('composes the native portion of the legacy Hermes language profile in one p
             var _obj = _objectDestructuringEmpty(
                 arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : {},
               ),
-              _value23 = _obj.value,
+              _value21 = _obj.value,
               value =
-                _value23 === void 0 ? _classPrivateFieldLooseBase(this, _value)[_value] : _value23;
+                _value21 === void 0 ? _classPrivateFieldLooseBase(this, _value)[_value] : _value21;
             return yield value;
           }),
           'name',
@@ -242,16 +240,7 @@ test('composes the non-Hermes object rest and spread profile', async () => {
     function _objectDestructuringEmpty(t) {
       return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
     }
-    var _objectWithoutProperties2 = {
-      objectDestructuringEmpty: _babelHelper,
-      objectWithoutPropertiesLoose: _babelHelper2,
-    };
-    function _objectWithoutProperties(e, t) {
-      return (
-        _objectWithoutProperties2.objectDestructuringEmpty(e),
-        _objectWithoutProperties2.objectWithoutPropertiesLoose(e, t)
-      );
-    }
+    var _objectWithoutProperties = _babelHelper2;
     export const merge = function () {
       let _obj = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
         ignored = _obj.ignored,
@@ -403,43 +392,36 @@ test('supports inline and runtime helper profiles', async () => {
     {
       "inline": "'use strict';
     var babelHelpers = (() => {
-      var y = {
-          asyncToGenerator: function (r, u) {
-            function x(i, f, p, o, a, s, e) {
-              try {
-                var n = i[s](e),
-                  t = n.value;
-              } catch (d) {
-                return void p(d);
+      var c = { __proto__: null };
+      (function (o, e) {
+        function c(f, s, v, a, i, u, t) {
+          try {
+            var r = f[u](t),
+              n = r.value;
+          } catch (w) {
+            return void v(w);
+          }
+          r.done ? s(n) : Promise.resolve(n).then(a, i);
+        }
+        function p(f) {
+          return function () {
+            var s = this,
+              v = arguments;
+            return new Promise(function (a, i) {
+              var u = f.apply(s, v);
+              function t(n) {
+                c(u, a, i, t, r, 'next', n);
               }
-              n.done ? f(t) : Promise.resolve(t).then(o, a);
-            }
-            function h(i) {
-              return function () {
-                var f = this,
-                  p = arguments;
-                return new Promise(function (o, a) {
-                  var s = i.apply(f, p);
-                  function e(t) {
-                    x(s, o, a, e, n, 'next', t);
-                  }
-                  function n(t) {
-                    x(s, o, a, e, n, 'throw', t);
-                  }
-                  e(void 0);
-                });
-              };
-            }
-            ((r.exports = h), (r.exports.__esModule = !0), (r.exports.default = r.exports));
-          },
-        },
-        c = {};
-      function v(r) {
-        if (c[r]) return c[r].exports;
-        var u = (c[r] = { exports: {} });
-        return (y[r](u, v), u.exports);
-      }
-      return { asyncToGenerator: v('asyncToGenerator') };
+              function r(n) {
+                c(u, a, i, t, r, 'throw', n);
+              }
+              t(void 0);
+            });
+          };
+        }
+        ((o[e] = p), (o[e].__esModule = !0), (o[e].default = o[e]));
+      })(c, 'asyncToGenerator');
+      return { asyncToGenerator: c.asyncToGenerator };
     })();
     export function read(_x) {
       return _read.apply(this, arguments);

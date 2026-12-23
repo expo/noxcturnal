@@ -51,3 +51,43 @@ test('exports the outer binding of a lowered named default class', async () => {
   expect(output).toMatch(/export default DOMException;/);
   expect(output).not.toMatch(/export default _DOMException;/);
 });
+
+test('shares repeated class operations per module in both helper modes', async () => {
+  const source = Array.from(
+    { length: 12 },
+    (_, i) => `class C${i} extends Base { m${i}() { return this; } }`,
+  ).join('\n');
+  for (const helpers of [
+    { mode: 'inline' },
+    { mode: 'runtime', moduleName: '@babel/runtime', version: '7.23.9' },
+  ] as const) {
+    const code = await transformSource(source, 'input.js', {
+      transforms: { classes: true },
+      helpers,
+    });
+    for (const name of [
+      '_defineMethod',
+      '_inheritClass',
+      '_classCallError',
+      '_methodConstructError',
+    ]) {
+      expect(code.split('function ' + name + '(')).toHaveLength(2);
+      expect(code.split(name + '(')).toHaveLength(14);
+    }
+    expect(code.match(/if \(new\.target\)/g)).toHaveLength(12);
+    expect(code.match(/if \(!new\.target\)/g)).toHaveLength(12);
+  }
+});
+
+test('small classes and shadowed builtins keep local class operations', async () => {
+  const methods = 'm() {}'.repeat(12);
+  for (const source of [
+    'class Small { a() {} b() {} c() {} }',
+    `function make(Object, TypeError) { return class Local { ${methods} }; }`,
+  ]) {
+    const code = await transformSource(source, 'input.js', { transforms: { classes: true } });
+    expect(code).not.toMatch(/_defineMethod|_methodConstructError/);
+    expect(code).toContain('Object.defineProperty');
+    expect(code).toContain('throw new TypeError');
+  }
+});

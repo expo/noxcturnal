@@ -19,16 +19,7 @@ test('lowers object rest and spread', async () => {
     function _objectDestructuringEmpty(t) {
       return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
     }
-    var _objectWithoutProperties2 = {
-      objectDestructuringEmpty: _babelHelper,
-      objectWithoutPropertiesLoose: _babelHelper2,
-    };
-    function _objectWithoutProperties(e, t) {
-      return (
-        _objectWithoutProperties2.objectDestructuringEmpty(e),
-        _objectWithoutProperties2.objectWithoutPropertiesLoose(e, t)
-      );
-    }
+    var _objectWithoutProperties = _babelHelper2;
     export function rename() {
       let _obj = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
         id = _obj.id,

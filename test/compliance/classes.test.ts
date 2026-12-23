@@ -2021,3 +2021,81 @@ test('static-block lowering retains class binding, super, and inferred names', (
   );
   expect(result.result).toEqual([5, true, 'Named']);
 });
+
+test('shared class helpers preserve class semantics', () => {
+  const source = `
+    const events = [];
+    function parent() { events.push('base'); return Base; }
+    class Base {
+      constructor() { this.target = new.target; }
+      read() { return this.value; }
+    }
+    ${Array.from({ length: 10 }, (_, i) => `class C${i} extends Base { f${i}() {} }`).join('\n')}
+    function make(_defineMethod, _methodConstructError) {
+      return class Child extends parent() {
+        read() { return super.read() + 1; }
+        get pair() { return this.value; }
+        set pair(v) { this.value = v; }
+        [events.push('key') && 'same']() { return 1; }
+        'same'() { return 2; }
+        static answer() { return 42; }
+        static seen = events.push('static');
+      };
+    }
+    const Child = make();
+    const instance = new Child();
+    instance.pair = 5;
+    const desc = Object.getOwnPropertyDescriptor(Child.prototype, 'same');
+    const errors = [];
+    for (const call of [() => new instance.read(), () => Child.call(instance), () => class Invalid extends 1 {}]) {
+      try { call(); } catch (error) { errors.push(error instanceof TypeError); }
+    }
+    globalThis.result = [events, instance.target === Child, instance instanceof Base,
+      Object.getPrototypeOf(Child) === Base, instance.pair, instance.read.call({value: 8}),
+      instance.same(), desc.value.name, desc.writable, desc.enumerable, desc.configurable,
+      Object.getOwnPropertyDescriptor(desc.value, 'name').configurable,
+      Child.answer.name, Child.answer(), errors, typeof _inheritClass, typeof _classCallError];
+  `;
+  for (const compact of [true, false]) {
+    const { result } = execute(source, {
+      compact,
+      transforms: { classes: true, classProperties: { loose: true } },
+    });
+    expect(result).toEqual([
+      ['base', 'key', 'static'],
+      true,
+      true,
+      true,
+      5,
+      9,
+      2,
+      'same',
+      true,
+      false,
+      true,
+      true,
+      'answer',
+      42,
+      [true, true, true],
+      'undefined',
+      'undefined',
+    ]);
+  }
+});
+
+test.each([1, 10])('extends null preserves the constructor chain for %i derived classes', count => {
+  const source = `
+    const parent = null;
+    ${Array.from({ length: count }, (_, i) => `class Child${i} extends parent {}`).join('\n')}
+    let rejected = false;
+    try { new Child0(); } catch (error) { rejected = error instanceof TypeError; }
+    globalThis.result = [
+      Object.getPrototypeOf(Child0) === Function.prototype,
+      Object.getPrototypeOf(Child0.prototype) === null,
+      typeof Child0.call,
+      rejected,
+    ];
+  `;
+  const { result } = execute(source, { transforms: { classes: true } });
+  expect(result).toEqual([true, true, 'function', true]);
+});

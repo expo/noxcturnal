@@ -36,10 +36,10 @@ exports[`every public native transform has an explicit ownership fixture 2`] = `
 
 exports[`every public native transform has an explicit ownership fixture 3`] = `
 {
-  "code": "function _decorate(e,t,r,n){var o=arguments.length,a=o<3?t:n===null?n=Object.getOwnPropertyDescriptor(t,r):n,l;for(var c=e.length-1;c>=0;c--)if(l=e[c])a=(o<3?l(a):o>3?l(t,r,a):l(t,r))||a;return o>3&&a&&Object.defineProperty(t,r,a),a}let Value=class Value{};Value=_decorate([sealed],Value);",
+  "code": "function _decorate(t,r,u,l){for(var e=arguments.length,n=e<3?r:l===null?l=Object.getOwnPropertyDescriptor(r,u):l,f,o=t.length-1;o>=0;o--)(f=t[o])&&(n=(e<3?f(n):e>3?f(r,u,n):f(r,u))||n);return e>3&&n&&Object.defineProperty(r,u,n),n}let Value=class Value{};Value=_decorate([sealed],Value);",
   "helpers": [],
   "map": {
-    "mappings": "yOAAA,IAAc,MAAd,MAAc,KAAM,CAAC,EAApB,MAAA,UAAA,CAAA,MAAA,EAAA,KAAA",
+    "mappings": "uOAAA,IAAc,MAAd,MAAc,KAAM,CAAC,EAApB,MAAA,UAAA,CAAA,MAAA,EAAA,KAAA",
     "names": [],
   },
   "name": "legacyDecorators",
@@ -319,13 +319,12 @@ exports[`every public native transform has an explicit ownership fixture 18`] = 
 
 exports[`every public native transform has an explicit ownership fixture 19`] = `
 {
-  "code": "var _classPrivateFieldLooseBase2={classPrivateFieldLooseBase:require("@babel/runtime/helpers/classPrivateFieldLooseBase"),classPrivateFieldLooseKey:require("@babel/runtime/helpers/classPrivateFieldLooseKey")};function _classPrivateFieldLooseBase(e,s,a){return a&&e==null?e:_classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e,s)}let Value=(()=>{"use strict";var _read=_classPrivateFieldLooseBase2.classPrivateFieldLooseKey(\`__private_Value_read\`);var _privateMethod=function(){if(new.target)throw new TypeError(\`Class methods cannot be invoked with 'new'\`)};function _initialize(){Object.defineProperty(this,_read,{value:_privateMethod})}const Value=function Value(){if(!new.target)throw new TypeError(\`Cannot call a class as a function\`);_initialize.call(this)};Object.defineProperty(Value,"prototype",{writable:false});return Value})();",
+  "code": "var _classPrivateFieldLooseKey=require("@babel/runtime/helpers/classPrivateFieldLooseKey");let Value=(()=>{"use strict";var _read=_classPrivateFieldLooseKey(\`__private_Value_read\`);var _privateMethod=function(){if(new.target)throw new TypeError(\`Class methods cannot be invoked with 'new'\`)};function _initialize(){Object.defineProperty(this,_read,{value:_privateMethod})}const Value=function Value(){if(!new.target)throw new TypeError(\`Cannot call a class as a function\`);_initialize.call(this)};Object.defineProperty(Value,"prototype",{writable:false});return Value})();",
   "helpers": [
-    "classPrivateFieldLooseBase",
     "classPrivateFieldLooseKey",
   ],
   "map": {
-    "mappings": "8UAAA,IAAM,WAAN,qGAAyB,EAAX,mBAAK,UAAG,CAAR,8EAAS,GAAvB,uBAAcA,sDAAS,EAAE,CAAzB,mGAAyB,EAAzBC,qBAAyB,GAAzBA,uDAAyB,GAAzB,YAAyB",
+    "mappings": "2FAAA,IAAM,WAAN,yEAAyB,EAAX,mBAAK,UAAG,CAAR,8EAAS,GAAvB,uBAAcA,sDAAS,EAAE,CAAzB,mGAAyB,EAAzBC,qBAAyB,GAAzBA,uDAAyB,GAAzB,YAAyB",
     "names": [
       "#read() {}",
       "class Value { #read() {} }",
@@ -341,14 +340,13 @@ exports[`every public native transform has an explicit ownership fixture 19`] = 
 
 exports[`every public native transform has an explicit ownership fixture 20`] = `
 {
-  "code": "var _classPrivateFieldLooseBase2={classPrivateFieldLooseBase:require("@babel/runtime/helpers/classPrivateFieldLooseBase"),classPrivateFieldLooseKey:require("@babel/runtime/helpers/classPrivateFieldLooseKey")};function _classPrivateFieldLooseBase(e,s,a){return a&&e==null?e:_classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e,s)}var _checkInRHS2={checkInRHS:require("@babel/runtime/helpers/checkInRHS")},_checkInRHS=_checkInRHS2.checkInRHS;let Value=(()=>{"use strict";var _field=_classPrivateFieldLooseBase2.classPrivateFieldLooseKey(\`__private_Value_field\`);function _initialize(){Object.defineProperty(this,_field,{writable:true,value:void 0})}const Value=function Value(){if(!new.target)throw new TypeError(\`Cannot call a class as a function\`);_initialize.call(this)};Object.defineProperty(Value.prototype,"has",{value:Object.defineProperty(function(input){if(new.target)throw new TypeError(\`Class methods cannot be invoked with 'new'\`);return Object.prototype.hasOwnProperty.call(_checkInRHS(input),_field)},"name",{value:\`has\`,configurable:true}),writable:true,configurable:true});Object.defineProperty(Value,"prototype",{writable:false});return Value})();",
+  "code": "var _classPrivateFieldLooseKey=require("@babel/runtime/helpers/classPrivateFieldLooseKey");var _checkInRHS=require("@babel/runtime/helpers/checkInRHS");let Value=(()=>{"use strict";var _field=_classPrivateFieldLooseKey(\`__private_Value_field\`);function _initialize(){Object.defineProperty(this,_field,{writable:true,value:void 0})}const Value=function Value(){if(!new.target)throw new TypeError(\`Cannot call a class as a function\`);_initialize.call(this)};Object.defineProperty(Value.prototype,"has",{value:Object.defineProperty(function(input){if(new.target)throw new TypeError(\`Class methods cannot be invoked with 'new'\`);return Object.prototype.hasOwnProperty.call(_checkInRHS(input),_field)},"name",{value:\`has\`,configurable:true}),writable:true,configurable:true});Object.defineProperty(Value,"prototype",{writable:false});return Value})();",
   "helpers": [
     "checkInRHS",
-    "classPrivateFieldLooseBase",
     "classPrivateFieldLooseKey",
   ],
   "map": {
-    "mappings": "6bAAA,IAAM,WAAN,uGAA6D,EAA7D,uBAAcA,6DAAM,EAAyC,CAA7D,mGAA6D,EAA7DC,qBAA6D,GAA7DA,yEAAyB,SAAC,MAAO,CAAX,8EAAqC,EAAxB,OAAOC,iDAAU,KAAI,EAAdC,MAAc,CAAG,EAA3D,qCAA6D,GAA7DF,+BAA6D,GAA7DA,uDAA6D,GAA7D,YAA6D",
+    "mappings": "wJAAA,IAAM,WAAN,2EAA6D,EAA7D,uBAAcA,6DAAM,EAAyC,CAA7D,mGAA6D,EAA7DC,qBAA6D,GAA7DA,yEAAyB,SAAC,MAAO,CAAX,8EAAqC,EAAxB,OAAOC,iDAAU,KAAI,EAAdC,MAAc,CAAG,EAA3D,qCAA6D,GAA7DF,+BAA6D,GAA7DA,uDAA6D,GAA7D,YAA6D",
     "names": [
       "#field;",
       "class Value { #field; has(input) { return #field in input; } }",
@@ -430,12 +428,12 @@ exports[`every public native transform has an explicit ownership fixture 24`] = 
 
 exports[`every public native transform has an explicit ownership fixture 25`] = `
 {
-  "code": "var _wrapRegExp2={wrapRegExp:require("@babel/runtime/helpers/wrapRegExp")},_wrapRegExp=_wrapRegExp2.wrapRegExp;var value=_wrapRegExp(/(a)/,{"value":1});",
+  "code": "var _wrapRegExp=require("@babel/runtime/helpers/wrapRegExp");var value=_wrapRegExp(/(a)/,{"value":1});",
   "helpers": [
     "wrapRegExp",
   ],
   "map": {
-    "mappings": "+GAAA,IAAI,MAAQA,4BAAY",
+    "mappings": "6DAAA,IAAI,MAAQA,4BAAY",
     "names": [
       "/(?<value>a)/",
     ],

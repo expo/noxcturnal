@@ -12,18 +12,11 @@ export const fixtureCases = [
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let Foo = (() => {
   'use strict';
-  var _foo = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_foo');
+  var _foo = _classPrivateFieldLooseKey('__private_Foo_foo');
   function _initialize() {
     Object.defineProperty(this, _foo, {
       get: function () {
@@ -89,19 +82,12 @@ let Foo = (() => {
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let Foo = (() => {
   'use strict';
-  var _foo = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_foo');
-  var _bar = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_bar');
+  var _foo = _classPrivateFieldLooseKey('__private_Foo_foo');
+  var _bar = _classPrivateFieldLooseKey('__private_Foo_bar');
   function _initialize() {
     Object.defineProperty(this, _bar, {
       writable: true,
@@ -180,18 +166,11 @@ let Foo = (() => {
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let Foo = (() => {
   'use strict';
-  var _foo = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_foo');
+  var _foo = _classPrivateFieldLooseKey('__private_Foo_foo');
   function _initialize() {
     Object.defineProperty(this, _foo, {
       writable: true,
@@ -262,28 +241,21 @@ expect(cl.test2({})).toBe(false);
 expect(cl.test2(cl)).toBe(true);
 `,
     filename: 'exec.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let Foo = (() => {
   'use strict';
-  var _foo = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_foo');
-  var _foo2 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_foo2');
+  var _foo = _classPrivateFieldLooseKey('__private_Foo_foo');
+  var _foo2 = _classPrivateFieldLooseKey('__private_Foo_foo2');
   var _privateMethod = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
   };
-  var _privateMethod18 = function () {
+  var _privateMethod15 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
   };
   function _initialize() {
     Object.defineProperty(this, _foo, { value: _privateMethod });
-    Object.defineProperty(this, _foo2, { value: _privateMethod18 });
+    Object.defineProperty(this, _foo2, { value: _privateMethod15 });
   }
   const Foo = function Foo() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
@@ -362,28 +334,21 @@ expect(cl.test2(cl)).toBe(true);`,
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let Foo = (() => {
   'use strict';
-  var _foo = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_foo');
-  var _foo2 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_foo2');
+  var _foo = _classPrivateFieldLooseKey('__private_Foo_foo');
+  var _foo2 = _classPrivateFieldLooseKey('__private_Foo_foo2');
   var _privateMethod = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
   };
-  var _privateMethod17 = function () {
+  var _privateMethod14 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
   };
   function _initialize() {
     Object.defineProperty(this, _foo, { value: _privateMethod });
-    Object.defineProperty(this, _foo2, { value: _privateMethod17 });
+    Object.defineProperty(this, _foo2, { value: _privateMethod14 });
   }
   const Foo = function Foo() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
@@ -464,19 +429,12 @@ let Foo = (() => {
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let Foo = (() => {
   'use strict';
-  var _foo = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_foo');
-  var _bar = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_bar');
+  var _foo = _classPrivateFieldLooseKey('__private_Foo_foo');
+  var _bar = _classPrivateFieldLooseKey('__private_Foo_bar');
   function _initialize() {
     Object.defineProperty(this, _foo, {
       writable: true,
@@ -497,24 +455,23 @@ let Foo = (() => {
         if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
         let Nested = (() => {
           'use strict';
-          var _bar20 =
-            _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Nested_bar');
-          function _initialize22() {
-            Object.defineProperty(this, _bar20, {
+          var _bar17 = _classPrivateFieldLooseKey('__private_Nested_bar');
+          function _initialize19() {
+            Object.defineProperty(this, _bar17, {
               writable: true,
               value: 2,
             });
           }
           const Nested = function Nested() {
             if (!new.target) throw new TypeError('Cannot call a class as a function');
-            _initialize22.call(this);
+            _initialize19.call(this);
           };
           Object.defineProperty(Nested.prototype, 'test', {
             value: Object.defineProperty(
               function () {
                 if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
                 Object.prototype.hasOwnProperty.call(_checkInRHS(this), _foo);
-                Object.prototype.hasOwnProperty.call(_checkInRHS(this), _bar20);
+                Object.prototype.hasOwnProperty.call(_checkInRHS(this), _bar17);
               },
               'name',
               {
@@ -582,18 +539,11 @@ let Foo = (() => {
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let Foo = (() => {
   'use strict';
-  var _foo = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_foo');
+  var _foo = _classPrivateFieldLooseKey('__private_Foo_foo');
   function _initialize() {
     Object.defineProperty(this, _foo, {
       writable: true,
@@ -610,23 +560,22 @@ let Foo = (() => {
         if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
         let Nested = (() => {
           'use strict';
-          var _foo18 =
-            _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Nested_foo');
-          function _initialize20() {
-            Object.defineProperty(this, _foo18, {
+          var _foo15 = _classPrivateFieldLooseKey('__private_Nested_foo');
+          function _initialize17() {
+            Object.defineProperty(this, _foo15, {
               writable: true,
               value: 2,
             });
           }
           const Nested = function Nested() {
             if (!new.target) throw new TypeError('Cannot call a class as a function');
-            _initialize20.call(this);
+            _initialize17.call(this);
           };
           Object.defineProperty(Nested.prototype, 'test', {
             value: Object.defineProperty(
               function () {
                 if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-                Object.prototype.hasOwnProperty.call(_checkInRHS(this), _foo18);
+                Object.prototype.hasOwnProperty.call(_checkInRHS(this), _foo15);
               },
               'name',
               {
@@ -691,18 +640,11 @@ let Foo = (() => {
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let Foo = (() => {
   'use strict';
-  var _foo = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_foo');
+  var _foo = _classPrivateFieldLooseKey('__private_Foo_foo');
   function _initialize() {
     Object.defineProperty(this, _foo, {
       writable: true,
@@ -809,26 +751,43 @@ expect(() => new class { #p() {}; q = #p in Symbol.iterator }).toThrow(\`right-h
 expect(() => new class { #p() {}; q = #p in 0n }).toThrow(\`right-hand side of 'in' should be an object, got bigint\`);
 `,
     filename: 'exec.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
+    output: `function _classCallError() {
+  throw new TypeError('Cannot call a class as a function');
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+function _methodConstructError() {
+  throw new TypeError("Class methods cannot be invoked with 'new'");
+}
+function _lockPrototype(cls) {
+  Object.defineProperty(cls, 'prototype', { writable: false });
+}
+function _definePrivate(target, key, value, writable) {
+  Object.defineProperty(
+    target,
+    key,
+    writable
+      ? {
+          value,
+          writable: true,
+        }
+      : { value },
+  );
+}
+function _getHasOwn() {
+  return Object.prototype.hasOwnProperty;
+}
+var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 expect(() =>
   (() => {
     'use strict';
-    var _p = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class_p');
+    var _p = _classPrivateFieldLooseKey('__private__Class_p');
     const _Class = function _Class() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class, 'prototype', { writable: false });
+    _lockPrototype(_Class);
     Object.defineProperty(_Class, _p, {
       writable: true,
-      value: Object.prototype.hasOwnProperty.call(_checkInRHS(0), _p),
+      value: _getHasOwn().call(_checkInRHS(0), _p),
     });
     return _Class;
   })(),
@@ -836,546 +795,546 @@ expect(() =>
 expect(() =>
   (() => {
     'use strict';
-    var _p18 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class17_p');
-    const _Class17 = function _Class17() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+    var _p15 = _classPrivateFieldLooseKey('__private__Class14_p');
+    const _Class14 = function _Class14() {
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class17, 'prototype', { writable: false });
-    Object.defineProperty(_Class17, _p18, {
+    _lockPrototype(_Class14);
+    Object.defineProperty(_Class14, _p15, {
       writable: true,
-      value: Object.prototype.hasOwnProperty.call(_checkInRHS(''), _p18),
+      value: _getHasOwn().call(_checkInRHS(''), _p15),
     });
-    return _Class17;
+    return _Class14;
   })(),
 ).toThrow(\`right-hand side of 'in' should be an object, got string\`);
 expect(() =>
   (() => {
     'use strict';
-    var _p23 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class22_p');
-    const _Class22 = function _Class22() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+    var _p20 = _classPrivateFieldLooseKey('__private__Class19_p');
+    const _Class19 = function _Class19() {
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class22, 'prototype', { writable: false });
-    Object.defineProperty(_Class22, _p23, {
+    _lockPrototype(_Class19);
+    Object.defineProperty(_Class19, _p20, {
       writable: true,
-      value: Object.prototype.hasOwnProperty.call(_checkInRHS(true), _p23),
+      value: _getHasOwn().call(_checkInRHS(true), _p20),
     });
-    return _Class22;
+    return _Class19;
   })(),
 ).toThrow(\`right-hand side of 'in' should be an object, got boolean\`);
 expect(() =>
   (() => {
     'use strict';
-    var _p28 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class27_p');
-    const _Class27 = function _Class27() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+    var _p25 = _classPrivateFieldLooseKey('__private__Class24_p');
+    const _Class24 = function _Class24() {
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class27, 'prototype', { writable: false });
-    Object.defineProperty(_Class27, _p28, {
+    _lockPrototype(_Class24);
+    Object.defineProperty(_Class24, _p25, {
       writable: true,
-      value: Object.prototype.hasOwnProperty.call(_checkInRHS(void 0), _p28),
+      value: _getHasOwn().call(_checkInRHS(void 0), _p25),
     });
-    return _Class27;
+    return _Class24;
   })(),
 ).toThrow(\`right-hand side of 'in' should be an object, got undefined\`);
 expect(() =>
   (() => {
     'use strict';
-    var _p33 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class32_p');
-    const _Class32 = function _Class32() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+    var _p30 = _classPrivateFieldLooseKey('__private__Class29_p');
+    const _Class29 = function _Class29() {
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class32, 'prototype', { writable: false });
-    Object.defineProperty(_Class32, _p33, {
+    _lockPrototype(_Class29);
+    Object.defineProperty(_Class29, _p30, {
       writable: true,
-      value: Object.prototype.hasOwnProperty.call(_checkInRHS(null), _p33),
+      value: _getHasOwn().call(_checkInRHS(null), _p30),
     });
-    return _Class32;
+    return _Class29;
   })(),
 ).toThrow(\`right-hand side of 'in' should be an object, got null\`);
 expect(() =>
   (() => {
     'use strict';
-    var _p38 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class37_p');
-    const _Class37 = function _Class37() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+    var _p35 = _classPrivateFieldLooseKey('__private__Class34_p');
+    const _Class34 = function _Class34() {
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class37, 'prototype', { writable: false });
-    Object.defineProperty(_Class37, _p38, {
+    _lockPrototype(_Class34);
+    Object.defineProperty(_Class34, _p35, {
       writable: true,
-      value: Object.prototype.hasOwnProperty.call(_checkInRHS(Symbol.iterator), _p38),
+      value: _getHasOwn().call(_checkInRHS(Symbol.iterator), _p35),
     });
-    return _Class37;
+    return _Class34;
   })(),
 ).toThrow(\`right-hand side of 'in' should be an object, got symbol\`);
 expect(() =>
   (() => {
     'use strict';
-    var _p43 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class42_p');
-    const _Class42 = function _Class42() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+    var _p40 = _classPrivateFieldLooseKey('__private__Class39_p');
+    const _Class39 = function _Class39() {
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class42, 'prototype', { writable: false });
-    Object.defineProperty(_Class42, _p43, {
+    _lockPrototype(_Class39);
+    Object.defineProperty(_Class39, _p40, {
       writable: true,
-      value: Object.prototype.hasOwnProperty.call(_checkInRHS(0n), _p43),
+      value: _getHasOwn().call(_checkInRHS(0n), _p40),
     });
-    return _Class42;
+    return _Class39;
   })(),
 ).toThrow(\`right-hand side of 'in' should be an object, got bigint\`);
 expect(() =>
   (() => {
     'use strict';
-    var _p48 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class47_p');
-    var _privateMethod49 = function () {
-      if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
+    var _p45 = _classPrivateFieldLooseKey('__private__Class44_p');
+    var _privateMethod46 = function () {
+      if (new.target) _methodConstructError();
     };
-    const _Class47 = function _Class47() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+    const _Class44 = function _Class44() {
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class47, 'prototype', { writable: false });
-    Object.defineProperty(_Class47, _p48, { value: _privateMethod49 });
-    Object.defineProperty(_Class47, 'q', {
-      value: Object.prototype.hasOwnProperty.call(_checkInRHS(0), _p48),
+    _lockPrototype(_Class44);
+    _definePrivate(_Class44, _p45, _privateMethod46, false);
+    Object.defineProperty(_Class44, 'q', {
+      value: _getHasOwn().call(_checkInRHS(0), _p45),
       enumerable: true,
       configurable: true,
       writable: true,
     });
-    return _Class47;
+    return _Class44;
   })(),
 ).toThrow(\`right-hand side of 'in' should be an object, got number\`);
 expect(() =>
   (() => {
     'use strict';
-    var _p53 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class52_p');
-    var _privateMethod54 = function () {
-      if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
+    var _p50 = _classPrivateFieldLooseKey('__private__Class49_p');
+    var _privateMethod51 = function () {
+      if (new.target) _methodConstructError();
     };
-    const _Class52 = function _Class52() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+    const _Class49 = function _Class49() {
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class52, 'prototype', { writable: false });
-    Object.defineProperty(_Class52, _p53, { value: _privateMethod54 });
-    Object.defineProperty(_Class52, 'q', {
-      value: Object.prototype.hasOwnProperty.call(_checkInRHS(''), _p53),
+    _lockPrototype(_Class49);
+    _definePrivate(_Class49, _p50, _privateMethod51, false);
+    Object.defineProperty(_Class49, 'q', {
+      value: _getHasOwn().call(_checkInRHS(''), _p50),
       enumerable: true,
       configurable: true,
       writable: true,
     });
-    return _Class52;
+    return _Class49;
   })(),
 ).toThrow(\`right-hand side of 'in' should be an object, got string\`);
 expect(() =>
   (() => {
     'use strict';
-    var _p58 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class57_p');
-    var _privateMethod59 = function () {
-      if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
+    var _p55 = _classPrivateFieldLooseKey('__private__Class54_p');
+    var _privateMethod56 = function () {
+      if (new.target) _methodConstructError();
     };
-    const _Class57 = function _Class57() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+    const _Class54 = function _Class54() {
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class57, 'prototype', { writable: false });
-    Object.defineProperty(_Class57, _p58, { value: _privateMethod59 });
-    Object.defineProperty(_Class57, 'q', {
-      value: Object.prototype.hasOwnProperty.call(_checkInRHS(true), _p58),
+    _lockPrototype(_Class54);
+    _definePrivate(_Class54, _p55, _privateMethod56, false);
+    Object.defineProperty(_Class54, 'q', {
+      value: _getHasOwn().call(_checkInRHS(true), _p55),
       enumerable: true,
       configurable: true,
       writable: true,
     });
-    return _Class57;
+    return _Class54;
   })(),
 ).toThrow(\`right-hand side of 'in' should be an object, got boolean\`);
 expect(() =>
   (() => {
     'use strict';
-    var _p63 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class62_p');
-    var _privateMethod64 = function () {
-      if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
+    var _p60 = _classPrivateFieldLooseKey('__private__Class59_p');
+    var _privateMethod61 = function () {
+      if (new.target) _methodConstructError();
     };
-    const _Class62 = function _Class62() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+    const _Class59 = function _Class59() {
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class62, 'prototype', { writable: false });
-    Object.defineProperty(_Class62, _p63, { value: _privateMethod64 });
-    Object.defineProperty(_Class62, 'q', {
-      value: Object.prototype.hasOwnProperty.call(_checkInRHS(void 0), _p63),
+    _lockPrototype(_Class59);
+    _definePrivate(_Class59, _p60, _privateMethod61, false);
+    Object.defineProperty(_Class59, 'q', {
+      value: _getHasOwn().call(_checkInRHS(void 0), _p60),
       enumerable: true,
       configurable: true,
       writable: true,
     });
-    return _Class62;
+    return _Class59;
   })(),
 ).toThrow(\`right-hand side of 'in' should be an object, got undefined\`);
 expect(() =>
   (() => {
     'use strict';
-    var _p68 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class67_p');
-    var _privateMethod69 = function () {
-      if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
+    var _p65 = _classPrivateFieldLooseKey('__private__Class64_p');
+    var _privateMethod66 = function () {
+      if (new.target) _methodConstructError();
     };
-    const _Class67 = function _Class67() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+    const _Class64 = function _Class64() {
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class67, 'prototype', { writable: false });
-    Object.defineProperty(_Class67, _p68, { value: _privateMethod69 });
-    Object.defineProperty(_Class67, 'q', {
-      value: Object.prototype.hasOwnProperty.call(_checkInRHS(null), _p68),
+    _lockPrototype(_Class64);
+    _definePrivate(_Class64, _p65, _privateMethod66, false);
+    Object.defineProperty(_Class64, 'q', {
+      value: _getHasOwn().call(_checkInRHS(null), _p65),
       enumerable: true,
       configurable: true,
       writable: true,
     });
-    return _Class67;
+    return _Class64;
   })(),
 ).toThrow(\`right-hand side of 'in' should be an object, got null\`);
 expect(() =>
   (() => {
     'use strict';
-    var _p73 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class72_p');
-    var _privateMethod74 = function () {
-      if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
+    var _p70 = _classPrivateFieldLooseKey('__private__Class69_p');
+    var _privateMethod71 = function () {
+      if (new.target) _methodConstructError();
     };
-    const _Class72 = function _Class72() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+    const _Class69 = function _Class69() {
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class72, 'prototype', { writable: false });
-    Object.defineProperty(_Class72, _p73, { value: _privateMethod74 });
-    Object.defineProperty(_Class72, 'q', {
-      value: Object.prototype.hasOwnProperty.call(_checkInRHS(Symbol.iterator), _p73),
+    _lockPrototype(_Class69);
+    _definePrivate(_Class69, _p70, _privateMethod71, false);
+    Object.defineProperty(_Class69, 'q', {
+      value: _getHasOwn().call(_checkInRHS(Symbol.iterator), _p70),
       enumerable: true,
       configurable: true,
       writable: true,
     });
-    return _Class72;
+    return _Class69;
   })(),
 ).toThrow(\`right-hand side of 'in' should be an object, got symbol\`);
 expect(() =>
   (() => {
     'use strict';
-    var _p78 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class77_p');
-    var _privateMethod79 = function () {
-      if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
+    var _p75 = _classPrivateFieldLooseKey('__private__Class74_p');
+    var _privateMethod76 = function () {
+      if (new.target) _methodConstructError();
     };
-    const _Class77 = function _Class77() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+    const _Class74 = function _Class74() {
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class77, 'prototype', { writable: false });
-    Object.defineProperty(_Class77, _p78, { value: _privateMethod79 });
-    Object.defineProperty(_Class77, 'q', {
-      value: Object.prototype.hasOwnProperty.call(_checkInRHS(0n), _p78),
+    _lockPrototype(_Class74);
+    _definePrivate(_Class74, _p75, _privateMethod76, false);
+    Object.defineProperty(_Class74, 'q', {
+      value: _getHasOwn().call(_checkInRHS(0n), _p75),
       enumerable: true,
       configurable: true,
       writable: true,
     });
-    return _Class77;
+    return _Class74;
   })(),
 ).toThrow(\`right-hand side of 'in' should be an object, got bigint\`);
 expect(
   () =>
     new ((() => {
       'use strict';
-      var _p83 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class82_p');
-      function _initialize85() {
-        Object.defineProperty(this, _p83, {
+      var _p80 = _classPrivateFieldLooseKey('__private__Class79_p');
+      function _initialize82() {
+        Object.defineProperty(this, _p80, {
           writable: true,
-          value: Object.prototype.hasOwnProperty.call(_checkInRHS(0), _p83),
+          value: _getHasOwn().call(_checkInRHS(0), _p80),
         });
       }
-      const _Class82 = function _Class82() {
-        if (!new.target) throw new TypeError('Cannot call a class as a function');
-        _initialize85.call(this);
+      const _Class79 = function _Class79() {
+        if (!new.target) _classCallError();
+        _initialize82.call(this);
       };
-      Object.defineProperty(_Class82, 'prototype', { writable: false });
-      return _Class82;
-    })())(),
-).toThrow(\`right-hand side of 'in' should be an object, got number\`);
-expect(
-  () =>
-    new ((() => {
-      'use strict';
-      var _p88 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class87_p');
-      function _initialize90() {
-        Object.defineProperty(this, _p88, {
-          writable: true,
-          value: Object.prototype.hasOwnProperty.call(_checkInRHS(''), _p88),
-        });
-      }
-      const _Class87 = function _Class87() {
-        if (!new.target) throw new TypeError('Cannot call a class as a function');
-        _initialize90.call(this);
-      };
-      Object.defineProperty(_Class87, 'prototype', { writable: false });
-      return _Class87;
-    })())(),
-).toThrow(\`right-hand side of 'in' should be an object, got string\`);
-expect(
-  () =>
-    new ((() => {
-      'use strict';
-      var _p93 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class92_p');
-      function _initialize95() {
-        Object.defineProperty(this, _p93, {
-          writable: true,
-          value: Object.prototype.hasOwnProperty.call(_checkInRHS(true), _p93),
-        });
-      }
-      const _Class92 = function _Class92() {
-        if (!new.target) throw new TypeError('Cannot call a class as a function');
-        _initialize95.call(this);
-      };
-      Object.defineProperty(_Class92, 'prototype', { writable: false });
-      return _Class92;
-    })())(),
-).toThrow(\`right-hand side of 'in' should be an object, got boolean\`);
-expect(
-  () =>
-    new ((() => {
-      'use strict';
-      var _p98 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class97_p');
-      function _initialize100() {
-        Object.defineProperty(this, _p98, {
-          writable: true,
-          value: Object.prototype.hasOwnProperty.call(_checkInRHS(void 0), _p98),
-        });
-      }
-      const _Class97 = function _Class97() {
-        if (!new.target) throw new TypeError('Cannot call a class as a function');
-        _initialize100.call(this);
-      };
-      Object.defineProperty(_Class97, 'prototype', { writable: false });
-      return _Class97;
-    })())(),
-).toThrow(\`right-hand side of 'in' should be an object, got undefined\`);
-expect(
-  () =>
-    new ((() => {
-      'use strict';
-      var _p103 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class102_p');
-      function _initialize105() {
-        Object.defineProperty(this, _p103, {
-          writable: true,
-          value: Object.prototype.hasOwnProperty.call(_checkInRHS(null), _p103),
-        });
-      }
-      const _Class102 = function _Class102() {
-        if (!new.target) throw new TypeError('Cannot call a class as a function');
-        _initialize105.call(this);
-      };
-      Object.defineProperty(_Class102, 'prototype', { writable: false });
-      return _Class102;
-    })())(),
-).toThrow(\`right-hand side of 'in' should be an object, got null\`);
-expect(
-  () =>
-    new ((() => {
-      'use strict';
-      var _p108 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class107_p');
-      function _initialize110() {
-        Object.defineProperty(this, _p108, {
-          writable: true,
-          value: Object.prototype.hasOwnProperty.call(_checkInRHS(Symbol.iterator), _p108),
-        });
-      }
-      const _Class107 = function _Class107() {
-        if (!new.target) throw new TypeError('Cannot call a class as a function');
-        _initialize110.call(this);
-      };
-      Object.defineProperty(_Class107, 'prototype', { writable: false });
-      return _Class107;
-    })())(),
-).toThrow(\`right-hand side of 'in' should be an object, got symbol\`);
-expect(
-  () =>
-    new ((() => {
-      'use strict';
-      var _p113 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class112_p');
-      function _initialize115() {
-        Object.defineProperty(this, _p113, {
-          writable: true,
-          value: Object.prototype.hasOwnProperty.call(_checkInRHS(0n), _p113),
-        });
-      }
-      const _Class112 = function _Class112() {
-        if (!new.target) throw new TypeError('Cannot call a class as a function');
-        _initialize115.call(this);
-      };
-      Object.defineProperty(_Class112, 'prototype', { writable: false });
-      return _Class112;
-    })())(),
-).toThrow(\`right-hand side of 'in' should be an object, got bigint\`);
-expect(
-  () =>
-    new ((() => {
-      'use strict';
-      var _p118 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class117_p');
-      var _privateMethod119 = function () {
-        if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-      };
-      function _initialize120() {
-        Object.defineProperty(this, _p118, { value: _privateMethod119 });
-        Object.defineProperty(this, 'q', {
-          value: Object.prototype.hasOwnProperty.call(_checkInRHS(0), _p118),
-          enumerable: true,
-          configurable: true,
-          writable: true,
-        });
-      }
-      const _Class117 = function _Class117() {
-        if (!new.target) throw new TypeError('Cannot call a class as a function');
-        _initialize120.call(this);
-      };
-      Object.defineProperty(_Class117, 'prototype', { writable: false });
-      return _Class117;
+      _lockPrototype(_Class79);
+      return _Class79;
     })())(),
 ).toThrow(\`right-hand side of 'in' should be an object, got number\`);
 expect(
   () =>
     new ((() => {
       'use strict';
-      var _p123 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class122_p');
-      var _privateMethod124 = function () {
-        if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-      };
-      function _initialize125() {
-        Object.defineProperty(this, _p123, { value: _privateMethod124 });
-        Object.defineProperty(this, 'q', {
-          value: Object.prototype.hasOwnProperty.call(_checkInRHS(''), _p123),
-          enumerable: true,
-          configurable: true,
+      var _p85 = _classPrivateFieldLooseKey('__private__Class84_p');
+      function _initialize87() {
+        Object.defineProperty(this, _p85, {
           writable: true,
+          value: _getHasOwn().call(_checkInRHS(''), _p85),
         });
       }
-      const _Class122 = function _Class122() {
-        if (!new.target) throw new TypeError('Cannot call a class as a function');
-        _initialize125.call(this);
+      const _Class84 = function _Class84() {
+        if (!new.target) _classCallError();
+        _initialize87.call(this);
       };
-      Object.defineProperty(_Class122, 'prototype', { writable: false });
-      return _Class122;
+      _lockPrototype(_Class84);
+      return _Class84;
     })())(),
 ).toThrow(\`right-hand side of 'in' should be an object, got string\`);
 expect(
   () =>
     new ((() => {
       'use strict';
-      var _p128 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class127_p');
-      var _privateMethod129 = function () {
-        if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-      };
-      function _initialize130() {
-        Object.defineProperty(this, _p128, { value: _privateMethod129 });
-        Object.defineProperty(this, 'q', {
-          value: Object.prototype.hasOwnProperty.call(_checkInRHS(true), _p128),
-          enumerable: true,
-          configurable: true,
+      var _p90 = _classPrivateFieldLooseKey('__private__Class89_p');
+      function _initialize92() {
+        Object.defineProperty(this, _p90, {
           writable: true,
+          value: _getHasOwn().call(_checkInRHS(true), _p90),
         });
       }
-      const _Class127 = function _Class127() {
-        if (!new.target) throw new TypeError('Cannot call a class as a function');
-        _initialize130.call(this);
+      const _Class89 = function _Class89() {
+        if (!new.target) _classCallError();
+        _initialize92.call(this);
       };
-      Object.defineProperty(_Class127, 'prototype', { writable: false });
-      return _Class127;
+      _lockPrototype(_Class89);
+      return _Class89;
     })())(),
 ).toThrow(\`right-hand side of 'in' should be an object, got boolean\`);
 expect(
   () =>
     new ((() => {
       'use strict';
-      var _p133 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class132_p');
-      var _privateMethod134 = function () {
-        if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-      };
-      function _initialize135() {
-        Object.defineProperty(this, _p133, { value: _privateMethod134 });
-        Object.defineProperty(this, 'q', {
-          value: Object.prototype.hasOwnProperty.call(_checkInRHS(void 0), _p133),
-          enumerable: true,
-          configurable: true,
+      var _p95 = _classPrivateFieldLooseKey('__private__Class94_p');
+      function _initialize97() {
+        Object.defineProperty(this, _p95, {
           writable: true,
+          value: _getHasOwn().call(_checkInRHS(void 0), _p95),
         });
       }
-      const _Class132 = function _Class132() {
-        if (!new.target) throw new TypeError('Cannot call a class as a function');
-        _initialize135.call(this);
+      const _Class94 = function _Class94() {
+        if (!new.target) _classCallError();
+        _initialize97.call(this);
       };
-      Object.defineProperty(_Class132, 'prototype', { writable: false });
-      return _Class132;
+      _lockPrototype(_Class94);
+      return _Class94;
     })())(),
 ).toThrow(\`right-hand side of 'in' should be an object, got undefined\`);
 expect(
   () =>
     new ((() => {
       'use strict';
-      var _p138 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class137_p');
-      var _privateMethod139 = function () {
-        if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-      };
-      function _initialize140() {
-        Object.defineProperty(this, _p138, { value: _privateMethod139 });
-        Object.defineProperty(this, 'q', {
-          value: Object.prototype.hasOwnProperty.call(_checkInRHS(null), _p138),
-          enumerable: true,
-          configurable: true,
+      var _p100 = _classPrivateFieldLooseKey('__private__Class99_p');
+      function _initialize102() {
+        Object.defineProperty(this, _p100, {
           writable: true,
+          value: _getHasOwn().call(_checkInRHS(null), _p100),
         });
       }
-      const _Class137 = function _Class137() {
-        if (!new.target) throw new TypeError('Cannot call a class as a function');
-        _initialize140.call(this);
+      const _Class99 = function _Class99() {
+        if (!new.target) _classCallError();
+        _initialize102.call(this);
       };
-      Object.defineProperty(_Class137, 'prototype', { writable: false });
-      return _Class137;
+      _lockPrototype(_Class99);
+      return _Class99;
     })())(),
 ).toThrow(\`right-hand side of 'in' should be an object, got null\`);
 expect(
   () =>
     new ((() => {
       'use strict';
-      var _p143 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class142_p');
-      var _privateMethod144 = function () {
-        if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-      };
-      function _initialize145() {
-        Object.defineProperty(this, _p143, { value: _privateMethod144 });
-        Object.defineProperty(this, 'q', {
-          value: Object.prototype.hasOwnProperty.call(_checkInRHS(Symbol.iterator), _p143),
-          enumerable: true,
-          configurable: true,
+      var _p105 = _classPrivateFieldLooseKey('__private__Class104_p');
+      function _initialize107() {
+        Object.defineProperty(this, _p105, {
           writable: true,
+          value: _getHasOwn().call(_checkInRHS(Symbol.iterator), _p105),
         });
       }
-      const _Class142 = function _Class142() {
-        if (!new.target) throw new TypeError('Cannot call a class as a function');
-        _initialize145.call(this);
+      const _Class104 = function _Class104() {
+        if (!new.target) _classCallError();
+        _initialize107.call(this);
       };
-      Object.defineProperty(_Class142, 'prototype', { writable: false });
-      return _Class142;
+      _lockPrototype(_Class104);
+      return _Class104;
     })())(),
 ).toThrow(\`right-hand side of 'in' should be an object, got symbol\`);
 expect(
   () =>
     new ((() => {
       'use strict';
-      var _p148 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class147_p');
-      var _privateMethod149 = function () {
-        if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
+      var _p110 = _classPrivateFieldLooseKey('__private__Class109_p');
+      function _initialize112() {
+        Object.defineProperty(this, _p110, {
+          writable: true,
+          value: _getHasOwn().call(_checkInRHS(0n), _p110),
+        });
+      }
+      const _Class109 = function _Class109() {
+        if (!new.target) _classCallError();
+        _initialize112.call(this);
       };
-      function _initialize150() {
-        Object.defineProperty(this, _p148, { value: _privateMethod149 });
+      _lockPrototype(_Class109);
+      return _Class109;
+    })())(),
+).toThrow(\`right-hand side of 'in' should be an object, got bigint\`);
+expect(
+  () =>
+    new ((() => {
+      'use strict';
+      var _p115 = _classPrivateFieldLooseKey('__private__Class114_p');
+      var _privateMethod116 = function () {
+        if (new.target) _methodConstructError();
+      };
+      function _initialize117() {
+        _definePrivate(this, _p115, _privateMethod116, false);
         Object.defineProperty(this, 'q', {
-          value: Object.prototype.hasOwnProperty.call(_checkInRHS(0n), _p148),
+          value: _getHasOwn().call(_checkInRHS(0), _p115),
           enumerable: true,
           configurable: true,
           writable: true,
         });
       }
-      const _Class147 = function _Class147() {
-        if (!new.target) throw new TypeError('Cannot call a class as a function');
-        _initialize150.call(this);
+      const _Class114 = function _Class114() {
+        if (!new.target) _classCallError();
+        _initialize117.call(this);
       };
-      Object.defineProperty(_Class147, 'prototype', { writable: false });
-      return _Class147;
+      _lockPrototype(_Class114);
+      return _Class114;
+    })())(),
+).toThrow(\`right-hand side of 'in' should be an object, got number\`);
+expect(
+  () =>
+    new ((() => {
+      'use strict';
+      var _p120 = _classPrivateFieldLooseKey('__private__Class119_p');
+      var _privateMethod121 = function () {
+        if (new.target) _methodConstructError();
+      };
+      function _initialize122() {
+        _definePrivate(this, _p120, _privateMethod121, false);
+        Object.defineProperty(this, 'q', {
+          value: _getHasOwn().call(_checkInRHS(''), _p120),
+          enumerable: true,
+          configurable: true,
+          writable: true,
+        });
+      }
+      const _Class119 = function _Class119() {
+        if (!new.target) _classCallError();
+        _initialize122.call(this);
+      };
+      _lockPrototype(_Class119);
+      return _Class119;
+    })())(),
+).toThrow(\`right-hand side of 'in' should be an object, got string\`);
+expect(
+  () =>
+    new ((() => {
+      'use strict';
+      var _p125 = _classPrivateFieldLooseKey('__private__Class124_p');
+      var _privateMethod126 = function () {
+        if (new.target) _methodConstructError();
+      };
+      function _initialize127() {
+        _definePrivate(this, _p125, _privateMethod126, false);
+        Object.defineProperty(this, 'q', {
+          value: _getHasOwn().call(_checkInRHS(true), _p125),
+          enumerable: true,
+          configurable: true,
+          writable: true,
+        });
+      }
+      const _Class124 = function _Class124() {
+        if (!new.target) _classCallError();
+        _initialize127.call(this);
+      };
+      _lockPrototype(_Class124);
+      return _Class124;
+    })())(),
+).toThrow(\`right-hand side of 'in' should be an object, got boolean\`);
+expect(
+  () =>
+    new ((() => {
+      'use strict';
+      var _p130 = _classPrivateFieldLooseKey('__private__Class129_p');
+      var _privateMethod131 = function () {
+        if (new.target) _methodConstructError();
+      };
+      function _initialize132() {
+        _definePrivate(this, _p130, _privateMethod131, false);
+        Object.defineProperty(this, 'q', {
+          value: _getHasOwn().call(_checkInRHS(void 0), _p130),
+          enumerable: true,
+          configurable: true,
+          writable: true,
+        });
+      }
+      const _Class129 = function _Class129() {
+        if (!new.target) _classCallError();
+        _initialize132.call(this);
+      };
+      _lockPrototype(_Class129);
+      return _Class129;
+    })())(),
+).toThrow(\`right-hand side of 'in' should be an object, got undefined\`);
+expect(
+  () =>
+    new ((() => {
+      'use strict';
+      var _p135 = _classPrivateFieldLooseKey('__private__Class134_p');
+      var _privateMethod136 = function () {
+        if (new.target) _methodConstructError();
+      };
+      function _initialize137() {
+        _definePrivate(this, _p135, _privateMethod136, false);
+        Object.defineProperty(this, 'q', {
+          value: _getHasOwn().call(_checkInRHS(null), _p135),
+          enumerable: true,
+          configurable: true,
+          writable: true,
+        });
+      }
+      const _Class134 = function _Class134() {
+        if (!new.target) _classCallError();
+        _initialize137.call(this);
+      };
+      _lockPrototype(_Class134);
+      return _Class134;
+    })())(),
+).toThrow(\`right-hand side of 'in' should be an object, got null\`);
+expect(
+  () =>
+    new ((() => {
+      'use strict';
+      var _p140 = _classPrivateFieldLooseKey('__private__Class139_p');
+      var _privateMethod141 = function () {
+        if (new.target) _methodConstructError();
+      };
+      function _initialize142() {
+        _definePrivate(this, _p140, _privateMethod141, false);
+        Object.defineProperty(this, 'q', {
+          value: _getHasOwn().call(_checkInRHS(Symbol.iterator), _p140),
+          enumerable: true,
+          configurable: true,
+          writable: true,
+        });
+      }
+      const _Class139 = function _Class139() {
+        if (!new.target) _classCallError();
+        _initialize142.call(this);
+      };
+      _lockPrototype(_Class139);
+      return _Class139;
+    })())(),
+).toThrow(\`right-hand side of 'in' should be an object, got symbol\`);
+expect(
+  () =>
+    new ((() => {
+      'use strict';
+      var _p145 = _classPrivateFieldLooseKey('__private__Class144_p');
+      var _privateMethod146 = function () {
+        if (new.target) _methodConstructError();
+      };
+      function _initialize147() {
+        _definePrivate(this, _p145, _privateMethod146, false);
+        Object.defineProperty(this, 'q', {
+          value: _getHasOwn().call(_checkInRHS(0n), _p145),
+          enumerable: true,
+          configurable: true,
+          writable: true,
+        });
+      }
+      const _Class144 = function _Class144() {
+        if (!new.target) _classCallError();
+        _initialize147.call(this);
+      };
+      _lockPrototype(_Class144);
+      return _Class144;
     })())(),
 ).toThrow(\`right-hand side of 'in' should be an object, got bigint\`);`,
     modes: [
@@ -1409,18 +1368,11 @@ expect(
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let Foo = (() => {
   'use strict';
-  var _foo = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_foo');
+  var _foo = _classPrivateFieldLooseKey('__private_Foo_foo');
   const Foo = function Foo() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
   };
@@ -1478,18 +1430,11 @@ let Foo = (() => {
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let Foo = (() => {
   'use strict';
-  var _foo = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_foo');
+  var _foo = _classPrivateFieldLooseKey('__private_Foo_foo');
   const Foo = function Foo() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
   };
@@ -1546,18 +1491,11 @@ let Foo = (() => {
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let Foo = (() => {
   'use strict';
-  var _foo = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_foo');
+  var _foo = _classPrivateFieldLooseKey('__private_Foo_foo');
   var _privateMethod = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
   };
@@ -1618,28 +1556,21 @@ let Foo = (() => {
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let Foo = (() => {
   'use strict';
-  var _foo = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_foo');
-  var _foo2 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_foo2');
+  var _foo = _classPrivateFieldLooseKey('__private_Foo_foo');
+  var _foo2 = _classPrivateFieldLooseKey('__private_Foo_foo2');
   var _privateMethod = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
   };
-  var _privateMethod17 = function () {
+  var _privateMethod14 = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
   };
   function _initialize() {
     Object.defineProperty(this, _foo, { value: _privateMethod });
-    Object.defineProperty(this, _foo2, { value: _privateMethod17 });
+    Object.defineProperty(this, _foo2, { value: _privateMethod14 });
   }
   const Foo = function Foo() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
@@ -1709,18 +1640,11 @@ let Foo = (() => {
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let Foo = (() => {
   'use strict';
-  var _foo = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_foo');
+  var _foo = _classPrivateFieldLooseKey('__private_Foo_foo');
   var _privateMethod = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
   };
@@ -1790,18 +1714,11 @@ const t2 = new Test();
 expect(t.method(Test)).toBe(5)
 `,
     filename: 'exec.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let Test = (() => {
   'use strict';
-  var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Test_x');
+  var _x = _classPrivateFieldLooseKey('__private_Test_x');
   const Test = function Test() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
   };
@@ -1872,18 +1789,11 @@ expect(t.method(Test)).toBe(5);`,
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let Test = (() => {
   'use strict';
-  var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Test_x');
+  var _x = _classPrivateFieldLooseKey('__private_Test_x');
   const Test = function Test() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
   };
@@ -1942,19 +1852,12 @@ let Test = (() => {
 }) => {}
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 (
   x = (() => {
     'use strict';
-    var _foo = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class_foo');
+    var _foo = _classPrivateFieldLooseKey('__private__Class_foo');
     function _initialize() {
       Object.defineProperty(this, _foo, {
         writable: true,
@@ -2021,19 +1924,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 function fn() {
   return new ((() => {
     'use strict';
-    var _priv = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class_priv');
+    var _priv = _classPrivateFieldLooseKey('__private__Class_priv');
     function _initialize() {
       Object.defineProperty(this, _priv, {
         writable: true,
@@ -2096,19 +1992,12 @@ function fn() {
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 function fn() {
   return new ((() => {
     'use strict';
-    var _priv = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class_priv');
+    var _priv = _classPrivateFieldLooseKey('__private__Class_priv');
     const _Class = function _Class() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
     };
@@ -2187,23 +2076,16 @@ expect(hasY).toBe(false);
 expect(hasZ).toBe(true);
 `,
     filename: 'exec.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let hasW, hasX, hasY, hasZ;
 let halfConstructed;
 let F = (() => {
   'use strict';
-  var _z = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_F_z');
-  var _y = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_F_y');
-  var _w = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_F_w');
-  var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_F_x');
+  var _z = _classPrivateFieldLooseKey('__private_F_z');
+  var _y = _classPrivateFieldLooseKey('__private_F_y');
+  var _w = _classPrivateFieldLooseKey('__private_F_w');
+  var _x = _classPrivateFieldLooseKey('__private_F_x');
   var _privateMethod = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
   };
@@ -2297,21 +2179,14 @@ expect(hasZ).toBe(true);`,
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let F = (() => {
   'use strict';
-  var _z = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_F_z');
-  var _y = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_F_y');
-  var _w = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_F_w');
-  var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_F_x');
+  var _z = _classPrivateFieldLooseKey('__private_F_z');
+  var _y = _classPrivateFieldLooseKey('__private_F_y');
+  var _w = _classPrivateFieldLooseKey('__private_F_w');
+  var _x = _classPrivateFieldLooseKey('__private_F_x');
   var _privateMethod = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
   };
@@ -2409,24 +2284,17 @@ expect(hasY).toBe(false);
 expect(hasZ).toBe(true);
 `,
     filename: 'exec.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let hasW, hasX, hasY, hasZ;
 let halfConstructed;
 try {
   let F = (() => {
     'use strict';
-    var _z = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_F_z');
-    var _y = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_F_y');
-    var _w = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_F_w');
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_F_x');
+    var _z = _classPrivateFieldLooseKey('__private_F_z');
+    var _y = _classPrivateFieldLooseKey('__private_F_y');
+    var _w = _classPrivateFieldLooseKey('__private_F_w');
+    var _x = _classPrivateFieldLooseKey('__private_F_x');
     var _privateMethod = function () {
       if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     };
@@ -2513,20 +2381,13 @@ expect(hasZ).toBe(true);`,
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let F = (() => {
   'use strict';
-  var _z = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_F_z');
-  var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_F_x');
-  var _y = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_F_y');
+  var _z = _classPrivateFieldLooseKey('__private_F_z');
+  var _x = _classPrivateFieldLooseKey('__private_F_x');
+  var _y = _classPrivateFieldLooseKey('__private_F_y');
   var _privateMethod = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
   };
@@ -2599,19 +2460,12 @@ let F = (() => {
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let A = (() => {
   'use strict';
-  var _m = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_A_m');
-  var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_A_x');
+  var _m = _classPrivateFieldLooseKey('__private_A_m');
+  var _x = _classPrivateFieldLooseKey('__private_A_x');
   var _privateMethod = function () {
     if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
   };
@@ -2680,18 +2534,11 @@ let A = (() => {
 }
 `,
     filename: 'input.js',
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 let A = (() => {
   'use strict';
-  var _foo = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_A_foo');
+  var _foo = _classPrivateFieldLooseKey('__private_A_foo');
   const A = function A() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
   };

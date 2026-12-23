@@ -1,3 +1,4 @@
+import { localHelpers } from './local-helpers.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -14,140 +15,109 @@ const runtimeRoot = dirname(runtimePackagePath);
 const runtimePackage = JSON.parse(await readFile(runtimePackagePath, 'utf8'));
 const check = process.argv.includes('--check');
 
-const bundles = {
-  INLINE_ASYNC_HELPERS: [
-    'awaitAsyncGenerator',
-    'asyncGeneratorDelegate',
-    'asyncIterator',
-    'wrapAsyncGenerator',
-    'asyncToGenerator',
-  ],
-  INLINE_ASYNC_TO_GENERATOR: ['asyncToGenerator'],
-  INLINE_USING_CTX: ['usingCtx'],
-  INLINE_OBJECT_HELPERS: [
-    'defineProperty',
-    'extends',
-    'objectDestructuringEmpty',
-    'objectSpread2',
-    'objectWithoutProperties',
-    'objectWithoutPropertiesLoose',
-    'toPropertyKey',
-  ],
-  INLINE_OXC_CLASS_FEATURE_HELPERS: [
-    'classPrivateFieldInitSpec',
-    'classPrivateMethodInitSpec',
-    'classPrivateFieldGet2',
-    'classPrivateFieldSet2',
-    'assertClassBrand',
-    'toSetter',
-    'classPrivateFieldLooseKey',
-    'classPrivateFieldLooseBase',
-    'superPropGet',
-    'superPropSet',
-    'readOnlyError',
-    'writeOnlyError',
-    'checkInRHS',
-    'taggedTemplateLiteral',
-  ],
-};
+// Only the contiguous import prologue is eager. Matching individual lines
+// could hoist an unindented require from inside a function.
+function linkDependencies(name, source) {
+  const dependencies = [];
+  const linked = source.replace(
+    /var (\w+) = require\("\.\/(\w+)\.js"\)(\["default"\])?;\s*/gy,
+    (_, binding, dependency, access = '') => {
+      dependencies.push(dependency);
+      return `var ${binding}=__cache.${dependency}${access};\n`;
+    },
+  );
+  assert.doesNotMatch(linked, /\brequire\b/, `${name} has a lazy or unsupported dependency`);
+  return { dependencies, source: linked };
+}
 
-const dependencyPattern = /require\(["']\.\/([^"']+?)(?:\.js)?["']\)/g;
-const relativeRequirePattern = /require\s*\(\s*["']\.[^"']*["']\s*\)/g;
-const moduleSources = new Map();
-const moduleDependencies = new Map();
+assert.throws(
+  () => linkDependencies('lazy', 'function read() {\nvar dep = require("./dep.js");\n}'),
+  /lazy or unsupported dependency/,
+);
 
-async function loadClosure(name, ordered, completed, visiting = new Set()) {
-  if (completed.has(name)) return;
+// Insertion after dependencies gives each factory a stable slot and puts the
+// map in initialization order. Memoize the full mask with the linked source.
+const modules = new Map();
+async function loadFactory(name, visiting = new Set()) {
+  if (modules.has(name)) return modules.get(name);
   assert(!visiting.has(name), `cyclic Babel runtime helper dependency at ${name}`);
   visiting.add(name);
-  if (!moduleSources.has(name)) {
-    const source = await readFile(join(runtimeRoot, 'helpers', `${name}.js`), 'utf8');
-    require.resolve(`@babel/runtime/helpers/${name}`);
-    assert.doesNotMatch(source, /\b(?:import|export)\s/, `${name} uses an unsupported ESM form`);
-    const relativeRequires = [...source.matchAll(relativeRequirePattern)].map(match => match[0]);
-    const recognizedRequires = [...source.matchAll(dependencyPattern)].map(match => match[0]);
-    assert.deepEqual(
-      relativeRequires,
-      recognizedRequires,
-      `${name} contains an unsupported relative CommonJS dependency`,
-    );
-    assert.match(source, /module\.exports\s*=/, `${name} has an unsupported export shape`);
-    moduleSources.set(name, source);
-    moduleDependencies.set(
-      name,
-      [...source.matchAll(dependencyPattern)].map(match => match[1]),
-    );
-  }
-  for (const dependency of moduleDependencies.get(name)) {
-    await loadClosure(dependency, ordered, completed, visiting);
+  const source = await readFile(join(runtimeRoot, 'helpers', `${name}.js`), 'utf8');
+  require.resolve(`@babel/runtime/helpers/${name}`);
+  assert.doesNotMatch(source, /\b(?:import|export)\s/, `${name} uses an unsupported ESM form`);
+  assert.doesNotMatch(source, /\b(?:__moduleKey|__cache)\b/);
+  const linked = linkDependencies(name, source);
+  let mask = 0n;
+  for (const dependency of linked.dependencies) {
+    mask |= (await loadFactory(dependency, visiting)).mask;
   }
   visiting.delete(name);
-  completed.add(name);
-  ordered.push(name);
+  assert(modules.size < 64, 'inline factory mask exhausted');
+  const factory = { ...linked, name, mask: mask | (1n << BigInt(modules.size)) };
+  modules.set(name, factory);
+  return factory;
 }
 
-async function buildBundle(roots) {
-  const ordered = [];
-  const completed = new Set();
-  for (const name of roots) await loadClosure(name, ordered, completed);
-  const factories = ordered
-    .map(name => {
-      const source = moduleSources
-        .get(name)
-        .replace(dependencyPattern, (_, dependency) => `load("${dependency}")`);
-      return `${JSON.stringify(name)}:function(module,load){${source}}`;
-    })
-    .join(',');
-  const exports = roots
-    .map(name => `${JSON.stringify(name)}:load(${JSON.stringify(name)})`)
-    .join(',');
-  const source = `(()=>{var factories={${factories}},cache={};function load(name){if(cache[name])return cache[name].exports;var module=cache[name]={exports:{}};factories[name](module,load);return module.exports}return{${exports}}})()`;
-  const code = transformSync(source, {
-    charset: 'ascii',
-    legalComments: 'inline',
-    minify: true,
-    target: 'es2018',
-  })
-    .code.trim()
-    .replace(/;$/, '');
-  assert(!/\brequire\s*\(/.test(code), 'inline helper bundle retained a CommonJS require');
-  const materialized = Function(`"use strict";return ${code}`)();
-  for (const name of roots) {
-    assert.equal(
-      typeof materialized[name],
-      'function',
-      `${name} did not materialize as a function`,
-    );
-  }
+const compatibilityRoots = new Set([
+  'awaitAsyncGenerator',
+  'asyncGeneratorDelegate',
+  'asyncIterator',
+  'wrapAsyncGenerator',
+  'asyncToGenerator',
+  'defineProperty',
+  'extends',
+  'objectDestructuringEmpty',
+  'objectSpread2',
+  'objectWithoutProperties',
+  'objectWithoutPropertiesLoose',
+  'toPropertyKey',
+  'classPrivateFieldInitSpec',
+  'classPrivateMethodInitSpec',
+  'classPrivateFieldGet2',
+  'classPrivateFieldSet2',
+  'assertClassBrand',
+  'toSetter',
+  'classPrivateFieldLooseKey',
+  'classPrivateFieldLooseBase',
+  'superPropGet',
+  'superPropSet',
+  'readOnlyError',
+  'writeOnlyError',
+  'checkInRHS',
+  'taggedTemplateLiteral',
+  'toArray',
+  'setFunctionName',
+  'usingCtx',
+]);
+
+// A single Babel export needs neither a holder object nor a forwarding function.
+function callable(root, binding) {
   return {
-    code,
-    helpers: ordered,
+    roots: [root],
+    binding,
+    directRuntime: `var ${binding}=require("@babel/runtime/helpers/${root}");`,
   };
 }
-
-const generated = {};
-for (const [name, roots] of Object.entries(bundles)) generated[name] = await buildBundle(roots);
-
-const compatibilityRoots = new Set([...Object.values(bundles).flat(), 'toArray']);
 
 const adapterBundles = {
   INLINE_FOR_OF_HELPER: {
     roots: ['createForOfIteratorHelper'],
-    async directInline() {
+    binding: '_createForOfIteratorHelper',
+    directInline() {
       // Use callable runtime functions directly instead of a module-loader adapter.
-      await loadClosure('createForOfIteratorHelper', [], new Set());
       const dependencies = ['arrayLikeToArray', 'unsupportedIterableToArray'];
-      assert.deepEqual(moduleDependencies.get('createForOfIteratorHelper'), [
+      assert.deepEqual(modules.get('createForOfIteratorHelper').dependencies, [
         'unsupportedIterableToArray',
       ]);
-      assert.deepEqual(moduleDependencies.get('unsupportedIterableToArray'), ['arrayLikeToArray']);
-      assert.deepEqual(moduleDependencies.get('arrayLikeToArray'), []);
+      assert.deepEqual(modules.get('unsupportedIterableToArray').dependencies, [
+        'arrayLikeToArray',
+      ]);
+      assert.deepEqual(modules.get('arrayLikeToArray').dependencies, []);
       const declarations = dependencies
         .map(name => `var ${name}=${require(`@babel/runtime/helpers/${name}`).toString()};`)
         .join('');
       return generatedDirectFragment(
         `var _createForOfIteratorHelper=(function(){${declarations}return ${require('@babel/runtime/helpers/createForOfIteratorHelper').toString()};})();`,
-        [...dependencies, 'createForOfIteratorHelper'],
       );
     },
     directRuntime:
@@ -155,6 +125,7 @@ const adapterBundles = {
   },
   INLINE_EXTENDS_HELPER: {
     roots: ['extends'],
+    binding: '_extends',
     directInline() {
       // Remove CommonJS self-export bookkeeping from the callable declaration.
       const source = require('@babel/runtime/helpers/extends')
@@ -164,65 +135,38 @@ const adapterBundles = {
           ', module.exports.__esModule = true, module.exports["default"] = module.exports, _extends.apply',
           ', _extends.apply',
         );
-      return generatedDirectFragment(source, ['extends']);
+      return generatedDirectFragment(source);
     },
     directRuntime: 'var _extends=require("@babel/runtime/helpers/extends");',
   },
   INLINE_READ_ONLY_ERROR_HELPER: {
     roots: ['readOnlyError'],
+    binding: '_readOnlyError',
     directInline: () =>
-      generatedDirectFragment(require('@babel/runtime/helpers/readOnlyError').toString(), [
-        'readOnlyError',
-      ]),
+      generatedDirectFragment(require('@babel/runtime/helpers/readOnlyError').toString()),
     directRuntime: 'var _readOnlyError=require("@babel/runtime/helpers/readOnlyError");',
   },
-  INLINE_TO_PROPERTY_KEY_HELPER: {
-    roots: ['toPropertyKey'],
-    binding: '_toPropertyKey2',
-    adapter: 'function _toPropertyKey(value){return _toPropertyKey2.toPropertyKey(value)}',
-    directRuntime:
-      'var _toPropertyKey2=require("@babel/runtime/helpers/toPropertyKey");function _toPropertyKey(value){return _toPropertyKey2(value)}',
-  },
-  INLINE_DESTRUCTURING_ITER_HELPER: {
-    roots: ['slicedToArray', 'toConsumableArray'],
-    binding: '_toArray2',
-    adapter:
-      'function _toArray(value,count,all){return all?_toArray2.toConsumableArray(value):_toArray2.slicedToArray(value,count)}',
-  },
+  INLINE_TO_PROPERTY_KEY_HELPER: callable('toPropertyKey', '_toPropertyKey'),
+  INLINE_DESTRUCTURING_ITER_HELPER: callable('slicedToArray', '_slicedToArray'),
   INLINE_DESTRUCTURING_OBJECT_HELPER: {
     roots: ['objectDestructuringEmpty'],
     binding: '_objectDestructuringEmpty2',
     adapter:
       'function _objectDestructuringEmpty(value){_objectDestructuringEmpty2.objectDestructuringEmpty(value);return value}',
   },
-  INLINE_DESTRUCTURING_REST_HELPER: {
-    roots: ['objectDestructuringEmpty', 'objectWithoutProperties'],
-    binding: '_objectWithoutProperties2',
-    adapter:
-      'function _objectWithoutProperties(value,excluded){_objectWithoutProperties2.objectDestructuringEmpty(value);return _objectWithoutProperties2.objectWithoutProperties(value,excluded)}',
-  },
-  INLINE_DESTRUCTURING_LOOSE_REST_HELPER: {
-    roots: ['objectDestructuringEmpty', 'objectWithoutPropertiesLoose'],
-    binding: '_objectWithoutProperties2',
-    adapter:
-      'function _objectWithoutProperties(value,excluded){_objectWithoutProperties2.objectDestructuringEmpty(value);return _objectWithoutProperties2.objectWithoutPropertiesLoose(value,excluded)}',
-  },
-  INLINE_CLASS_CONSTRUCT_HELPER: {
-    roots: ['construct'],
-    binding: '_construct2',
-    adapter: 'function _construct(S,args,D){return _construct2.construct(S,args,D)}',
-  },
+  INLINE_DESTRUCTURING_REST_HELPER: callable('objectWithoutProperties', '_objectWithoutProperties'),
+  INLINE_DESTRUCTURING_LOOSE_REST_HELPER: callable(
+    'objectWithoutPropertiesLoose',
+    '_objectWithoutProperties',
+  ),
+  INLINE_CLASS_CONSTRUCT_HELPER: callable('construct', '_construct'),
   INLINE_CLASS_CONSTRUCT_ASSERT_HELPER: {
     roots: ['construct', 'assertThisInitialized'],
     binding: '_construct2',
     adapter:
       'function _construct(S,args,D){return _construct2.construct(S,args,D)}_construct.assert=_construct2.assertThisInitialized;',
   },
-  INLINE_CLASS_SUPER_GET_HELPER: {
-    roots: ['get'],
-    binding: '_get2',
-    adapter: 'function _get(base,key,receiver){return _get2.get(base,key,receiver)}',
-  },
+  INLINE_CLASS_SUPER_GET_HELPER: callable('get', '_get'),
   // Preserve a super reference across assignment patterns and suspension. Babel
   // owns get/set semantics; the accessor adapter exposes an assignable target.
   INLINE_CLASS_SUPER_REFERENCE_HELPER: {
@@ -243,61 +187,22 @@ const adapterBundles = {
     adapter:
       'var _superReference={set:function(base,key,receiver,value){return _superReference2.set(base,key,value,receiver,true)}};',
   },
-  INLINE_CLASS_KEY_HELPER: {
-    roots: ['toPropertyKey'],
-    binding: '_classKey2',
-    adapter: 'var _classKey=_classKey2.toPropertyKey;',
-  },
+  INLINE_CLASS_PRIVATE_KEY_HELPER: callable(
+    'classPrivateFieldLooseKey',
+    '_classPrivateFieldLooseKey',
+  ),
+  INLINE_DESTRUCTURING_ALL_HELPER: callable('toConsumableArray', '_toConsumableArray'),
   INLINE_CLASS_PRIVATE_HELPERS: {
     roots: ['classPrivateFieldLooseBase', 'classPrivateFieldLooseKey'],
     binding: '_classPrivateFieldLooseBase2',
     adapter:
       'function _classPrivateFieldLooseBase(receiver,key,optional){if(optional&&(receiver===null||receiver===void 0))return receiver;return _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(receiver,key)}',
   },
-  INLINE_CLASS_PRIVATE_IN_HELPER: {
-    roots: ['checkInRHS'],
-    binding: '_checkInRHS2',
-    adapter: 'var _checkInRHS=_checkInRHS2.checkInRHS;',
-  },
-  INLINE_REGEXP_NAMED_CAPTURE_HELPER: {
-    roots: ['wrapRegExp'],
-    binding: '_wrapRegExp2',
-    adapter: 'var _wrapRegExp=_wrapRegExp2.wrapRegExp;',
-  },
+  INLINE_CLASS_PRIVATE_IN_HELPER: callable('checkInRHS', '_checkInRHS'),
+  INLINE_REGEXP_NAMED_CAPTURE_HELPER: callable('wrapRegExp', '_wrapRegExp'),
 };
-for (const [name, { roots, binding, adapter, directInline, directRuntime }] of Object.entries(
-  adapterBundles,
-)) {
+for (const { roots } of Object.values(adapterBundles)) {
   for (const root of roots) compatibilityRoots.add(root);
-  if (directInline) {
-    generated[name] = await directInline();
-  } else {
-    const bundle = await buildBundle(roots);
-    const code = transformSync(`var ${binding}=${bundle.code};${adapter}`, {
-      charset: 'ascii',
-      legalComments: 'inline',
-      minify: true,
-      target: 'es2018',
-    }).code.trim();
-    generated[name] = { code, helpers: bundle.helpers };
-  }
-  if (directRuntime) {
-    generated[`${name}_RUNTIME`] = generatedDirectFragment(directRuntime, roots);
-  } else {
-    const runtimeObject = roots
-      .map(
-        helper =>
-          `${JSON.stringify(helper)}:require(${JSON.stringify(`@babel/runtime/helpers/${helper}`)})`,
-      )
-      .join(',');
-    const code = transformSync(`var ${binding}={${runtimeObject}};${adapter}`, {
-      charset: 'ascii',
-      legalComments: 'inline',
-      minify: true,
-      target: 'es2018',
-    }).code.trim();
-    generated[`${name}_RUNTIME`] = { code, helpers: roots };
-  }
 }
 
 const compatibility = [...compatibilityRoots].sort().map(name => {
@@ -308,29 +213,105 @@ const compatibility = [...compatibilityRoots].sort().map(name => {
   require.resolve(`@babel/runtime/helpers/${name}`);
   return { name, minVersion };
 });
-const inlineRoots = [];
-for (const { name } of compatibility) {
-  const bundle = await buildBundle([name]);
-  inlineRoots.push({ name, code: bundle.code });
+// Keep public roots and transitive factories in separate ordinal spaces.
+// Every request contributes two precomputed masks, including its full closure.
+assert(compatibility.length <= 64, 'inline helper mask exhausted');
+const rootBits = new Map();
+for (const [ordinal, root] of compatibility.entries()) {
+  root.mask = (await loadFactory(root.name)).mask;
+  rootBits.set(root.name, 1n << BigInt(ordinal));
+}
+const rootMask = roots => roots.reduce((bits, name) => bits | rootBits.get(name), 0n);
+
+const generated = {};
+for (const [name, { roots, binding, adapter, directInline, directRuntime }] of Object.entries(
+  adapterBundles,
+)) {
+  // The registry is a generated free reference, resolved after all passes have
+  // reserved their bindings. Only the adapter's own identifiers are renamed.
+  if (!adapter) assert.equal(roots.length, 1);
+  const reference = adapter ? '__registry' : `__registry.${roots[0]}`;
+  generated[name] = generatedDirectFragment(`var ${binding}=${reference};${adapter ?? ''}`, true);
+  if (directInline) generated[name + '_DIRECT'] = directInline();
+  if (directRuntime) {
+    generated[`${name}_RUNTIME`] = generatedDirectFragment(directRuntime);
+  } else {
+    const runtimeObject = roots
+      .map(
+        helper =>
+          `${JSON.stringify(helper)}:require(${JSON.stringify(`@babel/runtime/helpers/${helper}`)})`,
+      )
+      .join(',');
+    generated[`${name}_RUNTIME`] = generatedDirectFragment(
+      `var ${binding}={${runtimeObject}};${adapter}`,
+      true,
+    );
+  }
 }
 
-function generatedDirectFragment(source, helpers) {
+const factories = Array.from(modules.values(), ({ name, source }) => {
+  // Factories run once in dependency order. Self-replacing helpers write
+  // directly to their slot, so no per-module object or runtime loader is needed.
+  const epilogue = source.match(/^module\.exports = [^\n]+;\s*$/m);
+  assert(epilogue, name);
+  // Use a named property for updates inside hot helper calls. Hermes can
+  // cache these accesses. Only the once-per-factory export uses a dynamic key.
+  const body =
+    source.slice(0, epilogue.index).replaceAll('module.exports', `__cache.${name}`) +
+    epilogue[0].replaceAll('module.exports', '__cache[__moduleKey]');
+  assert.equal(epilogue.index + epilogue[0].length, source.length, name);
+  const code = transformSync(`var factory=function(__cache,__moduleKey){${body}}`, {
+    minify: true,
+    charset: 'ascii',
+    target: 'es2018',
+    supported: { 'template-literal': false },
+    legalComments: 'inline',
+  }).code.trim();
+  assert.match(code, /^var factory=function\(.*;$/);
+  assert.doesNotMatch(code, /\brequire\s*\(|\bexports\b/);
+  const expression = code.slice('var factory='.length, -1);
+  return { code, invocation: `(${expression})(c,"${name}");` };
+});
+// Exercise the exact cache semantics, including self-replacing exports.
+const registryPrefix = '(()=>{var c={__proto__:null};';
+const registryMiddle = 'return{';
+const registrySuffix = '}})()';
+function instantiate(roots) {
+  const required = roots.reduce((bits, root) => bits | root.mask, 0n);
+  const source =
+    registryPrefix +
+    factories
+      .filter((_, i) => required & (1n << BigInt(i)))
+      .map(f => f.invocation)
+      .join('') +
+    registryMiddle +
+    roots.map(r => r.name + ':c.' + r.name).join(',') +
+    registrySuffix;
+  return Function('"use strict";return ' + source)();
+}
+const registry = instantiate(compatibility);
+for (const root of compatibility) {
+  assert.equal(typeof instantiate([root])[root.name], 'function', root.name);
+  assert.equal(typeof registry[root.name], 'function', root.name);
+}
+
+function generatedDirectFragment(source, minifyIdentifiers = false) {
   const code = transformSync(source, {
     charset: 'ascii',
     legalComments: 'inline',
     minifyWhitespace: true,
     minifySyntax: true,
-    minifyIdentifiers: false,
+    minifyIdentifiers,
     target: 'es2018',
   }).code.trim();
-  return {
-    code,
-    helpers,
-  };
+  return { code };
 }
 
 function materializeGeneratedFunction(name, binding) {
-  return Function(`"use strict";${generated[name].code};return ${binding}`)();
+  return Function(
+    '__registry',
+    `"use strict";${(generated[name + '_DIRECT'] ?? generated[name]).code};return ${binding}`,
+  )(registry);
 }
 
 {
@@ -376,71 +357,88 @@ function materializeGeneratedFunction(name, binding) {
 }
 
 // Parse each fragment once and return all metadata in one Cargo invocation.
-const fragments = [...Object.values(generated), ...inlineRoots];
+const locals = Object.entries(localHelpers).map(([kind, spec]) => ({
+  kind,
+  ...spec,
+  code: transformSync(spec.source, {
+    minify: true,
+    target: 'es2018',
+    charset: 'ascii',
+  }).code.trim(),
+}));
+const compactLocals = locals.map(({ code }) => ({ code }));
+const fragments = [...Object.values(generated), ...factories, ...locals, ...compactLocals];
 const metadata = JSON.parse(
   execFileSync('cargo', ['run', '--quiet', '--bin', 'format_inline_helper'], {
     cwd: root,
     encoding: 'utf8',
-    input: JSON.stringify(fragments.map(value => value.code)),
+    input: JSON.stringify(fragments.map(value => value.source ?? value.code)),
   }),
 );
 assert.equal(metadata.length, fragments.length, 'helper metadata must cover every fragment');
-const adaptedFragments = new Set(
-  Object.keys(adapterBundles).flatMap(name => [generated[name], generated[`${name}_RUNTIME`]]),
-);
+const adaptedFragments = new Set(Object.keys(adapterBundles).map(name => generated[name]));
 for (const [index, value] of fragments.entries()) {
   const { prettyCode, bindings, globals } = metadata[index];
-  value.globals = globals;
-  if (adaptedFragments.has(value)) {
+  if (adaptedFragments.has(value)) assert(globals.includes('__registry'));
+  value.globals = adaptedFragments.has(value)
+    ? globals.filter(name => name !== '__registry')
+    : globals;
+  if (!factories.includes(value)) {
     value.prettyCode = prettyCode;
     value.bindings = bindings;
   }
 }
+for (const [i, local] of locals.entries()) {
+  const compact = metadata[fragments.indexOf(compactLocals[i])];
+  assert.deepEqual(compact.bindings, local.bindings, local.kind);
+  assert.deepEqual(compact.globals, local.globals, local.kind);
+}
 const rustNames = names => `&[${names.map(name => JSON.stringify(name)).join(',')}]`;
+
+function rustSource({ code, prettyCode, bindings, globals }) {
+  return `GeneratedSource { compact:r#"${code}"#, pretty:r#"${prettyCode}"#,
+    bindings:${rustNames(bindings)}, globals:${rustNames(globals)} }`;
+}
 
 const rustUnformatted = [
   '// @generated by scripts/generate-inline-helpers.mjs from @babel/runtime.',
   '// Do not edit by hand.',
   'use crate::preflight::helpers::GeneratedHelperFragment;',
   'use crate::preflight::helpers::GeneratedHelperCompatibility;',
-  'use crate::preflight::helpers::GeneratedInlineRoot;',
+  'use crate::preflight::helpers::{GeneratedFactory,GeneratedSource};',
+  'use crate::preflight::helpers::CustomHelperSpec;',
+  `#[derive(Clone,Copy)] pub(crate) enum CustomHelper { ${locals.map(l => l.kind).join(',')} }`,
+  `#[cfg(test)] pub(crate) const LOCAL_HELPERS: &[CustomHelper] = &[${locals.map(l => 'CustomHelper::' + l.kind).join(',')}];`,
+  `pub(crate) const fn custom_helper_spec(helper:CustomHelper)->CustomHelperSpec {match helper {
+    ${locals
+      .map(({ kind, owner, rationale, test, code, prettyCode, bindings, globals }) => {
+        assert.equal(bindings.length, 1, kind);
+        return `CustomHelper::${kind}=>CustomHelperSpec{name:${JSON.stringify(bindings[0])},owner:${JSON.stringify(owner)},rationale:${JSON.stringify(rationale)}, behavioral_tests:&[${JSON.stringify(test)}],compact:r#"${code}"#,pretty:r#"${prettyCode}"#,globals:${rustNames(globals)}}`;
+      })
+      .join(',')}
+  }}`,
   `pub static BABEL_HELPER_COMPATIBILITY: &[GeneratedHelperCompatibility] = &[${compatibility
     .map(
-      ({ name, minVersion }, ordinal) =>
-        `GeneratedHelperCompatibility { ordinal: ${ordinal}, name: ${JSON.stringify(name)}, runtime_path: ${JSON.stringify(name)}, min_version: ${JSON.stringify(minVersion)}, export_shape: "default" }`,
+      ({ name, minVersion, mask }, ordinal) =>
+        `GeneratedHelperCompatibility { ordinal: ${ordinal}, factories: ${mask}, name: ${JSON.stringify(name)}, runtime_path: ${JSON.stringify(name)}, min_version: ${JSON.stringify(minVersion)}, export_shape: "default" }`,
     )
     .join(',')}];`,
-  `pub static BABEL_INLINE_ROOTS: &[GeneratedInlineRoot] = &[${inlineRoots
-    .map(
-      ({ name, code, globals }) =>
-        `GeneratedInlineRoot { name: ${JSON.stringify(name)}, compact: r#"${code}"#, globals: ${rustNames(globals)} }`,
-    )
-    .join(',')}];`,
-  ...Object.entries(generated).flatMap(([name, value]) => [
-    `pub const ${name}: &str = r#"${value.code}"#;`,
-    `pub const ${name}_GLOBALS: &[&str] = ${rustNames(value.globals)};`,
-    ...(value.prettyCode == null
-      ? []
-      : [`pub const ${name}_PRETTY: &str = r#"${value.prettyCode}"#;`]),
-    ...(value.bindings == null
-      ? []
-      : [
-          `pub const ${name}_BINDINGS: &[&str] = &[${value.bindings
-            .map(binding => JSON.stringify(binding))
-            .join(',')}];`,
-        ]),
-    ...(value.bindings == null || !name.endsWith('_RUNTIME')
-      ? []
-      : [
-          `pub const ${name}_DEPENDENCIES: &[&str] = &[${value.helpers
-            .map(helper => JSON.stringify(helper))
-            .join(',')}];`,
-        ]),
-  ]),
-  ...Object.keys(adapterBundles).map(
-    name =>
-      `pub static ${name}_DESCRIPTOR: GeneratedHelperFragment = GeneratedHelperFragment { inline_compact: ${name}, inline_pretty: ${name}_PRETTY, runtime_compact: ${name}_RUNTIME, runtime_pretty: ${name}_RUNTIME_PRETTY, inline_bindings: ${name}_BINDINGS, runtime_bindings: ${name}_RUNTIME_BINDINGS, babel_dependencies: ${name}_RUNTIME_DEPENDENCIES, inline_globals: ${name}_GLOBALS, runtime_globals: ${name}_RUNTIME_GLOBALS };`,
-  ),
+  `pub const REGISTRY_PREFIX:&str=${JSON.stringify(registryPrefix)};
+    pub const REGISTRY_MIDDLE:&str=${JSON.stringify(registryMiddle)};
+    pub const REGISTRY_SUFFIX:&str=${JSON.stringify(registrySuffix)};`,
+  `pub static FACTORIES:&[GeneratedFactory]=&[${factories.map(({ invocation, globals }) => `GeneratedFactory{source:r#"${invocation}"#,globals:${rustNames(globals)}}`).join(',')}];`,
+  ...Object.entries(adapterBundles).map(([name, { roots }]) => {
+    const inline = generated[name],
+      runtime = generated[name + '_RUNTIME'],
+      direct = generated[name + '_DIRECT'];
+    assert.deepEqual(inline.bindings, runtime.bindings, name);
+    if (direct) assert.deepEqual(inline.bindings, direct.bindings, name);
+    return `pub static ${name}_DESCRIPTOR: GeneratedHelperFragment = GeneratedHelperFragment {
+      roots:${rootMask(roots)}, babel_dependencies:${rustNames(roots)},
+      direct:${direct ? `Some(${rustSource(direct)})` : 'None'},
+      inline:${rustSource(inline)}, runtime:${rustSource(runtime)}
+    };`;
+  }),
   '',
 ].join('\n');
 const rust = execFileSync('rustfmt', ['--edition', '2024', '--emit', 'stdout'], {

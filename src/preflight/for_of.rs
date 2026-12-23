@@ -34,18 +34,7 @@ struct ForOfNames {
 
 pub(super) fn prepare(semantic: &Semantic<'_>) -> Plan {
     let nodes = semantic.nodes();
-    let mut reserved = semantic
-        .scoping()
-        .symbol_names()
-        .map(str::to_owned)
-        .collect::<FxHashSet<_>>();
-    reserved.extend(
-        semantic
-            .scoping()
-            .root_unresolved_references()
-            .keys()
-            .map(|name| name.to_string()),
-    );
+    let mut reserved = super::reserved_names(semantic.scoping());
     let shadowed_global = ["Symbol", "Array", "TypeError"].iter().any(|name| {
         semantic
             .scoping()
@@ -113,24 +102,11 @@ pub(super) fn run<'a>(
     inline_helpers: bool,
 ) -> Result<(bool, CustomHelperRequests), &'static str> {
     let mut requests = CustomHelperRequests::default();
-    if inline_helpers {
-        requests.materialize_generated(
-            &INLINE_FOR_OF_HELPER_DESCRIPTOR,
-            true,
-            &[("_createForOfIteratorHelper", &plan.helper)],
-        );
-    } else {
-        let module = program.body.iter().any(|statement| {
-            matches!(
-                statement,
-                Statement::ImportDeclaration(_)
-                    | Statement::ExportNamedDeclaration(_)
-                    | Statement::ExportDefaultDeclaration(_)
-                    | Statement::ExportAllDeclaration(_)
-            )
-        });
-        requests.materialize_runtime("createForOfIteratorHelper", &plan.helper, module);
-    }
+    requests.materialize_generated(
+        &INLINE_FOR_OF_HELPER_DESCRIPTOR,
+        inline_helpers,
+        &[("_createForOfIteratorHelper", &plan.helper)],
+    );
     let mut pass = ForOfLowerer {
         ast: AstBuilder::new(allocator),
         names: plan.names,

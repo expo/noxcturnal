@@ -841,6 +841,27 @@ impl<'a> ClassStaticBlock<'a> {
                 if let Expression::ClassExpression(class) = value.get_inner_expression() {
                     self.pending_classes.entry(class.body.address()).or_default().inferred_name =
                         Some(name);
+                } else if matches!(name, InferredName::Computed(_)) {
+                    // The runtime helper reads Symbol.prototype.description and conflates
+                    // Symbol() and Symbol(''). Use NamedEvaluation on the captured key.
+                    let property = ObjectPropertyKind::new_object_property(
+                        SPAN,
+                        PropertyKind::Init,
+                        PropertyKey::from(name.expression(ctx)),
+                        value,
+                        false,
+                        false,
+                        true,
+                        ctx,
+                    );
+                    let object = Expression::new_object_expression(SPAN, [property], ctx);
+                    value = Expression::new_computed_member_expression(
+                        SPAN,
+                        object,
+                        name.expression(ctx),
+                        false,
+                        ctx,
+                    );
                 } else {
                     let name = name.expression(ctx);
                     value = helper_call_expr(

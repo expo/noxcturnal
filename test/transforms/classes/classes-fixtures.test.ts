@@ -26,10 +26,7 @@ function _construct(t, e, r) {
   return _construct2.construct(t, e, r);
 }
 _construct.assert = _construct2.assertThisInitialized;
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _get = require('@babel/runtime/helpers/get');
 let Test = (__nox_super_0_231 => {
   'use strict';
   const Test = function Test() {
@@ -76,8 +73,9 @@ let Test = (__nox_super_0_231 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Test, __nox_super_0_231);
-  else Test.__proto__ = __nox_super_0_231;
+  if (__nox_super_0_231 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Test, __nox_super_0_231);
+    else Test.__proto__ = __nox_super_0_231;
   Object.defineProperty(Test, 'prototype', { writable: false });
   return Test;
 })(Foo);`,
@@ -108,14 +106,8 @@ let Test = (__nox_super_0_231 => {
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Test = (__nox_super_0_102 => {
   'use strict';
   const Test = function Test() {
@@ -141,8 +133,9 @@ let Test = (__nox_super_0_102 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Test, __nox_super_0_102);
-  else Test.__proto__ = __nox_super_0_102;
+  if (__nox_super_0_102 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Test, __nox_super_0_102);
+    else Test.__proto__ = __nox_super_0_102;
   Object.defineProperty(Test, 'prototype', { writable: false });
   return Test;
 })(Foo);`,
@@ -180,10 +173,7 @@ function _construct(t, e, r) {
   return _construct2.construct(t, e, r);
 }
 _construct.assert = _construct2.assertThisInitialized;
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _get = require('@babel/runtime/helpers/get');
 let Test = (__nox_super_0_87 => {
   'use strict';
   const Test = function Test() {
@@ -218,8 +208,9 @@ let Test = (__nox_super_0_87 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Test, __nox_super_0_87);
-  else Test.__proto__ = __nox_super_0_87;
+  if (__nox_super_0_87 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Test, __nox_super_0_87);
+    else Test.__proto__ = __nox_super_0_87;
   Object.defineProperty(Test, 'prototype', { writable: false });
   return Test;
 })(Foo);`,
@@ -254,14 +245,8 @@ let Test = (__nox_super_0_87 => {
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Test = (__nox_super_0_153 => {
   'use strict';
   const Test = function Test() {
@@ -287,8 +272,9 @@ let Test = (__nox_super_0_153 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Test, __nox_super_0_153);
-  else Test.__proto__ = __nox_super_0_153;
+  if (__nox_super_0_153 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Test, __nox_super_0_153);
+    else Test.__proto__ = __nox_super_0_153;
   Object.defineProperty(Test, 'test', {
     value: Object.defineProperty(
       function () {
@@ -344,10 +330,7 @@ expect(Object.getPrototypeOf(Test)).toBe(Function.prototype);
 expect(Test.test()).toBe(Function);
 `,
     filename: 'input.js',
-    output: `var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+    output: `var _get = require('@babel/runtime/helpers/get');
 let Test = (() => {
   'use strict';
   const Test = function Test() {
@@ -403,10 +386,7 @@ expect(Test.test()).toBe(Function);`,
 }
 `,
     filename: 'input.js',
-    output: `var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+    output: `var _get = require('@babel/runtime/helpers/get');
 let Test = (() => {
   'use strict';
   const Test = function Test() {
@@ -536,10 +516,7 @@ class A extends B {
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let B = (() => {
   'use strict';
   const B = function B() {
@@ -580,8 +557,9 @@ let A = (__nox_super_12_121 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(A, __nox_super_12_121);
-  else A.__proto__ = __nox_super_12_121;
+  if (__nox_super_12_121 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(A, __nox_super_12_121);
+    else A.__proto__ = __nox_super_12_121;
   Object.defineProperty(A, 'prototype', { writable: false });
   return A;
 })(B);`,
@@ -879,10 +857,7 @@ expect(new ListBuffer).toBeInstanceOf(ListBuffer);
 expect(new ListBuffer).toBeInstanceOf(ArrayBuffer);
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let ListBuffer = (__nox_super_0_39 => {
   'use strict';
   const ListBuffer = function ListBuffer() {
@@ -899,8 +874,9 @@ let ListBuffer = (__nox_super_0_39 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(ListBuffer, __nox_super_0_39);
-  else ListBuffer.__proto__ = __nox_super_0_39;
+  if (__nox_super_0_39 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(ListBuffer, __nox_super_0_39);
+    else ListBuffer.__proto__ = __nox_super_0_39;
   Object.defineProperty(ListBuffer, 'prototype', { writable: false });
   return ListBuffer;
 })(ArrayBuffer);
@@ -927,10 +903,7 @@ expect(new ListBuffer()).toBeInstanceOf(ArrayBuffer);`,
     source: `class ListBuffer extends ArrayBuffer {}
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let ListBuffer = (__nox_super_0_39 => {
   'use strict';
   const ListBuffer = function ListBuffer() {
@@ -947,8 +920,9 @@ let ListBuffer = (__nox_super_0_39 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(ListBuffer, __nox_super_0_39);
-  else ListBuffer.__proto__ = __nox_super_0_39;
+  if (__nox_super_0_39 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(ListBuffer, __nox_super_0_39);
+    else ListBuffer.__proto__ = __nox_super_0_39;
   Object.defineProperty(ListBuffer, 'prototype', { writable: false });
   return ListBuffer;
 })(ArrayBuffer);`,
@@ -976,10 +950,7 @@ expect(new SharedListBuffer).toBeInstanceOf(SharedListBuffer);
 expect(new SharedListBuffer).toBeInstanceOf(SharedArrayBuffer);
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let SharedListBuffer = (__nox_super_0_51 => {
   'use strict';
   const SharedListBuffer = function SharedListBuffer() {
@@ -1000,8 +971,9 @@ let SharedListBuffer = (__nox_super_0_51 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(SharedListBuffer, __nox_super_0_51);
-  else SharedListBuffer.__proto__ = __nox_super_0_51;
+  if (__nox_super_0_51 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(SharedListBuffer, __nox_super_0_51);
+    else SharedListBuffer.__proto__ = __nox_super_0_51;
   Object.defineProperty(SharedListBuffer, 'prototype', { writable: false });
   return SharedListBuffer;
 })(SharedArrayBuffer);
@@ -1028,10 +1000,7 @@ expect(new SharedListBuffer()).toBeInstanceOf(SharedArrayBuffer);`,
     source: `class SharedListBuffer extends SharedArrayBuffer {}
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let SharedListBuffer = (__nox_super_0_51 => {
   'use strict';
   const SharedListBuffer = function SharedListBuffer() {
@@ -1052,8 +1021,9 @@ let SharedListBuffer = (__nox_super_0_51 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(SharedListBuffer, __nox_super_0_51);
-  else SharedListBuffer.__proto__ = __nox_super_0_51;
+  if (__nox_super_0_51 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(SharedListBuffer, __nox_super_0_51);
+    else SharedListBuffer.__proto__ = __nox_super_0_51;
   Object.defineProperty(SharedListBuffer, 'prototype', { writable: false });
   return SharedListBuffer;
 })(SharedArrayBuffer);`,
@@ -1081,10 +1051,7 @@ expect(new BigInt64List).toBeInstanceOf(BigInt64List);
 expect(new BigInt64List).toBeInstanceOf(BigInt64Array);
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let BigInt64List = (__nox_super_0_43 => {
   'use strict';
   const BigInt64List = function BigInt64List() {
@@ -1105,8 +1072,9 @@ let BigInt64List = (__nox_super_0_43 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(BigInt64List, __nox_super_0_43);
-  else BigInt64List.__proto__ = __nox_super_0_43;
+  if (__nox_super_0_43 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(BigInt64List, __nox_super_0_43);
+    else BigInt64List.__proto__ = __nox_super_0_43;
   Object.defineProperty(BigInt64List, 'prototype', { writable: false });
   return BigInt64List;
 })(BigInt64Array);
@@ -1133,10 +1101,7 @@ expect(new BigInt64List()).toBeInstanceOf(BigInt64Array);`,
     source: `class BigInt64List extends BigInt64Array {}
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let BigInt64List = (__nox_super_0_43 => {
   'use strict';
   const BigInt64List = function BigInt64List() {
@@ -1157,8 +1122,9 @@ let BigInt64List = (__nox_super_0_43 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(BigInt64List, __nox_super_0_43);
-  else BigInt64List.__proto__ = __nox_super_0_43;
+  if (__nox_super_0_43 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(BigInt64List, __nox_super_0_43);
+    else BigInt64List.__proto__ = __nox_super_0_43;
   Object.defineProperty(BigInt64List, 'prototype', { writable: false });
   return BigInt64List;
 })(BigInt64Array);`,
@@ -1186,10 +1152,7 @@ expect(new MergedError([])).toBeInstanceOf(MergedError);
 expect(new MergedError([])).toBeInstanceOf(AggregateError);
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let MergedError = (__nox_super_0_43 => {
   'use strict';
   const MergedError = function MergedError() {
@@ -1210,8 +1173,9 @@ let MergedError = (__nox_super_0_43 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(MergedError, __nox_super_0_43);
-  else MergedError.__proto__ = __nox_super_0_43;
+  if (__nox_super_0_43 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(MergedError, __nox_super_0_43);
+    else MergedError.__proto__ = __nox_super_0_43;
   Object.defineProperty(MergedError, 'prototype', { writable: false });
   return MergedError;
 })(AggregateError);
@@ -1238,10 +1202,7 @@ expect(new MergedError([])).toBeInstanceOf(AggregateError);`,
     source: `class MergedError extends AggregateError {}
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let MergedError = (__nox_super_0_43 => {
   'use strict';
   const MergedError = function MergedError() {
@@ -1262,8 +1223,9 @@ let MergedError = (__nox_super_0_43 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(MergedError, __nox_super_0_43);
-  else MergedError.__proto__ = __nox_super_0_43;
+  if (__nox_super_0_43 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(MergedError, __nox_super_0_43);
+    else MergedError.__proto__ = __nox_super_0_43;
   Object.defineProperty(MergedError, 'prototype', { writable: false });
   return MergedError;
 })(AggregateError);`,
@@ -1291,10 +1253,7 @@ expect(new List).toBeInstanceOf(List);
 expect(new List).toBeInstanceOf(Array);
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let List = (__nox_super_0_27 => {
   'use strict';
   const List = function List() {
@@ -1311,8 +1270,9 @@ let List = (__nox_super_0_27 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(List, __nox_super_0_27);
-  else List.__proto__ = __nox_super_0_27;
+  if (__nox_super_0_27 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(List, __nox_super_0_27);
+    else List.__proto__ = __nox_super_0_27;
   Object.defineProperty(List, 'prototype', { writable: false });
   return List;
 })(Array);
@@ -1338,10 +1298,7 @@ expect(new List()).toBeInstanceOf(Array);`,
     title: 'assumption superIsCallableConstructor — extend builtins (input)',
     source: 'class List extends Array {}',
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let List = (__nox_super_0_27 => {
   'use strict';
   const List = function List() {
@@ -1358,8 +1315,9 @@ let List = (__nox_super_0_27 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(List, __nox_super_0_27);
-  else List.__proto__ = __nox_super_0_27;
+  if (__nox_super_0_27 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(List, __nox_super_0_27);
+    else List.__proto__ = __nox_super_0_27;
   Object.defineProperty(List, 'prototype', { writable: false });
   return List;
 })(Array);`,
@@ -1386,10 +1344,7 @@ let List = (__nox_super_0_27 => {
 expect(() => new RangeIterator).toThrow("Constructor Iterator requires 'new'");
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let RangeIterator = (__nox_super_0_39 => {
   'use strict';
   const RangeIterator = function RangeIterator() {
@@ -1410,8 +1365,9 @@ let RangeIterator = (__nox_super_0_39 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(RangeIterator, __nox_super_0_39);
-  else RangeIterator.__proto__ = __nox_super_0_39;
+  if (__nox_super_0_39 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(RangeIterator, __nox_super_0_39);
+    else RangeIterator.__proto__ = __nox_super_0_39;
   Object.defineProperty(RangeIterator, 'prototype', { writable: false });
   return RangeIterator;
 })(Iterator);
@@ -1440,10 +1396,7 @@ expect(() => new RangeIterator()).toThrow("Constructor Iterator requires 'new'")
 class RangeIterator extends Iterator {}
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 // Iterator can not be invoked with new, so this example does not
 // satisfy the superIsCallableConstructor assumption, it will throw
 // a runtime error
@@ -1467,8 +1420,9 @@ let RangeIterator = (__nox_super_153_192 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(RangeIterator, __nox_super_153_192);
-  else RangeIterator.__proto__ = __nox_super_153_192;
+  if (__nox_super_153_192 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(RangeIterator, __nox_super_153_192);
+    else RangeIterator.__proto__ = __nox_super_153_192;
   Object.defineProperty(RangeIterator, 'prototype', { writable: false });
   return RangeIterator;
 })(Iterator);`,
@@ -1499,10 +1453,7 @@ class BaseController2 extends Chaplin.Controller.Another {
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let BaseController = (__nox_super_0_52 => {
   'use strict';
   const BaseController = function BaseController() {
@@ -1523,8 +1474,9 @@ let BaseController = (__nox_super_0_52 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(BaseController, __nox_super_0_52);
-  else BaseController.__proto__ = __nox_super_0_52;
+  if (__nox_super_0_52 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(BaseController, __nox_super_0_52);
+    else BaseController.__proto__ = __nox_super_0_52;
   Object.defineProperty(BaseController, 'prototype', { writable: false });
   return BaseController;
 })(Chaplin.Controller);
@@ -1548,8 +1500,9 @@ let BaseController2 = (__nox_super_54_115 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(BaseController2, __nox_super_54_115);
-  else BaseController2.__proto__ = __nox_super_54_115;
+  if (__nox_super_54_115 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(BaseController2, __nox_super_54_115);
+    else BaseController2.__proto__ = __nox_super_54_115;
   Object.defineProperty(BaseController2, 'prototype', { writable: false });
   return BaseController2;
 })(Chaplin.Controller.Another);`,
@@ -1582,10 +1535,7 @@ let BaseController2 = (__nox_super_54_115 => {
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Test = (__nox_super_0_92 => {
   'use strict';
   const Test = function Test() {
@@ -1611,8 +1561,9 @@ let Test = (__nox_super_0_92 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Test, __nox_super_0_92);
-  else Test.__proto__ = __nox_super_0_92;
+  if (__nox_super_0_92 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Test, __nox_super_0_92);
+    else Test.__proto__ = __nox_super_0_92;
   Object.defineProperty(Test, 'prototype', { writable: false });
   return Test;
 })(Foo);`,
@@ -1637,10 +1588,7 @@ let Test = (__nox_super_0_92 => {
     source: `class Test extends Foo { }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Test = (__nox_super_0_26 => {
   'use strict';
   const Test = function Test() {
@@ -1657,8 +1605,9 @@ let Test = (__nox_super_0_26 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Test, __nox_super_0_26);
-  else Test.__proto__ = __nox_super_0_26;
+  if (__nox_super_0_26 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Test, __nox_super_0_26);
+    else Test.__proto__ = __nox_super_0_26;
   Object.defineProperty(Test, 'prototype', { writable: false });
   return Test;
 })(Foo);`,
@@ -1686,10 +1635,7 @@ let Test = (__nox_super_0_26 => {
 expect(() => class BetterJSON extends JSON {}).toThrow();
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 // JSON is wrapped because it starts with an uppercase letter, but it
 // should not be possible to extend it anyway.
 expect(() =>
@@ -1713,8 +1659,9 @@ expect(() =>
         configurable: true,
       },
     });
-    if (Object.setPrototypeOf) Object.setPrototypeOf(BetterJSON, __nox_super_131_163);
-    else BetterJSON.__proto__ = __nox_super_131_163;
+    if (__nox_super_131_163 !== null)
+      if (Object.setPrototypeOf) Object.setPrototypeOf(BetterJSON, __nox_super_131_163);
+      else BetterJSON.__proto__ = __nox_super_131_163;
     Object.defineProperty(BetterJSON, 'prototype', { writable: false });
     return BetterJSON;
   })(JSON),
@@ -1779,14 +1726,8 @@ expect(s.join()).toBe('4,5');
 expect(s.method()).toBe(s);
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 // Imported from
 // https://github.com/WebReflection/babel-plugin-transform-builtin-classes/blob/85efe1374e1c59a8323c7eddd4326f6c93d9f64f/test/test.js
 let List = (__nox_super_152_292 => {
@@ -1820,8 +1761,9 @@ let List = (__nox_super_152_292 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(List, __nox_super_152_292);
-  else List.__proto__ = __nox_super_152_292;
+  if (__nox_super_152_292 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(List, __nox_super_152_292);
+    else List.__proto__ = __nox_super_152_292;
   Object.defineProperty(List.prototype, 'push', {
     value: Object.defineProperty(
       function (value) {
@@ -1869,8 +1811,9 @@ let SecondLevel = (__nox_super_535_603 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(SecondLevel, __nox_super_535_603);
-  else SecondLevel.__proto__ = __nox_super_535_603;
+  if (__nox_super_535_603 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(SecondLevel, __nox_super_535_603);
+    else SecondLevel.__proto__ = __nox_super_535_603;
   Object.defineProperty(SecondLevel.prototype, 'method', {
     value: Object.defineProperty(
       function () {
@@ -1928,10 +1871,7 @@ with (env) {
 }
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 var env = { Array: null };
 // We need to use "with" to avoid leaking the modified Array to other tests.
 with (env) {
@@ -1951,8 +1891,9 @@ with (env) {
         configurable: true,
       },
     });
-    if (Object.setPrototypeOf) Object.setPrototypeOf(List, __nox_super_123_150);
-    else List.__proto__ = __nox_super_123_150;
+    if (__nox_super_123_150 !== null)
+      if (Object.setPrototypeOf) Object.setPrototypeOf(List, __nox_super_123_150);
+      else List.__proto__ = __nox_super_123_150;
     Object.defineProperty(List, 'prototype', { writable: false });
     return List;
   })(Array);
@@ -1980,10 +1921,7 @@ with (env) {
 
 class List extends Array {}`,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Array = (() => {
   'use strict';
   const Array = function Array() {
@@ -2008,8 +1946,9 @@ let List = (__nox_super_16_43 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(List, __nox_super_16_43);
-  else List.__proto__ = __nox_super_16_43;
+  if (__nox_super_16_43 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(List, __nox_super_16_43);
+    else List.__proto__ = __nox_super_16_43;
   Object.defineProperty(List, 'prototype', { writable: false });
   return List;
 })(Array);`,
@@ -2048,10 +1987,7 @@ with (env) {
 }
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 var called = false;
 var env = {
   Array: function Array() {
@@ -2076,8 +2012,9 @@ with (env) {
         configurable: true,
       },
     });
-    if (Object.setPrototypeOf) Object.setPrototypeOf(List, __nox_super_180_207);
-    else List.__proto__ = __nox_super_180_207;
+    if (__nox_super_180_207 !== null)
+      if (Object.setPrototypeOf) Object.setPrototypeOf(List, __nox_super_180_207);
+      else List.__proto__ = __nox_super_180_207;
     Object.defineProperty(List, 'prototype', { writable: false });
     return List;
   })(Array);
@@ -2129,10 +2066,7 @@ expect(t1).toBeInstanceOf(Array);
 expect(t2).toBeInstanceOf(Array);
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 // basic sanity check to confirm the external wrapNativeSuper helper works
 let Test1 = (__nox_super_76_140 => {
   'use strict';
@@ -2150,8 +2084,9 @@ let Test1 = (__nox_super_76_140 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Test1, __nox_super_76_140);
-  else Test1.__proto__ = __nox_super_76_140;
+  if (__nox_super_76_140 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Test1, __nox_super_76_140);
+    else Test1.__proto__ = __nox_super_76_140;
   Object.defineProperty(Test1.prototype, 'name', {
     value: Object.defineProperty(
       function () {
@@ -2186,8 +2121,9 @@ let Test2 = (__nox_super_142_206 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Test2, __nox_super_142_206);
-  else Test2.__proto__ = __nox_super_142_206;
+  if (__nox_super_142_206 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Test2, __nox_super_142_206);
+    else Test2.__proto__ = __nox_super_142_206;
   Object.defineProperty(Test2.prototype, 'name', {
     value: Object.defineProperty(
       function () {
@@ -2261,14 +2197,8 @@ expect(obj.call(1, 2, 3)).toBe(1);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -2310,8 +2240,9 @@ let Obj = (__nox_super_131_341 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_131_341);
-  else Obj.__proto__ = __nox_super_131_341;
+  if (__nox_super_131_341 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_131_341);
+    else Obj.__proto__ = __nox_super_131_341;
   Object.defineProperty(Obj.prototype, 'call', {
     value: Object.defineProperty(
       function () {
@@ -2395,14 +2326,8 @@ expect(obj.call(1, 2, 3)).toBe(1);
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -2444,8 +2369,9 @@ let Obj = (__nox_super_131_341 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_131_341);
-  else Obj.__proto__ = __nox_super_131_341;
+  if (__nox_super_131_341 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_131_341);
+    else Obj.__proto__ = __nox_super_131_341;
   Object.defineProperty(Obj.prototype, 'call', {
     value: Object.defineProperty(
       function () {
@@ -2538,14 +2464,8 @@ expect(obj.call(1, 2, 3)).toBe(1);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -2591,8 +2511,9 @@ let Obj = (__nox_super_295_458 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_295_458);
-  else Obj.__proto__ = __nox_super_295_458;
+  if (__nox_super_295_458 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_295_458);
+    else Obj.__proto__ = __nox_super_295_458;
   Object.defineProperty(Obj.prototype, 'call', {
     value: Object.defineProperty(
       function () {
@@ -2674,14 +2595,8 @@ expect(obj.call(1, 2, 3)).toBe(1);
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -2727,8 +2642,9 @@ let Obj = (__nox_super_295_505 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_295_505);
-  else Obj.__proto__ = __nox_super_295_505;
+  if (__nox_super_295_505 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_295_505);
+    else Obj.__proto__ = __nox_super_295_505;
   Object.defineProperty(Obj.prototype, 'call', {
     value: Object.defineProperty(
       function () {
@@ -2809,14 +2725,8 @@ expect(() => {
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -2841,8 +2751,9 @@ let Obj = (__nox_super_30_149 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_30_149);
-  else Obj.__proto__ = __nox_super_30_149;
+  if (__nox_super_30_149 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_30_149);
+    else Obj.__proto__ = __nox_super_30_149;
   Object.defineProperty(Obj.prototype, 'call', {
     value: Object.defineProperty(
       function () {
@@ -2924,14 +2835,8 @@ expect(() => {
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -2956,8 +2861,9 @@ let Obj = (__nox_super_30_149 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_30_149);
-  else Obj.__proto__ = __nox_super_30_149;
+  if (__nox_super_30_149 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_30_149);
+    else Obj.__proto__ = __nox_super_30_149;
   Object.defineProperty(Obj.prototype, 'call', {
     value: Object.defineProperty(
       function () {
@@ -3045,14 +2951,8 @@ expect(() => {
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -3091,8 +2991,9 @@ let Obj = (__nox_super_87_153 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_87_153);
-  else Obj.__proto__ = __nox_super_87_153;
+  if (__nox_super_87_153 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_87_153);
+    else Obj.__proto__ = __nox_super_87_153;
   Object.defineProperty(Obj.prototype, 'call', {
     value: Object.defineProperty(
       function () {
@@ -3169,14 +3070,8 @@ expect(() => {
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -3215,8 +3110,9 @@ let Obj = (__nox_super_87_206 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_87_206);
-  else Obj.__proto__ = __nox_super_87_206;
+  if (__nox_super_87_206 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_87_206);
+    else Obj.__proto__ = __nox_super_87_206;
   Object.defineProperty(Obj.prototype, 'call', {
     value: Object.defineProperty(
       function () {
@@ -3300,14 +3196,8 @@ expect(obj.get()).toBe(1);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -3337,8 +3227,9 @@ let Obj = (__nox_super_134_197 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_134_197);
-  else Obj.__proto__ = __nox_super_134_197;
+  if (__nox_super_134_197 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_134_197);
+    else Obj.__proto__ = __nox_super_134_197;
   Object.defineProperty(Obj.prototype, 'get', {
     value: Object.defineProperty(
       function () {
@@ -3401,14 +3292,8 @@ expect(obj.get()).toBe(1);
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -3434,8 +3319,9 @@ let Obj = (__nox_super_55_118 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_55_118);
-  else Obj.__proto__ = __nox_super_55_118;
+  if (__nox_super_55_118 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_55_118);
+    else Obj.__proto__ = __nox_super_55_118;
   Object.defineProperty(Obj.prototype, 'get', {
     value: Object.defineProperty(
       function () {
@@ -3503,14 +3389,8 @@ expect(obj.get()).toBe(1);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -3552,8 +3432,9 @@ let Obj = (__nox_super_185_248 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_185_248);
-  else Obj.__proto__ = __nox_super_185_248;
+  if (__nox_super_185_248 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_185_248);
+    else Obj.__proto__ = __nox_super_185_248;
   Object.defineProperty(Obj.prototype, 'get', {
     value: Object.defineProperty(
       function () {
@@ -3625,14 +3506,8 @@ expect(obj.get()).toBe(1);
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -3674,8 +3549,9 @@ let Obj = (__nox_super_185_248 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_185_248);
-  else Obj.__proto__ = __nox_super_185_248;
+  if (__nox_super_185_248 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_185_248);
+    else Obj.__proto__ = __nox_super_185_248;
   Object.defineProperty(Obj.prototype, 'get', {
     value: Object.defineProperty(
       function () {
@@ -3741,14 +3617,8 @@ expect(obj.get()).toBeUndefined();
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -3773,8 +3643,9 @@ let Obj = (__nox_super_30_93 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_30_93);
-  else Obj.__proto__ = __nox_super_30_93;
+  if (__nox_super_30_93 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_30_93);
+    else Obj.__proto__ = __nox_super_30_93;
   Object.defineProperty(Obj.prototype, 'get', {
     value: Object.defineProperty(
       function () {
@@ -3840,14 +3711,8 @@ expect(obj.get()).toBeUndefined();
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -3872,8 +3737,9 @@ let Obj = (__nox_super_30_93 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_30_93);
-  else Obj.__proto__ = __nox_super_30_93;
+  if (__nox_super_30_93 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_30_93);
+    else Obj.__proto__ = __nox_super_30_93;
   Object.defineProperty(Obj.prototype, 'get', {
     value: Object.defineProperty(
       function () {
@@ -3942,14 +3808,8 @@ expect(obj.get()).toBeUndefined();
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -3988,8 +3848,9 @@ let Obj = (__nox_super_81_144 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_81_144);
-  else Obj.__proto__ = __nox_super_81_144;
+  if (__nox_super_81_144 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_81_144);
+    else Obj.__proto__ = __nox_super_81_144;
   Object.defineProperty(Obj.prototype, 'get', {
     value: Object.defineProperty(
       function () {
@@ -4058,14 +3919,8 @@ expect(obj.get()).toBeUndefined();
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -4104,8 +3959,9 @@ let Obj = (__nox_super_81_144 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_81_144);
-  else Obj.__proto__ = __nox_super_81_144;
+  if (__nox_super_81_144 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_81_144);
+    else Obj.__proto__ = __nox_super_81_144;
   Object.defineProperty(Obj.prototype, 'get', {
     value: Object.defineProperty(
       function () {
@@ -4194,10 +4050,7 @@ expect(obj[1]).toBe(2);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = {
   get: require('@babel/runtime/helpers/get'),
   set: require('@babel/runtime/helpers/set'),
@@ -4258,8 +4111,9 @@ let Obj = (__nox_super_295_405 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_295_405);
-  else Obj.__proto__ = __nox_super_295_405;
+  if (__nox_super_295_405 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_295_405);
+    else Obj.__proto__ = __nox_super_295_405;
   Object.defineProperty(Obj.prototype, 'assign', {
     value: Object.defineProperty(
       function () {
@@ -4364,10 +4218,7 @@ expect(obj[1]).toBe(2);
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = {
   get: require('@babel/runtime/helpers/get'),
   set: require('@babel/runtime/helpers/set'),
@@ -4428,8 +4279,9 @@ let Obj = (__nox_super_295_405 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_295_405);
-  else Obj.__proto__ = __nox_super_295_405;
+  if (__nox_super_295_405 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_295_405);
+    else Obj.__proto__ = __nox_super_295_405;
   Object.defineProperty(Obj.prototype, 'assign', {
     value: Object.defineProperty(
       function () {
@@ -4534,10 +4386,7 @@ expect(obj[1]).toBe(2);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = {
   get: require('@babel/runtime/helpers/get'),
   set: require('@babel/runtime/helpers/set'),
@@ -4598,8 +4447,9 @@ let Obj = (__nox_super_295_399 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_295_399);
-  else Obj.__proto__ = __nox_super_295_399;
+  if (__nox_super_295_399 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_295_399);
+    else Obj.__proto__ = __nox_super_295_399;
   Object.defineProperty(Obj.prototype, 'update', {
     value: Object.defineProperty(
       function () {
@@ -4704,10 +4554,7 @@ expect(obj[1]).toBe(2);
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = {
   get: require('@babel/runtime/helpers/get'),
   set: require('@babel/runtime/helpers/set'),
@@ -4768,8 +4615,9 @@ let Obj = (__nox_super_295_399 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_295_399);
-  else Obj.__proto__ = __nox_super_295_399;
+  if (__nox_super_295_399 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_295_399);
+    else Obj.__proto__ = __nox_super_295_399;
   Object.defineProperty(Obj.prototype, 'update', {
     value: Object.defineProperty(
       function () {
@@ -4926,10 +4774,7 @@ expect(obj.test).toBe(3);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -4965,8 +4810,9 @@ let Obj = (__nox_super_135_202 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_135_202);
-  else Obj.__proto__ = __nox_super_135_202;
+  if (__nox_super_135_202 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_135_202);
+    else Obj.__proto__ = __nox_super_135_202;
   Object.defineProperty(Obj.prototype, 'set', {
     value: Object.defineProperty(
       function () {
@@ -5041,10 +4887,7 @@ expect(obj.test).toBe(3);
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -5080,8 +4923,9 @@ let Obj = (__nox_super_135_202 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_135_202);
-  else Obj.__proto__ = __nox_super_135_202;
+  if (__nox_super_135_202 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_135_202);
+    else Obj.__proto__ = __nox_super_135_202;
   Object.defineProperty(Obj.prototype, 'set', {
     value: Object.defineProperty(
       function () {
@@ -5163,10 +5007,7 @@ expect(obj.test).toBe(3);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -5213,8 +5054,9 @@ let Obj = (__nox_super_103_170 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_103_170);
-  else Obj.__proto__ = __nox_super_103_170;
+  if (__nox_super_103_170 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_103_170);
+    else Obj.__proto__ = __nox_super_103_170;
   Object.defineProperty(Obj.prototype, 'set', {
     value: Object.defineProperty(
       function () {
@@ -5301,10 +5143,7 @@ expect(obj.test).toBe(3);
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -5351,8 +5190,9 @@ let Obj = (__nox_super_103_170 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_103_170);
-  else Obj.__proto__ = __nox_super_103_170;
+  if (__nox_super_103_170 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_103_170);
+    else Obj.__proto__ = __nox_super_103_170;
   Object.defineProperty(Obj.prototype, 'set', {
     value: Object.defineProperty(
       function () {
@@ -5427,10 +5267,7 @@ expect(obj.test).toBe(3);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -5461,8 +5298,9 @@ let Obj = (__nox_super_30_97 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_30_97);
-  else Obj.__proto__ = __nox_super_30_97;
+  if (__nox_super_30_97 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_30_97);
+    else Obj.__proto__ = __nox_super_30_97;
   Object.defineProperty(Obj.prototype, 'set', {
     value: Object.defineProperty(
       function () {
@@ -5532,10 +5370,7 @@ expect(obj.test).toBe(3);
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -5566,8 +5401,9 @@ let Obj = (__nox_super_30_97 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_30_97);
-  else Obj.__proto__ = __nox_super_30_97;
+  if (__nox_super_30_97 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_30_97);
+    else Obj.__proto__ = __nox_super_30_97;
   Object.defineProperty(Obj.prototype, 'set', {
     value: Object.defineProperty(
       function () {
@@ -5644,10 +5480,7 @@ expect(obj.test).toBe(undefined);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -5679,8 +5512,9 @@ let Obj = (__nox_super_50_156 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_50_156);
-  else Obj.__proto__ = __nox_super_50_156;
+  if (__nox_super_50_156 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_50_156);
+    else Obj.__proto__ = __nox_super_50_156;
   Object.defineProperty(Obj.prototype, 'test', {
     get: Object.defineProperty(
       function () {
@@ -5772,10 +5606,7 @@ expect(obj.test).toBe(undefined);
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -5807,8 +5638,9 @@ let Obj = (__nox_super_50_156 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_50_156);
-  else Obj.__proto__ = __nox_super_50_156;
+  if (__nox_super_50_156 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_50_156);
+    else Obj.__proto__ = __nox_super_50_156;
   Object.defineProperty(Obj.prototype, 'test', {
     get: Object.defineProperty(
       function () {
@@ -5888,10 +5720,7 @@ expect(obj.test).toBe(3);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -5922,8 +5751,9 @@ let Obj = (__nox_super_30_97 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_30_97);
-  else Obj.__proto__ = __nox_super_30_97;
+  if (__nox_super_30_97 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_30_97);
+    else Obj.__proto__ = __nox_super_30_97;
   Object.defineProperty(Obj.prototype, 'set', {
     value: Object.defineProperty(
       function () {
@@ -5983,10 +5813,7 @@ expect(obj.test).toBe(3);
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -6017,8 +5844,9 @@ let Obj = (__nox_super_30_97 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_30_97);
-  else Obj.__proto__ = __nox_super_30_97;
+  if (__nox_super_30_97 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_30_97);
+    else Obj.__proto__ = __nox_super_30_97;
   Object.defineProperty(Obj.prototype, 'set', {
     value: Object.defineProperty(
       function () {
@@ -6088,10 +5916,7 @@ expect(obj.test).toBe(undefined);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -6123,8 +5948,9 @@ let Obj = (__nox_super_45_148 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_45_148);
-  else Obj.__proto__ = __nox_super_45_148;
+  if (__nox_super_45_148 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_45_148);
+    else Obj.__proto__ = __nox_super_45_148;
   Object.defineProperty(Obj.prototype, 'test', {
     set: Object.defineProperty(
       function (v) {
@@ -6211,10 +6037,7 @@ expect(obj.test).toBe(undefined);
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -6246,8 +6069,9 @@ let Obj = (__nox_super_45_148 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_45_148);
-  else Obj.__proto__ = __nox_super_45_148;
+  if (__nox_super_45_148 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_45_148);
+    else Obj.__proto__ = __nox_super_45_148;
   Object.defineProperty(Obj.prototype, 'test', {
     set: Object.defineProperty(
       function (v) {
@@ -6336,10 +6160,7 @@ expect(obj.test).toBe(3);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -6385,8 +6206,9 @@ let Obj = (__nox_super_80_147 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_80_147);
-  else Obj.__proto__ = __nox_super_80_147;
+  if (__nox_super_80_147 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_80_147);
+    else Obj.__proto__ = __nox_super_80_147;
   Object.defineProperty(Obj.prototype, 'set', {
     value: Object.defineProperty(
       function () {
@@ -6473,10 +6295,7 @@ expect(obj.test).toBe(3);
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -6522,8 +6341,9 @@ let Obj = (__nox_super_80_147 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_80_147);
-  else Obj.__proto__ = __nox_super_80_147;
+  if (__nox_super_80_147 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_80_147);
+    else Obj.__proto__ = __nox_super_80_147;
   Object.defineProperty(Obj.prototype, 'set', {
     value: Object.defineProperty(
       function () {
@@ -6607,14 +6427,8 @@ expect(obj.call(1, 2, 3)).toBe(1);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -6658,8 +6472,9 @@ let Obj = (__nox_super_200_410 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_200_410);
-  else Obj.__proto__ = __nox_super_200_410;
+  if (__nox_super_200_410 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_200_410);
+    else Obj.__proto__ = __nox_super_200_410;
   Object.defineProperty(Obj.prototype, 'call', {
     value: Object.defineProperty(
       function () {
@@ -6746,14 +6561,8 @@ expect(obj.call(1, 2, 3)).toBe(1);
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -6797,8 +6606,9 @@ let Obj = (__nox_super_200_410 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_200_410);
-  else Obj.__proto__ = __nox_super_200_410;
+  if (__nox_super_200_410 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_200_410);
+    else Obj.__proto__ = __nox_super_200_410;
   Object.defineProperty(Obj.prototype, 'call', {
     value: Object.defineProperty(
       function () {
@@ -6882,14 +6692,8 @@ expect(() => {
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -6928,8 +6732,9 @@ let Obj = (__nox_super_87_206 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_87_206);
-  else Obj.__proto__ = __nox_super_87_206;
+  if (__nox_super_87_206 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_87_206);
+    else Obj.__proto__ = __nox_super_87_206;
   Object.defineProperty(Obj.prototype, 'call', {
     value: Object.defineProperty(
       function () {
@@ -7010,14 +6815,13 @@ expect(Object.getOwnPropertyDescriptors(A.prototype)).toMatchObject({
 });
 `,
     filename: 'exec.js',
-    output: `var _classKey2 = { toPropertyKey: require('@babel/runtime/helpers/toPropertyKey') },
-  _classKey = _classKey2.toPropertyKey;
+    output: `var _classKey = require('@babel/runtime/helpers/toPropertyKey');
 let x = 1;
-let A = ((_key, _key16, _key17) => {
+let A = ((_key, _key13, _key14) => {
   'use strict';
   _key = _classKey(_key);
-  _key16 = _classKey(_key16);
-  _key17 = _classKey(_key17);
+  _key13 = _classKey(_key13);
+  _key14 = _classKey(_key14);
   const A = function A() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
   };
@@ -7036,7 +6840,7 @@ let A = ((_key, _key16, _key17) => {
     ),
     configurable: true,
   });
-  Object.defineProperty(A.prototype, _key16, {
+  Object.defineProperty(A.prototype, _key13, {
     value: Object.defineProperty(
       function () {
         if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -7044,14 +6848,14 @@ let A = ((_key, _key16, _key17) => {
       'name',
       {
         value:
-          typeof _key16 === 'symbol' ? { [_key16]: function () {} }[_key16].name : String(_key16),
+          typeof _key13 === 'symbol' ? { [_key13]: function () {} }[_key13].name : String(_key13),
         configurable: true,
       },
     ),
     writable: true,
     configurable: true,
   });
-  Object.defineProperty(A.prototype, _key17, {
+  Object.defineProperty(A.prototype, _key14, {
     set: Object.defineProperty(
       function (_) {
         if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -7060,7 +6864,7 @@ let A = ((_key, _key16, _key17) => {
       {
         value:
           'set ' +
-          (typeof _key17 === 'symbol' ? { [_key17]: function () {} }[_key17].name : String(_key17)),
+          (typeof _key14 === 'symbol' ? { [_key14]: function () {} }[_key14].name : String(_key14)),
         configurable: true,
       },
     ),
@@ -7105,13 +6909,12 @@ expect(Object.getOwnPropertyDescriptors(A.prototype)).toMatchObject({
 }
 `,
     filename: 'input.js',
-    output: `var _classKey2 = { toPropertyKey: require('@babel/runtime/helpers/toPropertyKey') },
-  _classKey = _classKey2.toPropertyKey;
-let A = ((_key, _key15, _key16) => {
+    output: `var _classKey = require('@babel/runtime/helpers/toPropertyKey');
+let A = ((_key, _key12, _key13) => {
   'use strict';
   _key = _classKey(_key);
-  _key15 = _classKey(_key15);
-  _key16 = _classKey(_key16);
+  _key12 = _classKey(_key12);
+  _key13 = _classKey(_key13);
   const A = function A() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
   };
@@ -7130,7 +6933,7 @@ let A = ((_key, _key15, _key16) => {
     ),
     configurable: true,
   });
-  Object.defineProperty(A.prototype, _key15, {
+  Object.defineProperty(A.prototype, _key12, {
     value: Object.defineProperty(
       function () {
         if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -7138,14 +6941,14 @@ let A = ((_key, _key15, _key16) => {
       'name',
       {
         value:
-          typeof _key15 === 'symbol' ? { [_key15]: function () {} }[_key15].name : String(_key15),
+          typeof _key12 === 'symbol' ? { [_key12]: function () {} }[_key12].name : String(_key12),
         configurable: true,
       },
     ),
     writable: true,
     configurable: true,
   });
-  Object.defineProperty(A.prototype, _key16, {
+  Object.defineProperty(A.prototype, _key13, {
     set: Object.defineProperty(
       function (_) {
         if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -7154,7 +6957,7 @@ let A = ((_key, _key15, _key16) => {
       {
         value:
           'set ' +
-          (typeof _key16 === 'symbol' ? { [_key16]: function () {} }[_key16].name : String(_key16)),
+          (typeof _key13 === 'symbol' ? { [_key13]: function () {} }[_key13].name : String(_key13)),
         configurable: true,
       },
     ),
@@ -7206,14 +7009,8 @@ expect(obj.get()).toBe(1);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -7253,8 +7050,9 @@ let Obj = (__nox_super_91_154 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_91_154);
-  else Obj.__proto__ = __nox_super_91_154;
+  if (__nox_super_91_154 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_91_154);
+    else Obj.__proto__ = __nox_super_91_154;
   Object.defineProperty(Obj.prototype, 'get', {
     value: Object.defineProperty(
       function () {
@@ -7324,14 +7122,8 @@ expect(obj.get()).toBe(1);
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -7371,8 +7163,9 @@ let Obj = (__nox_super_91_154 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_91_154);
-  else Obj.__proto__ = __nox_super_91_154;
+  if (__nox_super_91_154 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_91_154);
+    else Obj.__proto__ = __nox_super_91_154;
   Object.defineProperty(Obj.prototype, 'get', {
     value: Object.defineProperty(
       function () {
@@ -7595,115 +7388,113 @@ expect(Object.getOwnPropertyDescriptors(A.prototype)).toMatchObject({
 }
 `,
     filename: 'input.js',
-    output: `var _classKey2 = { toPropertyKey: require('@babel/runtime/helpers/toPropertyKey') },
-  _classKey = _classKey2.toPropertyKey;
-let A = ((_key, _key15) => {
+    output: `function _methodConstructError() {
+  throw new TypeError("Class methods cannot be invoked with 'new'");
+}
+function _defineAccessor(target, key, fn, name, set) {
+  Object.defineProperty(
+    target,
+    key,
+    ((fn = Object.defineProperty(fn, 'name', {
+      value: name,
+      configurable: true,
+    })),
+    set
+      ? {
+          set: fn,
+          configurable: true,
+        }
+      : {
+          get: fn,
+          configurable: true,
+        }),
+  );
+}
+var _classKey = require('@babel/runtime/helpers/toPropertyKey');
+let A = ((_key, _key12) => {
   'use strict';
   _key = _classKey(_key);
-  _key15 = _classKey(_key15);
+  _key12 = _classKey(_key12);
   const A = function A() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
   };
   Object.defineProperty(A.prototype, 1, {
     get: function () {
-      if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
+      if (new.target) _methodConstructError();
     },
     configurable: true,
   });
-  Object.defineProperty(A.prototype, _key, {
-    set: Object.defineProperty(
-      function (_) {
-        if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-      },
-      'name',
-      {
-        value:
-          'set ' +
-          (typeof _key === 'symbol' ? { [_key]: function () {} }[_key].name : String(_key)),
-        configurable: true,
-      },
-    ),
-    configurable: true,
-  });
+  _defineAccessor(
+    A.prototype,
+    _key,
+    function (_) {
+      if (new.target) _methodConstructError();
+    },
+    'set ' + (typeof _key === 'symbol' ? { [_key]: function () {} }[_key].name : String(_key)),
+    true,
+  );
   Object.defineProperty(A.prototype, 2, {
     get: function () {
-      if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
+      if (new.target) _methodConstructError();
     },
     configurable: true,
   });
-  Object.defineProperty(A.prototype, '2', {
-    set: Object.defineProperty(
-      function (_) {
-        if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-      },
-      'name',
-      {
-        value: 'set 2',
-        configurable: true,
-      },
-    ),
-    configurable: true,
-  });
+  _defineAccessor(
+    A.prototype,
+    '2',
+    function (_) {
+      if (new.target) _methodConstructError();
+    },
+    'set 2',
+    true,
+  );
   Object.defineProperty(A.prototype, 3n, {
     get: function () {
-      if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
+      if (new.target) _methodConstructError();
     },
     configurable: true,
   });
   Object.defineProperty(A.prototype, 3, {
     set: function (_) {
-      if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
+      if (new.target) _methodConstructError();
     },
     configurable: true,
   });
-  Object.defineProperty(A.prototype, _key15, {
-    get: Object.defineProperty(
-      function () {
-        if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-      },
-      'name',
-      {
-        value:
-          'get ' +
-          (typeof _key15 === 'symbol' ? { [_key15]: function () {} }[_key15].name : String(_key15)),
-        configurable: true,
-      },
-    ),
-    configurable: true,
-  });
-  Object.defineProperty(A.prototype, '4', {
-    set: Object.defineProperty(
-      function (_) {
-        if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-      },
-      'name',
-      {
-        value: 'set 4',
-        configurable: true,
-      },
-    ),
-    configurable: true,
-  });
+  _defineAccessor(
+    A.prototype,
+    _key12,
+    function () {
+      if (new.target) _methodConstructError();
+    },
+    'get ' +
+      (typeof _key12 === 'symbol' ? { [_key12]: function () {} }[_key12].name : String(_key12)),
+    false,
+  );
+  _defineAccessor(
+    A.prototype,
+    '4',
+    function (_) {
+      if (new.target) _methodConstructError();
+    },
+    'set 4',
+    true,
+  );
   Object.defineProperty(A.prototype, 5n, {
     get: function () {
       // Different keys
-      if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
+      if (new.target) _methodConstructError();
     },
     configurable: true,
   });
-  Object.defineProperty(A.prototype, '5n', {
-    set: Object.defineProperty(
-      function (_) {
-        if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-      },
-      'name',
-      {
-        value: 'set 5n',
-        configurable: true,
-      },
-    ),
-    configurable: true,
-  });
+  _defineAccessor(
+    A.prototype,
+    '5n',
+    function (_) {
+      if (new.target) _methodConstructError();
+    },
+    'set 5n',
+    true,
+  );
   Object.defineProperty(A, 'prototype', { writable: false });
   return A;
 })(1, 4n);`,
@@ -7756,10 +7547,7 @@ expect(obj.test).toBe(2);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -7806,8 +7594,9 @@ let Obj = (__nox_super_103_170 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_103_170);
-  else Obj.__proto__ = __nox_super_103_170;
+  if (__nox_super_103_170 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_103_170);
+    else Obj.__proto__ = __nox_super_103_170;
   Object.defineProperty(Obj.prototype, 'set', {
     value: Object.defineProperty(
       function () {
@@ -7887,10 +7676,7 @@ expect(obj.test).toBe(2);
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -7935,8 +7721,9 @@ let Obj = (__nox_super_64_131 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_64_131);
-  else Obj.__proto__ = __nox_super_64_131;
+  if (__nox_super_64_131 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_64_131);
+    else Obj.__proto__ = __nox_super_64_131;
   Object.defineProperty(Obj.prototype, 'set', {
     value: Object.defineProperty(
       function () {
@@ -8011,10 +7798,7 @@ expect(obj.test).toBe(3);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -8046,8 +7830,9 @@ let Obj = (__nox_super_50_156 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_50_156);
-  else Obj.__proto__ = __nox_super_50_156;
+  if (__nox_super_50_156 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_50_156);
+    else Obj.__proto__ = __nox_super_50_156;
   Object.defineProperty(Obj.prototype, 'test', {
     get: Object.defineProperty(
       function () {
@@ -8124,10 +7909,7 @@ expect(obj.test).toBe(3);
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -8158,8 +7940,9 @@ let Obj = (__nox_super_30_115 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_30_115);
-  else Obj.__proto__ = __nox_super_30_115;
+  if (__nox_super_30_115 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_30_115);
+    else Obj.__proto__ = __nox_super_30_115;
   Object.defineProperty(Obj.prototype, 'test', {
     get: Object.defineProperty(
       function () {
@@ -8238,10 +8021,7 @@ expect(obj.test).toBe(3);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -8273,8 +8053,9 @@ let Obj = (__nox_super_45_148 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_45_148);
-  else Obj.__proto__ = __nox_super_45_148;
+  if (__nox_super_45_148 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_45_148);
+    else Obj.__proto__ = __nox_super_45_148;
   Object.defineProperty(Obj.prototype, 'test', {
     set: Object.defineProperty(
       function (v) {
@@ -8356,10 +8137,7 @@ expect(obj.test).toBe(3);
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -8391,8 +8169,9 @@ let Obj = (__nox_super_45_176 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_45_176);
-  else Obj.__proto__ = __nox_super_45_176;
+  if (__nox_super_45_176 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_45_176);
+    else Obj.__proto__ = __nox_super_45_176;
   Object.defineProperty(Obj.prototype, 'test', {
     set: Object.defineProperty(
       function (v) {
@@ -8478,10 +8257,7 @@ expect(obj.test).toBe(2);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -8527,8 +8303,9 @@ let Obj = (__nox_super_80_147 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_80_147);
-  else Obj.__proto__ = __nox_super_80_147;
+  if (__nox_super_80_147 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_80_147);
+    else Obj.__proto__ = __nox_super_80_147;
   Object.defineProperty(Obj.prototype, 'set', {
     value: Object.defineProperty(
       function () {
@@ -8604,10 +8381,7 @@ expect(obj.test).toBe(2);
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = { set: require('@babel/runtime/helpers/set') },
   _superReference = {
     set: function (e, r, t, s) {
@@ -8653,8 +8427,9 @@ let Obj = (__nox_super_80_147 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_80_147);
-  else Obj.__proto__ = __nox_super_80_147;
+  if (__nox_super_80_147 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Obj, __nox_super_80_147);
+    else Obj.__proto__ = __nox_super_80_147;
   Object.defineProperty(Obj.prototype, 'set', {
     value: Object.defineProperty(
       function () {
@@ -8832,10 +8607,7 @@ expect(Object.getPrototypeOf(Test)).toBe(Function.prototype);
 expect(Test.test()).toBe(Function);
 `,
     filename: 'exec.js',
-    output: `var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+    output: `var _get = require('@babel/runtime/helpers/get');
 let Test = (() => {
   'use strict';
   const Test = function Test() {
@@ -8895,10 +8667,7 @@ class Foo extends Bar {
 expect(() => new Foo()).toThrow(ReferenceError, "this hasn't been initialised");
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Bar = (() => {
   'use strict';
   const Bar = function Bar() {
@@ -8936,8 +8705,9 @@ let Foo = (__nox_super_14_62 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_62);
-  else Foo.__proto__ = __nox_super_14_62;
+  if (__nox_super_14_62 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_62);
+    else Foo.__proto__ = __nox_super_14_62;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);
@@ -8967,10 +8737,7 @@ expect(() => new Foo()).toThrow(ReferenceError, "this hasn't been initialised");
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Foo = (__nox_super_0_48 => {
   'use strict';
   const Foo = function Foo() {
@@ -9000,8 +8767,9 @@ let Foo = (__nox_super_0_48 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_48);
-  else Foo.__proto__ = __nox_super_0_48;
+  if (__nox_super_0_48 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_48);
+    else Foo.__proto__ = __nox_super_0_48;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,
@@ -9030,10 +8798,7 @@ let Foo = (__nox_super_0_48 => {
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Child = (__nox_super_0_73 => {
   'use strict';
   const Child = function Child() {
@@ -9065,8 +8830,9 @@ let Child = (__nox_super_0_73 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Child, __nox_super_0_73);
-  else Child.__proto__ = __nox_super_0_73;
+  if (__nox_super_0_73 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Child, __nox_super_0_73);
+    else Child.__proto__ = __nox_super_0_73;
   Object.defineProperty(Child, 'prototype', { writable: false });
   return Child;
 })(Base);`,
@@ -9095,10 +8861,7 @@ let Child = (__nox_super_0_73 => {
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Child = (__nox_super_0_70 => {
   'use strict';
   const Child = function Child() {
@@ -9130,8 +8893,9 @@ let Child = (__nox_super_0_70 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Child, __nox_super_0_70);
-  else Child.__proto__ = __nox_super_0_70;
+  if (__nox_super_0_70 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Child, __nox_super_0_70);
+    else Child.__proto__ = __nox_super_0_70;
   Object.defineProperty(Child, 'prototype', { writable: false });
   return Child;
 })(Base);`,
@@ -9249,10 +9013,7 @@ expect(instance).toBe(singleton);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 let Foo = (() => {
   'use strict';
   const Foo = function Foo() {
@@ -9287,8 +9048,9 @@ let Bar = (__nox_super_102_174 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Bar, __nox_super_102_174);
-  else Bar.__proto__ = __nox_super_102_174;
+  if (__nox_super_102_174 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Bar, __nox_super_102_174);
+    else Bar.__proto__ = __nox_super_102_174;
   Object.defineProperty(Bar, 'prototype', { writable: false });
   return Bar;
 })(Foo);
@@ -9318,8 +9080,9 @@ let Bar2 = (__nox_super_206_316 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Bar2, __nox_super_206_316);
-  else Bar2.__proto__ = __nox_super_206_316;
+  if (__nox_super_206_316 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Bar2, __nox_super_206_316);
+    else Bar2.__proto__ = __nox_super_206_316;
   Object.defineProperty(Bar2, 'prototype', { writable: false });
   return Bar2;
 })(Foo);
@@ -9359,8 +9122,9 @@ let Sub = (__nox_super_365_488 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Sub, __nox_super_365_488);
-  else Sub.__proto__ = __nox_super_365_488;
+  if (__nox_super_365_488 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Sub, __nox_super_365_488);
+    else Sub.__proto__ = __nox_super_365_488;
   Object.defineProperty(Sub, 'prototype', { writable: false });
   return Sub;
 })(Foo);
@@ -9890,8 +9654,9 @@ let Foo = (__nox_super_0_85 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_85);
-  else Foo.__proto__ = __nox_super_0_85;
+  if (__nox_super_0_85 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_85);
+    else Foo.__proto__ = __nox_super_0_85;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,
@@ -9920,10 +9685,7 @@ let Foo = (__nox_super_0_85 => {
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Foo = (__nox_super_0_64 => {
   'use strict';
   const Foo = function Foo() {
@@ -9946,8 +9708,9 @@ let Foo = (__nox_super_0_64 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_64);
-  else Foo.__proto__ = __nox_super_0_64;
+  if (__nox_super_0_64 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_64);
+    else Foo.__proto__ = __nox_super_0_64;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,
@@ -10008,8 +9771,9 @@ let Foo = (__nox_super_0_70 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_70);
-  else Foo.__proto__ = __nox_super_0_70;
+  if (__nox_super_0_70 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_70);
+    else Foo.__proto__ = __nox_super_0_70;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,
@@ -10038,10 +9802,7 @@ let Foo = (__nox_super_0_70 => {
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let C = (__nox_super_0_69 => {
   'use strict';
   const C = function C() {
@@ -10073,8 +9834,9 @@ let C = (__nox_super_0_69 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(C, __nox_super_0_69);
-  else C.__proto__ = __nox_super_0_69;
+  if (__nox_super_0_69 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(C, __nox_super_0_69);
+    else C.__proto__ = __nox_super_0_69;
   Object.defineProperty(C, 'prototype', { writable: false });
   return C;
 })(P);`,
@@ -10138,7 +9900,7 @@ import BinarySerializer from './helpers/binary-serializer';
 // import ...
 let Connection = (__nox_super_152_501 => {
   'use strict';
-  const Connection = function Connection(_argument, _argument22, _argument23, _argument24) {
+  const Connection = function Connection(_argument, _argument19, _argument20, _argument21) {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
     var _this,
       _newtarget = new.target;
@@ -10170,8 +9932,9 @@ let Connection = (__nox_super_152_501 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Connection, __nox_super_152_501);
-  else Connection.__proto__ = __nox_super_152_501;
+  if (__nox_super_152_501 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Connection, __nox_super_152_501);
+    else Connection.__proto__ = __nox_super_152_501;
   Object.defineProperty(Connection.prototype, 'send', {
     value: Object.defineProperty(
       function (message) {
@@ -10237,14 +10000,8 @@ export default class SubFoo extends BaseFoo {
     output: `'use strict';
 import _babelHelper from '@babel/runtime/helpers/construct';
 import _babelHelper2 from '@babel/runtime/helpers/get';
-var _construct2 = { construct: _babelHelper };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: _babelHelper2 };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = _babelHelper;
+var _get = _babelHelper2;
 import BaseFoo from './BaseFoo';
 let SubFoo = (__nox_super_49_153 => {
   'use strict';
@@ -10262,8 +10019,9 @@ let SubFoo = (__nox_super_49_153 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(SubFoo, __nox_super_49_153);
-  else SubFoo.__proto__ = __nox_super_49_153;
+  if (__nox_super_49_153 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(SubFoo, __nox_super_49_153);
+    else SubFoo.__proto__ = __nox_super_49_153;
   Object.defineProperty(SubFoo, 'talk', {
     value: Object.defineProperty(
       function () {
@@ -10321,10 +10079,7 @@ export default class RandomComponent extends Component {
     filename: 'input.jsx',
     output: `'use strict';
 import _babelHelper from '@babel/runtime/helpers/construct';
-var _construct2 = { construct: _babelHelper };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = _babelHelper;
 import React, { Component } from 'react';
 let RandomComponent = (__nox_super_56_255 => {
   'use strict';
@@ -10352,8 +10107,9 @@ let RandomComponent = (__nox_super_56_255 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(RandomComponent, __nox_super_56_255);
-  else RandomComponent.__proto__ = __nox_super_56_255;
+  if (__nox_super_56_255 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(RandomComponent, __nox_super_56_255);
+    else RandomComponent.__proto__ = __nox_super_56_255;
   Object.defineProperty(RandomComponent.prototype, 'render', {
     value: Object.defineProperty(
       function () {
@@ -10447,10 +10203,7 @@ export default class a2 extends b {
     filename: 'input.mjs',
     output: `'use strict';
 import _babelHelper from '@babel/runtime/helpers/construct';
-var _construct2 = { construct: _babelHelper };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = _babelHelper;
 let b = (() => {
   'use strict';
   const b = function b() {
@@ -10483,8 +10236,9 @@ let a1 = (__nox_super_13_95 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(a1, __nox_super_13_95);
-  else a1.__proto__ = __nox_super_13_95;
+  if (__nox_super_13_95 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(a1, __nox_super_13_95);
+    else a1.__proto__ = __nox_super_13_95;
   Object.defineProperty(a1, 'prototype', { writable: false });
   return a1;
 })(b);
@@ -10512,8 +10266,9 @@ let a2 = (__nox_super_112_194 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(a2, __nox_super_112_194);
-  else a2.__proto__ = __nox_super_112_194;
+  if (__nox_super_112_194 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(a2, __nox_super_112_194);
+    else a2.__proto__ = __nox_super_112_194;
   Object.defineProperty(a2, 'prototype', { writable: false });
   return a2;
 })(b);
@@ -10560,10 +10315,7 @@ const cp = new ColorPoint();
 cp.m();
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = {
   get: require('@babel/runtime/helpers/get'),
   set: require('@babel/runtime/helpers/set'),
@@ -10626,8 +10378,9 @@ let ColorPoint = (__nox_super_65_274 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(ColorPoint, __nox_super_65_274);
-  else ColorPoint.__proto__ = __nox_super_65_274;
+  if (__nox_super_65_274 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(ColorPoint, __nox_super_65_274);
+    else ColorPoint.__proto__ = __nox_super_65_274;
   Object.defineProperty(ColorPoint.prototype, 'm', {
     value: Object.defineProperty(
       function () {
@@ -10690,10 +10443,7 @@ const cp = new ColorPoint();
 cp.m();
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 var _superReference2 = {
   get: require('@babel/runtime/helpers/get'),
   set: require('@babel/runtime/helpers/set'),
@@ -10756,8 +10506,9 @@ let ColorPoint = (__nox_super_65_275 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(ColorPoint, __nox_super_65_275);
-  else ColorPoint.__proto__ = __nox_super_65_275;
+  if (__nox_super_65_275 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(ColorPoint, __nox_super_65_275);
+    else ColorPoint.__proto__ = __nox_super_65_275;
   Object.defineProperty(ColorPoint.prototype, 'm', {
     value: Object.defineProperty(
       function () {
@@ -10814,10 +10565,7 @@ const table = new Table();
 expect(table.returnParam(false)).toBe(false);
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 // https://github.com/babel/babel/issues/5817
 let Parent = (() => {
   'use strict';
@@ -10853,8 +10601,9 @@ let Table = (__nox_super_64_191 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Table, __nox_super_64_191);
-  else Table.__proto__ = __nox_super_64_191;
+  if (__nox_super_64_191 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Table, __nox_super_64_191);
+    else Table.__proto__ = __nox_super_64_191;
   Object.defineProperty(Table, 'prototype', { writable: false });
   return Table;
 })(Parent);
@@ -10888,10 +10637,7 @@ expect(table.returnParam(false)).toBe(false);`,
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let A = (__nox_super_0_125 => {
   'use strict';
   const A = function A() {
@@ -10919,8 +10665,9 @@ let A = (__nox_super_0_125 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(A, __nox_super_0_125);
-  else A.__proto__ = __nox_super_0_125;
+  if (__nox_super_0_125 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(A, __nox_super_0_125);
+    else A.__proto__ = __nox_super_0_125;
   Object.defineProperty(A, 'prototype', { writable: false });
   return A;
 })(B);`,
@@ -10959,10 +10706,7 @@ new CustomElement();
 expect(constructor).toBe(CustomElement);
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 // Pretend that \`Reflect.construct\` isn't supported.
 global.Reflect = undefined;
 global.HTMLElement = function () {
@@ -10991,8 +10735,9 @@ let CustomElement = (__nox_super_326_368 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(CustomElement, __nox_super_326_368);
-  else CustomElement.__proto__ = __nox_super_326_368;
+  if (__nox_super_326_368 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(CustomElement, __nox_super_326_368);
+    else CustomElement.__proto__ = __nox_super_326_368;
   Object.defineProperty(CustomElement, 'prototype', { writable: false });
   return CustomElement;
 })(HTMLElement);
@@ -11044,10 +10789,7 @@ try {
 
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 const oldReflect = this.Reflect;
 const oldHTMLElement = this.HTMLElement;
 try {
@@ -11079,8 +10821,9 @@ try {
         configurable: true,
       },
     });
-    if (Object.setPrototypeOf) Object.setPrototypeOf(CustomElement, __nox_super_421_463);
-    else CustomElement.__proto__ = __nox_super_421_463;
+    if (__nox_super_421_463 !== null)
+      if (Object.setPrototypeOf) Object.setPrototypeOf(CustomElement, __nox_super_421_463);
+      else CustomElement.__proto__ = __nox_super_421_463;
     Object.defineProperty(CustomElement, 'prototype', { writable: false });
     return CustomElement;
   })(HTMLElement);
@@ -11114,10 +10857,7 @@ try {
 };
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 var x = {
   Foo: (__nox_super_17_37 => {
     'use strict';
@@ -11139,8 +10879,9 @@ var x = {
         configurable: true,
       },
     });
-    if (Object.setPrototypeOf) Object.setPrototypeOf(_Class, __nox_super_17_37);
-    else _Class.__proto__ = __nox_super_17_37;
+    if (__nox_super_17_37 !== null)
+      if (Object.setPrototypeOf) Object.setPrototypeOf(_Class, __nox_super_17_37);
+      else _Class.__proto__ = __nox_super_17_37;
     Object.defineProperty(_Class, 'prototype', { writable: false });
     return _Class;
   })(Foo),
@@ -11172,10 +10913,7 @@ class B extends A {
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let A = (() => {
   'use strict';
   const A = function A() {
@@ -11208,8 +10946,9 @@ let B = (__nox_super_12_75 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(B, __nox_super_12_75);
-  else B.__proto__ = __nox_super_12_75;
+  if (__nox_super_12_75 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(B, __nox_super_12_75);
+    else B.__proto__ = __nox_super_12_75;
   Object.defineProperty(B, 'prototype', { writable: false });
   return B;
 })(A);`,
@@ -11458,10 +11197,7 @@ export default function () {
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Foo = (__nox_super_0_167 => {
   'use strict';
   const Foo = function Foo(_argument) {
@@ -11497,8 +11233,9 @@ let Foo = (__nox_super_0_167 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_167);
-  else Foo.__proto__ = __nox_super_0_167;
+  if (__nox_super_0_167 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_167);
+    else Foo.__proto__ = __nox_super_0_167;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,
@@ -11555,10 +11292,7 @@ function _construct(t, e, r) {
   return _construct2.construct(t, e, r);
 }
 _construct.assert = _construct2.assertThisInitialized;
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _get = require('@babel/runtime/helpers/get');
 let Test = (__nox_super_0_438 => {
   'use strict';
   const Test = function Test() {
@@ -11605,8 +11339,9 @@ let Test = (__nox_super_0_438 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Test, __nox_super_0_438);
-  else Test.__proto__ = __nox_super_0_438;
+  if (__nox_super_0_438 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Test, __nox_super_0_438);
+    else Test.__proto__ = __nox_super_0_438;
   Object.defineProperty(Test.prototype, 'test', {
     value: Object.defineProperty(
       function () {
@@ -11669,8 +11404,7 @@ let Test = (__nox_super_0_438 => {
 }).toThrow(ReferenceError);
 `,
     filename: 'exec.js',
-    output: `var _classKey2 = { toPropertyKey: require('@babel/runtime/helpers/toPropertyKey') },
-  _classKey = _classKey2.toPropertyKey;
+    output: `var _classKey = require('@babel/runtime/helpers/toPropertyKey');
 expect(() => {
   let A = (_key => {
     'use strict';
@@ -11727,15 +11461,14 @@ expect(log).toEqual([1, 2, 3, 4]);
 
 `,
     filename: 'exec.js',
-    output: `var _classKey2 = { toPropertyKey: require('@babel/runtime/helpers/toPropertyKey') },
-  _classKey = _classKey2.toPropertyKey;
+    output: `var _classKey = require('@babel/runtime/helpers/toPropertyKey');
 var log = [];
-let A = ((_key, _key15, _key16, _key17) => {
+let A = ((_key, _key12, _key13, _key14) => {
   'use strict';
   _key = _classKey(_key);
-  _key15 = _classKey(_key15);
-  _key16 = _classKey(_key16);
-  _key17 = _classKey(_key17);
+  _key12 = _classKey(_key12);
+  _key13 = _classKey(_key13);
+  _key14 = _classKey(_key14);
   const A = function A() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
   };
@@ -11753,7 +11486,7 @@ let A = ((_key, _key15, _key16, _key17) => {
     writable: true,
     configurable: true,
   });
-  Object.defineProperty(A, _key15, {
+  Object.defineProperty(A, _key12, {
     value: Object.defineProperty(
       function () {
         if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -11761,14 +11494,14 @@ let A = ((_key, _key15, _key16, _key17) => {
       'name',
       {
         value:
-          typeof _key15 === 'symbol' ? { [_key15]: function () {} }[_key15].name : String(_key15),
+          typeof _key12 === 'symbol' ? { [_key12]: function () {} }[_key12].name : String(_key12),
         configurable: true,
       },
     ),
     writable: true,
     configurable: true,
   });
-  Object.defineProperty(A.prototype, _key16, {
+  Object.defineProperty(A.prototype, _key13, {
     value: Object.defineProperty(
       function () {
         if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -11776,14 +11509,14 @@ let A = ((_key, _key15, _key16, _key17) => {
       'name',
       {
         value:
-          typeof _key16 === 'symbol' ? { [_key16]: function () {} }[_key16].name : String(_key16),
+          typeof _key13 === 'symbol' ? { [_key13]: function () {} }[_key13].name : String(_key13),
         configurable: true,
       },
     ),
     writable: true,
     configurable: true,
   });
-  Object.defineProperty(A, _key17, {
+  Object.defineProperty(A, _key14, {
     value: Object.defineProperty(
       function () {
         if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -11791,7 +11524,7 @@ let A = ((_key, _key15, _key16, _key17) => {
       'name',
       {
         value:
-          typeof _key17 === 'symbol' ? { [_key17]: function () {} }[_key17].name : String(_key17),
+          typeof _key14 === 'symbol' ? { [_key14]: function () {} }[_key14].name : String(_key14),
         configurable: true,
       },
     ),
@@ -11831,12 +11564,8 @@ expect(log).toEqual([1, 2, 3, 4]);`,
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _classKey2 = { toPropertyKey: require('@babel/runtime/helpers/toPropertyKey') },
-  _classKey = _classKey2.toPropertyKey;
+    output: `var _construct = require('@babel/runtime/helpers/construct');
+var _classKey = require('@babel/runtime/helpers/toPropertyKey');
 async function* fn() {
   let A = (_key => {
     'use strict';
@@ -11861,9 +11590,9 @@ async function* fn() {
     Object.defineProperty(A, 'prototype', { writable: false });
     return A;
   })(yield 1);
-  let B = ((__nox_super_61_103, _key18) => {
+  let B = ((__nox_super_61_103, _key15) => {
     'use strict';
-    _key18 = _classKey(_key18);
+    _key15 = _classKey(_key15);
     const B = function B() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
       var _this = _construct(Object.getPrototypeOf(B), arguments, new.target || B);
@@ -11878,9 +11607,10 @@ async function* fn() {
         configurable: true,
       },
     });
-    if (Object.setPrototypeOf) Object.setPrototypeOf(B, __nox_super_61_103);
-    else B.__proto__ = __nox_super_61_103;
-    Object.defineProperty(B.prototype, _key18, {
+    if (__nox_super_61_103 !== null)
+      if (Object.setPrototypeOf) Object.setPrototypeOf(B, __nox_super_61_103);
+      else B.__proto__ = __nox_super_61_103;
+    Object.defineProperty(B.prototype, _key15, {
       value: Object.defineProperty(
         function () {
           if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -11888,7 +11618,7 @@ async function* fn() {
         'name',
         {
           value:
-            typeof _key18 === 'symbol' ? { [_key18]: function () {} }[_key18].name : String(_key18),
+            typeof _key15 === 'symbol' ? { [_key15]: function () {} }[_key15].name : String(_key15),
           configurable: true,
         },
       ),
@@ -11936,16 +11666,9 @@ let i = new Bar();
 expect(i[sym]()).toBe(3);
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
-var _classKey2 = { toPropertyKey: require('@babel/runtime/helpers/toPropertyKey') },
-  _classKey = _classKey2.toPropertyKey;
+    output: `var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
+var _classKey = require('@babel/runtime/helpers/toPropertyKey');
 const sym = Symbol();
 let Foo = (_key => {
   'use strict';
@@ -11971,9 +11694,9 @@ let Foo = (_key => {
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(sym);
-let Bar = ((__nox_super_69_140, _key19) => {
+let Bar = ((__nox_super_69_140, _key16) => {
   'use strict';
-  _key19 = _classKey(_key19);
+  _key16 = _classKey(_key16);
   const Bar = function Bar() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
     var _this = _construct(Object.getPrototypeOf(Bar), arguments, new.target || Bar);
@@ -11988,9 +11711,10 @@ let Bar = ((__nox_super_69_140, _key19) => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Bar, __nox_super_69_140);
-  else Bar.__proto__ = __nox_super_69_140;
-  Object.defineProperty(Bar.prototype, _key19, {
+  if (__nox_super_69_140 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Bar, __nox_super_69_140);
+    else Bar.__proto__ = __nox_super_69_140;
+  Object.defineProperty(Bar.prototype, _key16, {
     value: Object.defineProperty(
       function () {
         if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -11999,7 +11723,7 @@ let Bar = ((__nox_super_69_140, _key19) => {
       'name',
       {
         value:
-          typeof _key19 === 'symbol' ? { [_key19]: function () {} }[_key19].name : String(_key19),
+          typeof _key16 === 'symbol' ? { [_key16]: function () {} }[_key16].name : String(_key16),
         configurable: true,
       },
     ),
@@ -12037,12 +11761,11 @@ expect(i[sym]()).toBe(3);`,
 }
 `,
     filename: 'input.js',
-    output: `var _classKey2 = { toPropertyKey: require('@babel/runtime/helpers/toPropertyKey') },
-  _classKey = _classKey2.toPropertyKey;
-let Foo = ((_key, _key14) => {
+    output: `var _classKey = require('@babel/runtime/helpers/toPropertyKey');
+let Foo = ((_key, _key11) => {
   'use strict';
   _key = _classKey(_key);
-  _key14 = _classKey(_key14);
+  _key11 = _classKey(_key11);
   const Foo = function Foo() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
   };
@@ -12089,7 +11812,7 @@ let Foo = ((_key, _key14) => {
     writable: true,
     configurable: true,
   });
-  Object.defineProperty(Foo.prototype, _key14, {
+  Object.defineProperty(Foo.prototype, _key11, {
     value: Object.defineProperty(
       function () {
         if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -12097,7 +11820,7 @@ let Foo = ((_key, _key14) => {
       'name',
       {
         value:
-          typeof _key14 === 'symbol' ? { [_key14]: function () {} }[_key14].name : String(_key14),
+          typeof _key11 === 'symbol' ? { [_key11]: function () {} }[_key11].name : String(_key11),
         configurable: true,
       },
     ),
@@ -12138,8 +11861,7 @@ expect(() => new class { get [arrayLike](){ return 0; } }).toThrow("@@toPrimitiv
 expect(() => new class { set [arrayLike](v){ return v; } }).toThrow("@@toPrimitive must return a primitive value.");
 `,
     filename: 'exec.js',
-    output: `var _classKey2 = { toPropertyKey: require('@babel/runtime/helpers/toPropertyKey') },
-  _classKey = _classKey2.toPropertyKey;
+    output: `var _classKey = require('@babel/runtime/helpers/toPropertyKey');
 const foo = { [Symbol.toPrimitive]: () => 'foo' };
 expect(
   new ((_key => {
@@ -12168,13 +11890,13 @@ expect(
   })(foo))().foo(),
 ).toBe(0);
 expect(
-  new ((_key20 => {
+  new ((_key17 => {
     'use strict';
-    _key20 = _classKey(_key20);
-    const _Class19 = function _Class19() {
+    _key17 = _classKey(_key17);
+    const _Class16 = function _Class16() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
     };
-    Object.defineProperty(_Class19.prototype, _key20, {
+    Object.defineProperty(_Class16.prototype, _key17, {
       get: Object.defineProperty(
         function () {
           if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -12184,26 +11906,26 @@ expect(
         {
           value:
             'get ' +
-            (typeof _key20 === 'symbol'
-              ? { [_key20]: function () {} }[_key20].name
-              : String(_key20)),
+            (typeof _key17 === 'symbol'
+              ? { [_key17]: function () {} }[_key17].name
+              : String(_key17)),
           configurable: true,
         },
       ),
       configurable: true,
     });
-    Object.defineProperty(_Class19, 'prototype', { writable: false });
-    return _Class19;
+    Object.defineProperty(_Class16, 'prototype', { writable: false });
+    return _Class16;
   })(foo))().foo,
 ).toBe(0);
 expect(
-  (new ((_key24 => {
+  (new ((_key21 => {
     'use strict';
-    _key24 = _classKey(_key24);
-    const _Class23 = function _Class23() {
+    _key21 = _classKey(_key21);
+    const _Class20 = function _Class20() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
     };
-    Object.defineProperty(_Class23.prototype, _key24, {
+    Object.defineProperty(_Class20.prototype, _key21, {
       set: Object.defineProperty(
         function (v) {
           if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -12213,28 +11935,28 @@ expect(
         {
           value:
             'set ' +
-            (typeof _key24 === 'symbol'
-              ? { [_key24]: function () {} }[_key24].name
-              : String(_key24)),
+            (typeof _key21 === 'symbol'
+              ? { [_key21]: function () {} }[_key21].name
+              : String(_key21)),
           configurable: true,
         },
       ),
       configurable: true,
     });
-    Object.defineProperty(_Class23, 'prototype', { writable: false });
-    return _Class23;
+    Object.defineProperty(_Class20, 'prototype', { writable: false });
+    return _Class20;
   })(foo))().foo = 0),
 ).toBe(0);
 const arrayLike = { [Symbol.toPrimitive]: () => [] };
 expect(
   () =>
-    new ((_key28 => {
+    new ((_key25 => {
       'use strict';
-      _key28 = _classKey(_key28);
-      const _Class27 = function _Class27() {
+      _key25 = _classKey(_key25);
+      const _Class24 = function _Class24() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
       };
-      Object.defineProperty(_Class27.prototype, _key28, {
+      Object.defineProperty(_Class24.prototype, _key25, {
         value: Object.defineProperty(
           function () {
             if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -12243,28 +11965,28 @@ expect(
           'name',
           {
             value:
-              typeof _key28 === 'symbol'
-                ? { [_key28]: function () {} }[_key28].name
-                : String(_key28),
+              typeof _key25 === 'symbol'
+                ? { [_key25]: function () {} }[_key25].name
+                : String(_key25),
             configurable: true,
           },
         ),
         writable: true,
         configurable: true,
       });
-      Object.defineProperty(_Class27, 'prototype', { writable: false });
-      return _Class27;
+      Object.defineProperty(_Class24, 'prototype', { writable: false });
+      return _Class24;
     })(arrayLike))(),
 ).toThrow('@@toPrimitive must return a primitive value.');
 expect(
   () =>
-    new ((_key32 => {
+    new ((_key29 => {
       'use strict';
-      _key32 = _classKey(_key32);
-      const _Class31 = function _Class31() {
+      _key29 = _classKey(_key29);
+      const _Class28 = function _Class28() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
       };
-      Object.defineProperty(_Class31.prototype, _key32, {
+      Object.defineProperty(_Class28.prototype, _key29, {
         get: Object.defineProperty(
           function () {
             if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -12274,27 +11996,27 @@ expect(
           {
             value:
               'get ' +
-              (typeof _key32 === 'symbol'
-                ? { [_key32]: function () {} }[_key32].name
-                : String(_key32)),
+              (typeof _key29 === 'symbol'
+                ? { [_key29]: function () {} }[_key29].name
+                : String(_key29)),
             configurable: true,
           },
         ),
         configurable: true,
       });
-      Object.defineProperty(_Class31, 'prototype', { writable: false });
-      return _Class31;
+      Object.defineProperty(_Class28, 'prototype', { writable: false });
+      return _Class28;
     })(arrayLike))(),
 ).toThrow('@@toPrimitive must return a primitive value.');
 expect(
   () =>
-    new ((_key36 => {
+    new ((_key33 => {
       'use strict';
-      _key36 = _classKey(_key36);
-      const _Class35 = function _Class35() {
+      _key33 = _classKey(_key33);
+      const _Class32 = function _Class32() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
       };
-      Object.defineProperty(_Class35.prototype, _key36, {
+      Object.defineProperty(_Class32.prototype, _key33, {
         set: Object.defineProperty(
           function (v) {
             if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -12304,16 +12026,16 @@ expect(
           {
             value:
               'set ' +
-              (typeof _key36 === 'symbol'
-                ? { [_key36]: function () {} }[_key36].name
-                : String(_key36)),
+              (typeof _key33 === 'symbol'
+                ? { [_key33]: function () {} }[_key33].name
+                : String(_key33)),
             configurable: true,
           },
         ),
         configurable: true,
       });
-      Object.defineProperty(_Class35, 'prototype', { writable: false });
-      return _Class35;
+      Object.defineProperty(_Class32, 'prototype', { writable: false });
+      return _Class32;
     })(arrayLike))(),
 ).toThrow('@@toPrimitive must return a primitive value.');`,
     modes: [
@@ -12347,8 +12069,7 @@ expect(() => new class { get [arrayLike](){ return 0; } }).toThrow("@@toPrimitiv
 expect(() => new class { set [arrayLike](v){ return v; } }).toThrow("@@toPrimitive must return a primitive value.");
 `,
     filename: 'input.js',
-    output: `var _classKey2 = { toPropertyKey: require('@babel/runtime/helpers/toPropertyKey') },
-  _classKey = _classKey2.toPropertyKey;
+    output: `var _classKey = require('@babel/runtime/helpers/toPropertyKey');
 const foo = { [Symbol.toPrimitive]: () => 'foo' };
 expect(
   new ((_key => {
@@ -12377,13 +12098,13 @@ expect(
   })(foo))().foo(),
 ).toBe(0);
 expect(
-  new ((_key20 => {
+  new ((_key17 => {
     'use strict';
-    _key20 = _classKey(_key20);
-    const _Class19 = function _Class19() {
+    _key17 = _classKey(_key17);
+    const _Class16 = function _Class16() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
     };
-    Object.defineProperty(_Class19.prototype, _key20, {
+    Object.defineProperty(_Class16.prototype, _key17, {
       get: Object.defineProperty(
         function () {
           if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -12393,26 +12114,26 @@ expect(
         {
           value:
             'get ' +
-            (typeof _key20 === 'symbol'
-              ? { [_key20]: function () {} }[_key20].name
-              : String(_key20)),
+            (typeof _key17 === 'symbol'
+              ? { [_key17]: function () {} }[_key17].name
+              : String(_key17)),
           configurable: true,
         },
       ),
       configurable: true,
     });
-    Object.defineProperty(_Class19, 'prototype', { writable: false });
-    return _Class19;
+    Object.defineProperty(_Class16, 'prototype', { writable: false });
+    return _Class16;
   })(foo))().foo,
 ).toBe(0);
 expect(
-  (new ((_key24 => {
+  (new ((_key21 => {
     'use strict';
-    _key24 = _classKey(_key24);
-    const _Class23 = function _Class23() {
+    _key21 = _classKey(_key21);
+    const _Class20 = function _Class20() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
     };
-    Object.defineProperty(_Class23.prototype, _key24, {
+    Object.defineProperty(_Class20.prototype, _key21, {
       set: Object.defineProperty(
         function (v) {
           if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -12422,28 +12143,28 @@ expect(
         {
           value:
             'set ' +
-            (typeof _key24 === 'symbol'
-              ? { [_key24]: function () {} }[_key24].name
-              : String(_key24)),
+            (typeof _key21 === 'symbol'
+              ? { [_key21]: function () {} }[_key21].name
+              : String(_key21)),
           configurable: true,
         },
       ),
       configurable: true,
     });
-    Object.defineProperty(_Class23, 'prototype', { writable: false });
-    return _Class23;
+    Object.defineProperty(_Class20, 'prototype', { writable: false });
+    return _Class20;
   })(foo))().foo = 0),
 ).toBe(0);
 const arrayLike = { [Symbol.toPrimitive]: () => [] };
 expect(
   () =>
-    new ((_key28 => {
+    new ((_key25 => {
       'use strict';
-      _key28 = _classKey(_key28);
-      const _Class27 = function _Class27() {
+      _key25 = _classKey(_key25);
+      const _Class24 = function _Class24() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
       };
-      Object.defineProperty(_Class27.prototype, _key28, {
+      Object.defineProperty(_Class24.prototype, _key25, {
         value: Object.defineProperty(
           function () {
             if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -12452,28 +12173,28 @@ expect(
           'name',
           {
             value:
-              typeof _key28 === 'symbol'
-                ? { [_key28]: function () {} }[_key28].name
-                : String(_key28),
+              typeof _key25 === 'symbol'
+                ? { [_key25]: function () {} }[_key25].name
+                : String(_key25),
             configurable: true,
           },
         ),
         writable: true,
         configurable: true,
       });
-      Object.defineProperty(_Class27, 'prototype', { writable: false });
-      return _Class27;
+      Object.defineProperty(_Class24, 'prototype', { writable: false });
+      return _Class24;
     })(arrayLike))(),
 ).toThrow('@@toPrimitive must return a primitive value.');
 expect(
   () =>
-    new ((_key32 => {
+    new ((_key29 => {
       'use strict';
-      _key32 = _classKey(_key32);
-      const _Class31 = function _Class31() {
+      _key29 = _classKey(_key29);
+      const _Class28 = function _Class28() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
       };
-      Object.defineProperty(_Class31.prototype, _key32, {
+      Object.defineProperty(_Class28.prototype, _key29, {
         get: Object.defineProperty(
           function () {
             if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -12483,27 +12204,27 @@ expect(
           {
             value:
               'get ' +
-              (typeof _key32 === 'symbol'
-                ? { [_key32]: function () {} }[_key32].name
-                : String(_key32)),
+              (typeof _key29 === 'symbol'
+                ? { [_key29]: function () {} }[_key29].name
+                : String(_key29)),
             configurable: true,
           },
         ),
         configurable: true,
       });
-      Object.defineProperty(_Class31, 'prototype', { writable: false });
-      return _Class31;
+      Object.defineProperty(_Class28, 'prototype', { writable: false });
+      return _Class28;
     })(arrayLike))(),
 ).toThrow('@@toPrimitive must return a primitive value.');
 expect(
   () =>
-    new ((_key36 => {
+    new ((_key33 => {
       'use strict';
-      _key36 = _classKey(_key36);
-      const _Class35 = function _Class35() {
+      _key33 = _classKey(_key33);
+      const _Class32 = function _Class32() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
       };
-      Object.defineProperty(_Class35.prototype, _key36, {
+      Object.defineProperty(_Class32.prototype, _key33, {
         set: Object.defineProperty(
           function (v) {
             if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -12513,16 +12234,16 @@ expect(
           {
             value:
               'set ' +
-              (typeof _key36 === 'symbol'
-                ? { [_key36]: function () {} }[_key36].name
-                : String(_key36)),
+              (typeof _key33 === 'symbol'
+                ? { [_key33]: function () {} }[_key33].name
+                : String(_key33)),
             configurable: true,
           },
         ),
         configurable: true,
       });
-      Object.defineProperty(_Class35, 'prototype', { writable: false });
-      return _Class35;
+      Object.defineProperty(_Class32, 'prototype', { writable: false });
+      return _Class32;
     })(arrayLike))(),
 ).toThrow('@@toPrimitive must return a primitive value.');`,
     modes: [
@@ -12635,10 +12356,7 @@ class ConstructorScoping {
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Test = (() => {
   'use strict';
   const Test = function Test() {
@@ -12672,8 +12390,9 @@ let Foo = (__nox_super_63_148 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_63_148);
-  else Foo.__proto__ = __nox_super_63_148;
+  if (__nox_super_63_148 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_63_148);
+    else Foo.__proto__ = __nox_super_63_148;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);
@@ -12716,10 +12435,7 @@ let ConstructorScoping = (() => {
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Foo = (__nox_super_0_90 => {
   'use strict';
   const Foo = function Foo() {
@@ -12750,8 +12466,9 @@ let Foo = (__nox_super_0_90 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_90);
-  else Foo.__proto__ = __nox_super_0_90;
+  if (__nox_super_0_90 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_90);
+    else Foo.__proto__ = __nox_super_0_90;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,
@@ -12798,10 +12515,7 @@ expect(() => {
 }).toThrow(TypeError);
 `,
     filename: 'exec.js',
-    output: `var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+    output: `var _get = require('@babel/runtime/helpers/get');
 // [Symbol.toPrimitive] must be called if exist
 var counter = 0;
 expect(() => {
@@ -12843,15 +12557,15 @@ expect(counter).toBe(1);
 expect(() => {
   new ((() => {
     'use strict';
-    const _Class16 = function _Class16() {
+    const _Class13 = function _Class13() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
     };
-    Object.defineProperty(_Class16.prototype, 'f', {
+    Object.defineProperty(_Class13.prototype, 'f', {
       value: Object.defineProperty(
         function () {
           if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
           delete _get(
-            Object.getPrototypeOf(_Class16.prototype),
+            Object.getPrototypeOf(_Class13.prototype),
             {
               [Symbol.toPrimitive]: function () {
                 return {};
@@ -12869,8 +12583,8 @@ expect(() => {
       writable: true,
       configurable: true,
     });
-    Object.defineProperty(_Class16, 'prototype', { writable: false });
-    return _Class16;
+    Object.defineProperty(_Class13, 'prototype', { writable: false });
+    return _Class13;
   })())().f();
 }).toThrow(TypeError);`,
     modes: [
@@ -12911,10 +12625,7 @@ var counter = 0;
 }).f();
 `,
     filename: 'input.js',
-    output: `var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+    output: `var _get = require('@babel/runtime/helpers/get');
 // [Symbol.toPrimitive] must be called if exist
 var counter = 0;
 new ((() => {
@@ -12952,15 +12663,15 @@ new ((() => {
 // [Symbol.toPrimitive] must return a primitive value
 new ((() => {
   'use strict';
-  const _Class16 = function _Class16() {
+  const _Class13 = function _Class13() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
   };
-  Object.defineProperty(_Class16.prototype, 'f', {
+  Object.defineProperty(_Class13.prototype, 'f', {
     value: Object.defineProperty(
       function () {
         if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
         delete _get(
-          Object.getPrototypeOf(_Class16.prototype),
+          Object.getPrototypeOf(_Class13.prototype),
           {
             [Symbol.toPrimitive]: function () {
               return {};
@@ -12978,8 +12689,8 @@ new ((() => {
     writable: true,
     configurable: true,
   });
-  Object.defineProperty(_Class16, 'prototype', { writable: false });
-  return _Class16;
+  Object.defineProperty(_Class13, 'prototype', { writable: false });
+  return _Class13;
 })())().f();`,
     modes: [
       {
@@ -13028,10 +12739,7 @@ expect(() => {
 }).toThrow(TypeError);
 `,
     filename: 'exec.js',
-    output: `var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+    output: `var _get = require('@babel/runtime/helpers/get');
 expect(() => {
   new ((() => {
     'use strict';
@@ -13060,6 +12768,33 @@ expect(() => {
 expect(() => {
   new ((() => {
     'use strict';
+    const _Class13 = function _Class13() {
+      if (!new.target) throw new TypeError('Cannot call a class as a function');
+    };
+    Object.defineProperty(_Class13.prototype, 'f', {
+      value: Object.defineProperty(
+        function () {
+          if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
+          delete _get(Object.getPrototypeOf(_Class13.prototype), 0, this);
+        },
+        'name',
+        {
+          value: 'f',
+          configurable: true,
+        },
+      ),
+      writable: true,
+      configurable: true,
+    });
+    Object.defineProperty(_Class13, 'prototype', { writable: false });
+    return _Class13;
+  })())().f();
+}).toThrow(ReferenceError);
+// [expr] should be evaluated
+var counter = 0;
+expect(() => {
+  new ((() => {
+    'use strict';
     const _Class16 = function _Class16() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
     };
@@ -13067,7 +12802,7 @@ expect(() => {
       value: Object.defineProperty(
         function () {
           if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-          delete _get(Object.getPrototypeOf(_Class16.prototype), 0, this);
+          delete _get(Object.getPrototypeOf(_Class16.prototype), ++counter, this);
         },
         'name',
         {
@@ -13082,8 +12817,8 @@ expect(() => {
     return _Class16;
   })())().f();
 }).toThrow(ReferenceError);
-// [expr] should be evaluated
-var counter = 0;
+expect(counter).toBe(1);
+// TypeError before ReferenceError
 expect(() => {
   new ((() => {
     'use strict';
@@ -13094,7 +12829,7 @@ expect(() => {
       value: Object.defineProperty(
         function () {
           if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-          delete _get(Object.getPrototypeOf(_Class19.prototype), ++counter, this);
+          delete _get(Object.getPrototypeOf(_Class19.prototype), 0(), this);
         },
         'name',
         {
@@ -13107,33 +12842,6 @@ expect(() => {
     });
     Object.defineProperty(_Class19, 'prototype', { writable: false });
     return _Class19;
-  })())().f();
-}).toThrow(ReferenceError);
-expect(counter).toBe(1);
-// TypeError before ReferenceError
-expect(() => {
-  new ((() => {
-    'use strict';
-    const _Class22 = function _Class22() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
-    };
-    Object.defineProperty(_Class22.prototype, 'f', {
-      value: Object.defineProperty(
-        function () {
-          if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-          delete _get(Object.getPrototypeOf(_Class22.prototype), 0(), this);
-        },
-        'name',
-        {
-          value: 'f',
-          configurable: true,
-        },
-      ),
-      writable: true,
-      configurable: true,
-    });
-    Object.defineProperty(_Class22, 'prototype', { writable: false });
-    return _Class22;
   })())().f();
 }).toThrow(TypeError);`,
     modes: [
@@ -13174,10 +12882,7 @@ var counter = 0;
 }).f();
 `,
     filename: 'input.js',
-    output: `var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+    output: `var _get = require('@babel/runtime/helpers/get');
 new ((() => {
   'use strict';
   const _Class = function _Class() {
@@ -13203,6 +12908,31 @@ new ((() => {
 })())().f();
 new ((() => {
   'use strict';
+  const _Class13 = function _Class13() {
+    if (!new.target) throw new TypeError('Cannot call a class as a function');
+  };
+  Object.defineProperty(_Class13.prototype, 'f', {
+    value: Object.defineProperty(
+      function () {
+        if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
+        delete _get(Object.getPrototypeOf(_Class13.prototype), 0, this);
+      },
+      'name',
+      {
+        value: 'f',
+        configurable: true,
+      },
+    ),
+    writable: true,
+    configurable: true,
+  });
+  Object.defineProperty(_Class13, 'prototype', { writable: false });
+  return _Class13;
+})())().f();
+// [expr] should be evaluated
+var counter = 0;
+new ((() => {
+  'use strict';
   const _Class16 = function _Class16() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
   };
@@ -13210,7 +12940,7 @@ new ((() => {
     value: Object.defineProperty(
       function () {
         if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-        delete _get(Object.getPrototypeOf(_Class16.prototype), 0, this);
+        delete _get(Object.getPrototypeOf(_Class16.prototype), ++counter, this);
       },
       'name',
       {
@@ -13224,8 +12954,7 @@ new ((() => {
   Object.defineProperty(_Class16, 'prototype', { writable: false });
   return _Class16;
 })())().f();
-// [expr] should be evaluated
-var counter = 0;
+// TypeError before ReferenceError
 new ((() => {
   'use strict';
   const _Class19 = function _Class19() {
@@ -13235,7 +12964,7 @@ new ((() => {
     value: Object.defineProperty(
       function () {
         if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-        delete _get(Object.getPrototypeOf(_Class19.prototype), ++counter, this);
+        delete _get(Object.getPrototypeOf(_Class19.prototype), 0(), this);
       },
       'name',
       {
@@ -13248,30 +12977,6 @@ new ((() => {
   });
   Object.defineProperty(_Class19, 'prototype', { writable: false });
   return _Class19;
-})())().f();
-// TypeError before ReferenceError
-new ((() => {
-  'use strict';
-  const _Class22 = function _Class22() {
-    if (!new.target) throw new TypeError('Cannot call a class as a function');
-  };
-  Object.defineProperty(_Class22.prototype, 'f', {
-    value: Object.defineProperty(
-      function () {
-        if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-        delete _get(Object.getPrototypeOf(_Class22.prototype), 0(), this);
-      },
-      'name',
-      {
-        value: 'f',
-        configurable: true,
-      },
-    ),
-    writable: true,
-    configurable: true,
-  });
-  Object.defineProperty(_Class22, 'prototype', { writable: false });
-  return _Class22;
 })())().f();`,
     modes: [
       {
@@ -13302,10 +13007,7 @@ class Foo extends Bar {
 expect(() => new Foo()).toThrow("this hasn't been initialised");
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Bar = (() => {
   'use strict';
   const Bar = function Bar() {
@@ -13345,8 +13047,9 @@ let Foo = (__nox_super_14_93 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_93);
-  else Foo.__proto__ = __nox_super_14_93;
+  if (__nox_super_14_93 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_93);
+    else Foo.__proto__ = __nox_super_14_93;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);
@@ -13376,10 +13079,7 @@ expect(() => new Foo()).toThrow("this hasn't been initialised");`,
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Foo = (__nox_super_0_79 => {
   'use strict';
   const Foo = function Foo() {
@@ -13411,8 +13111,9 @@ let Foo = (__nox_super_0_79 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_79);
-  else Foo.__proto__ = __nox_super_0_79;
+  if (__nox_super_0_79 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_79);
+    else Foo.__proto__ = __nox_super_0_79;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,
@@ -13446,10 +13147,7 @@ class Foo extends Bar {
 new Foo();
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Bar = (() => {
   'use strict';
   const Bar = function Bar() {
@@ -13490,8 +13188,9 @@ let Foo = (__nox_super_14_101 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_101);
-  else Foo.__proto__ = __nox_super_14_101;
+  if (__nox_super_14_101 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_101);
+    else Foo.__proto__ = __nox_super_14_101;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);
@@ -13522,10 +13221,7 @@ new Foo();`,
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Foo = (__nox_super_0_87 => {
   'use strict';
   const Foo = function Foo() {
@@ -13558,8 +13254,9 @@ let Foo = (__nox_super_0_87 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_87);
-  else Foo.__proto__ = __nox_super_0_87;
+  if (__nox_super_0_87 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_87);
+    else Foo.__proto__ = __nox_super_0_87;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,
@@ -13592,10 +13289,7 @@ class Foo extends Bar {
 expect(() => new Foo()).toThrow("this hasn't been initialised");
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Bar = (() => {
   'use strict';
   const Bar = function Bar() {
@@ -13635,8 +13329,9 @@ let Foo = (__nox_super_14_91 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_91);
-  else Foo.__proto__ = __nox_super_14_91;
+  if (__nox_super_14_91 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_91);
+    else Foo.__proto__ = __nox_super_14_91;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);
@@ -13666,10 +13361,7 @@ expect(() => new Foo()).toThrow("this hasn't been initialised");`,
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Foo = (__nox_super_0_77 => {
   'use strict';
   const Foo = function Foo() {
@@ -13701,8 +13393,9 @@ let Foo = (__nox_super_0_77 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_77);
-  else Foo.__proto__ = __nox_super_0_77;
+  if (__nox_super_0_77 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_77);
+    else Foo.__proto__ = __nox_super_0_77;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,
@@ -13735,10 +13428,7 @@ class Foo extends Bar {
 expect(() => new Foo()).toThrow("this hasn't been initialised");
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Bar = (() => {
   'use strict';
   const Bar = function Bar() {
@@ -13776,8 +13466,9 @@ let Foo = (__nox_super_14_62 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_62);
-  else Foo.__proto__ = __nox_super_14_62;
+  if (__nox_super_14_62 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_62);
+    else Foo.__proto__ = __nox_super_14_62;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);
@@ -13820,10 +13511,7 @@ expect(() => new Foo()).toThrow("Derived constructors may only return object or 
 expect(() => new Foo2()).toThrow("Derived constructors may only return object or undefined");
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Bar = (() => {
   'use strict';
   const Bar = function Bar() {
@@ -13856,8 +13544,9 @@ let Foo = (__nox_super_14_88 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_88);
-  else Foo.__proto__ = __nox_super_14_88;
+  if (__nox_super_14_88 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_88);
+    else Foo.__proto__ = __nox_super_14_88;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);
@@ -13885,8 +13574,9 @@ let Foo2 = (__nox_super_90_168 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo2, __nox_super_90_168);
-  else Foo2.__proto__ = __nox_super_90_168;
+  if (__nox_super_90_168 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo2, __nox_super_90_168);
+    else Foo2.__proto__ = __nox_super_90_168;
   Object.defineProperty(Foo2, 'prototype', { writable: false });
   return Foo2;
 })(Bar);
@@ -13918,10 +13608,7 @@ expect(() => new Foo2()).toThrow('Derived constructors may only return object or
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Foo = (__nox_super_0_74 => {
   'use strict';
   const Foo = function Foo() {
@@ -13946,8 +13633,9 @@ let Foo = (__nox_super_0_74 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_74);
-  else Foo.__proto__ = __nox_super_0_74;
+  if (__nox_super_0_74 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_74);
+    else Foo.__proto__ = __nox_super_0_74;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,
@@ -14005,10 +13693,7 @@ export default Foo;`,
     filename: 'input.mjs',
     output: `'use strict';
 import _babelHelper from '@babel/runtime/helpers/construct';
-var _construct2 = { construct: _babelHelper };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = _babelHelper;
 let _Class = (__nox_super_15_33 => {
   'use strict';
   const _Class = function _Class() {
@@ -14025,8 +13710,9 @@ let _Class = (__nox_super_15_33 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(_Class, __nox_super_15_33);
-  else _Class.__proto__ = __nox_super_15_33;
+  if (__nox_super_15_33 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(_Class, __nox_super_15_33);
+    else _Class.__proto__ = __nox_super_15_33;
   Object.defineProperty(_Class, 'prototype', { writable: false });
   return _Class;
 })(A);
@@ -14087,14 +13773,8 @@ function require() {
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 var log = [];
 var SuperClass = require('module-which-exports-native-class');
 let SubClass = (__nox_super_93_297 => {
@@ -14120,8 +13800,9 @@ let SubClass = (__nox_super_93_297 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(SubClass, __nox_super_93_297);
-  else SubClass.__proto__ = __nox_super_93_297;
+  if (__nox_super_93_297 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(SubClass, __nox_super_93_297);
+    else SubClass.__proto__ = __nox_super_93_297;
   Object.defineProperty(SubClass.prototype, 'method', {
     value: Object.defineProperty(
       function () {
@@ -14437,16 +14118,9 @@ function require() {
   }
 }`,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
-var _classKey2 = { toPropertyKey: require('@babel/runtime/helpers/toPropertyKey') },
-  _classKey = _classKey2.toPropertyKey;
+    output: `var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
+var _classKey = require('@babel/runtime/helpers/toPropertyKey');
 let Foo = (__nox_super_0_154 => {
   'use strict';
   const Foo = function Foo() {
@@ -14499,8 +14173,9 @@ let Foo = (__nox_super_0_154 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_154);
-  else Foo.__proto__ = __nox_super_0_154;
+  if (__nox_super_0_154 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_154);
+    else Foo.__proto__ = __nox_super_0_154;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,
@@ -14539,14 +14214,8 @@ class Foo extends Base {
   method() { }
 }`,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -14596,8 +14265,9 @@ let Foo = (__nox_super_30_167 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_30_167);
-  else Foo.__proto__ = __nox_super_30_167;
+  if (__nox_super_30_167 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_30_167);
+    else Foo.__proto__ = __nox_super_30_167;
   Object.defineProperty(Foo.prototype, 'method', {
     value: Object.defineProperty(
       function () {
@@ -14661,10 +14331,7 @@ class Baz {
   }
 }`,
     filename: 'input.js',
-    output: `var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+    output: `var _get = require('@babel/runtime/helpers/get');
 let Foo = (() => {
   'use strict';
   const Foo = function Foo() {
@@ -14858,12 +14525,8 @@ expect(new Outer().hello()).toBe('hello');
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _classKey2 = { toPropertyKey: require('@babel/runtime/helpers/toPropertyKey') },
-  _classKey = _classKey2.toPropertyKey;
+var _construct = require('@babel/runtime/helpers/construct');
+var _classKey = require('@babel/runtime/helpers/toPropertyKey');
 let Hello = (() => {
   'use strict';
   const Hello = function Hello() {
@@ -14933,8 +14596,9 @@ let Outer = (__nox_super_125_277 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Outer, __nox_super_125_277);
-  else Outer.__proto__ = __nox_super_125_277;
+  if (__nox_super_125_277 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Outer, __nox_super_125_277);
+    else Outer.__proto__ = __nox_super_125_277;
   Object.defineProperty(Outer, 'prototype', { writable: false });
   return Outer;
 })(Hello);
@@ -14984,12 +14648,8 @@ expect(new Outer().hello()).toBe('hello');
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _classKey2 = { toPropertyKey: require('@babel/runtime/helpers/toPropertyKey') },
-  _classKey = _classKey2.toPropertyKey;
+var _construct = require('@babel/runtime/helpers/construct');
+var _classKey = require('@babel/runtime/helpers/toPropertyKey');
 let Hello = (() => {
   'use strict';
   const Hello = function Hello() {
@@ -15059,8 +14719,9 @@ let Outer = (__nox_super_125_277 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Outer, __nox_super_125_277);
-  else Outer.__proto__ = __nox_super_125_277;
+  if (__nox_super_125_277 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Outer, __nox_super_125_277);
+    else Outer.__proto__ = __nox_super_125_277;
   Object.defineProperty(Outer, 'prototype', { writable: false });
   return Outer;
 })(Hello);
@@ -15107,16 +14768,9 @@ expect(new Outer().hello()).toBe('hello');
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
-var _classKey2 = { toPropertyKey: require('@babel/runtime/helpers/toPropertyKey') },
-  _classKey = _classKey2.toPropertyKey;
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
+var _classKey = require('@babel/runtime/helpers/toPropertyKey');
 let Hello = (() => {
   'use strict';
   const Hello = function Hello() {
@@ -15189,8 +14843,9 @@ let Outer = (__nox_super_70_244 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Outer, __nox_super_70_244);
-  else Outer.__proto__ = __nox_super_70_244;
+  if (__nox_super_70_244 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Outer, __nox_super_70_244);
+    else Outer.__proto__ = __nox_super_70_244;
   Object.defineProperty(Outer, 'prototype', { writable: false });
   return Outer;
 })(Hello);
@@ -15237,16 +14892,9 @@ expect(new Outer().hello()).toBe('hello');
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
-var _classKey2 = { toPropertyKey: require('@babel/runtime/helpers/toPropertyKey') },
-  _classKey = _classKey2.toPropertyKey;
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
+var _classKey = require('@babel/runtime/helpers/toPropertyKey');
 let Hello = (() => {
   'use strict';
   const Hello = function Hello() {
@@ -15319,8 +14967,9 @@ let Outer = (__nox_super_70_244 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Outer, __nox_super_70_244);
-  else Outer.__proto__ = __nox_super_70_244;
+  if (__nox_super_70_244 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Outer, __nox_super_70_244);
+    else Outer.__proto__ = __nox_super_70_244;
   Object.defineProperty(Outer, 'prototype', { writable: false });
   return Outer;
 })(Hello);
@@ -15370,10 +15019,7 @@ expect(new Outer().hello()).toBe('hello');
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 let Hello = (() => {
   'use strict';
   const Hello = function Hello() {
@@ -15423,8 +15069,9 @@ let Outer = (__nox_super_125_275 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Outer, __nox_super_125_275);
-  else Outer.__proto__ = __nox_super_125_275;
+  if (__nox_super_125_275 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Outer, __nox_super_125_275);
+    else Outer.__proto__ = __nox_super_125_275;
   Object.defineProperty(Outer, 'prototype', { writable: false });
   return Outer;
 })(Hello);
@@ -15474,10 +15121,7 @@ expect(new Outer().hello()).toBe('hello');
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 let Hello = (() => {
   'use strict';
   const Hello = function Hello() {
@@ -15527,8 +15171,9 @@ let Outer = (__nox_super_125_275 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Outer, __nox_super_125_275);
-  else Outer.__proto__ = __nox_super_125_275;
+  if (__nox_super_125_275 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Outer, __nox_super_125_275);
+    else Outer.__proto__ = __nox_super_125_275;
   Object.defineProperty(Outer, 'prototype', { writable: false });
   return Outer;
 })(Hello);
@@ -15575,14 +15220,8 @@ expect(new Outer().hello()).toBe('hello');
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Hello = (() => {
   'use strict';
   const Hello = function Hello() {
@@ -15635,8 +15274,9 @@ let Outer = (__nox_super_70_242 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Outer, __nox_super_70_242);
-  else Outer.__proto__ = __nox_super_70_242;
+  if (__nox_super_70_242 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Outer, __nox_super_70_242);
+    else Outer.__proto__ = __nox_super_70_242;
   Object.defineProperty(Outer, 'prototype', { writable: false });
   return Outer;
 })(Hello);
@@ -15683,14 +15323,8 @@ expect(new Outer().hello()).toBe('hello');
 `,
     filename: 'input.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _construct = require('@babel/runtime/helpers/construct');
+var _get = require('@babel/runtime/helpers/get');
 let Hello = (() => {
   'use strict';
   const Hello = function Hello() {
@@ -15743,8 +15377,9 @@ let Outer = (__nox_super_70_242 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Outer, __nox_super_70_242);
-  else Outer.__proto__ = __nox_super_70_242;
+  if (__nox_super_70_242 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Outer, __nox_super_70_242);
+    else Outer.__proto__ = __nox_super_70_242;
   Object.defineProperty(Outer, 'prototype', { writable: false });
   return Outer;
 })(Hello);
@@ -15878,13 +15513,12 @@ class Foo {
 }
 `,
     filename: 'input.js',
-    output: `var _classKey2 = { toPropertyKey: require('@babel/runtime/helpers/toPropertyKey') },
-  _classKey = _classKey2.toPropertyKey;
+    output: `var _classKey = require('@babel/runtime/helpers/toPropertyKey');
 // #1649
-let Foo = ((_key, _key14) => {
+let Foo = ((_key, _key11) => {
   'use strict';
   _key = _classKey(_key);
-  _key14 = _classKey(_key14);
+  _key11 = _classKey(_key11);
   const Foo = function Foo() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
   };
@@ -15902,7 +15536,7 @@ let Foo = ((_key, _key14) => {
     writable: true,
     configurable: true,
   });
-  Object.defineProperty(Foo.prototype, _key14, {
+  Object.defineProperty(Foo.prototype, _key11, {
     value: Object.defineProperty(
       function () {
         if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -15910,7 +15544,7 @@ let Foo = ((_key, _key14) => {
       'name',
       {
         value:
-          typeof _key14 === 'symbol' ? { [_key14]: function () {} }[_key14].name : String(_key14),
+          typeof _key11 === 'symbol' ? { [_key11]: function () {} }[_key11].name : String(_key11),
         configurable: true,
       },
     ),
@@ -16004,10 +15638,7 @@ expect(() => {
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 let Foo = (() => {
   'use strict';
   const Foo = function Foo() {
@@ -16042,8 +15673,9 @@ let Bar = (__nox_super_102_174 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Bar, __nox_super_102_174);
-  else Bar.__proto__ = __nox_super_102_174;
+  if (__nox_super_102_174 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Bar, __nox_super_102_174);
+    else Bar.__proto__ = __nox_super_102_174;
   Object.defineProperty(Bar, 'prototype', { writable: false });
   return Bar;
 })(Foo);
@@ -16073,8 +15705,9 @@ let Bar2 = (__nox_super_206_316 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Bar2, __nox_super_206_316);
-  else Bar2.__proto__ = __nox_super_206_316;
+  if (__nox_super_206_316 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Bar2, __nox_super_206_316);
+    else Bar2.__proto__ = __nox_super_206_316;
   Object.defineProperty(Bar2, 'prototype', { writable: false });
   return Bar2;
 })(Foo);
@@ -16114,8 +15747,9 @@ let Sub = (__nox_super_365_488 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Sub, __nox_super_365_488);
-  else Sub.__proto__ = __nox_super_365_488;
+  if (__nox_super_365_488 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Sub, __nox_super_365_488);
+    else Sub.__proto__ = __nox_super_365_488;
   Object.defineProperty(Sub, 'prototype', { writable: false });
   return Sub;
 })(Foo);
@@ -16158,8 +15792,9 @@ let Undefined = (__nox_super_604_720 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Undefined, __nox_super_604_720);
-  else Undefined.__proto__ = __nox_super_604_720;
+  if (__nox_super_604_720 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Undefined, __nox_super_604_720);
+    else Undefined.__proto__ = __nox_super_604_720;
   Object.defineProperty(Undefined, 'prototype', { writable: false });
   return Undefined;
 })(Foo);
@@ -16227,14 +15862,14 @@ var BaseView = (() => {
 })();
 var BaseView = (() => {
   'use strict';
-  const _Class18 = function _Class18() {
+  const _Class15 = function _Class15() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
   };
-  Object.defineProperty(_Class18, 'name', {
+  Object.defineProperty(_Class15, 'name', {
     value: 'BaseView',
     configurable: true,
   });
-  Object.defineProperty(_Class18.prototype, 'foo', {
+  Object.defineProperty(_Class15.prototype, 'foo', {
     value: Object.defineProperty(
       function () {
         if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -16249,8 +15884,8 @@ var BaseView = (() => {
     writable: true,
     configurable: true,
   });
-  Object.defineProperty(_Class18, 'prototype', { writable: false });
-  return _Class18;
+  Object.defineProperty(_Class15, 'prototype', { writable: false });
+  return _Class15;
 })();`,
     modes: [
       {
@@ -16372,14 +16007,17 @@ class TestMultipleMethods extends (class {
 }) {}
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
+    output: `function _classCallError() {
+  throw new TypeError('Cannot call a class as a function');
 }
+function _lockPrototype(cls) {
+  Object.defineProperty(cls, 'prototype', { writable: false });
+}
+var _construct = require('@babel/runtime/helpers/construct');
 let TestEmpty = (__nox_super_0_38 => {
   'use strict';
   const TestEmpty = function TestEmpty() {
-    if (!new.target) throw new TypeError('Cannot call a class as a function');
+    if (!new.target) _classCallError();
     var _this = _construct(Object.getPrototypeOf(TestEmpty), arguments, new.target || TestEmpty);
     return _this;
   };
@@ -16392,24 +16030,25 @@ let TestEmpty = (__nox_super_0_38 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(TestEmpty, __nox_super_0_38);
-  else TestEmpty.__proto__ = __nox_super_0_38;
-  Object.defineProperty(TestEmpty, 'prototype', { writable: false });
+  if (__nox_super_0_38 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(TestEmpty, __nox_super_0_38);
+    else TestEmpty.__proto__ = __nox_super_0_38;
+  _lockPrototype(TestEmpty);
   return TestEmpty;
 })(
   (() => {
     'use strict';
     const _Class = function _Class() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class, 'prototype', { writable: false });
+    _lockPrototype(_Class);
     return _Class;
   })(),
 );
 let TestConstructorOnly = (__nox_super_40_106 => {
   'use strict';
   const TestConstructorOnly = function TestConstructorOnly() {
-    if (!new.target) throw new TypeError('Cannot call a class as a function');
+    if (!new.target) _classCallError();
     var _this = _construct(
       Object.getPrototypeOf(TestConstructorOnly),
       arguments,
@@ -16429,24 +16068,25 @@ let TestConstructorOnly = (__nox_super_40_106 => {
       },
     },
   );
-  if (Object.setPrototypeOf) Object.setPrototypeOf(TestConstructorOnly, __nox_super_40_106);
-  else TestConstructorOnly.__proto__ = __nox_super_40_106;
-  Object.defineProperty(TestConstructorOnly, 'prototype', { writable: false });
+  if (__nox_super_40_106 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(TestConstructorOnly, __nox_super_40_106);
+    else TestConstructorOnly.__proto__ = __nox_super_40_106;
+  _lockPrototype(TestConstructorOnly);
   return TestConstructorOnly;
 })(
   (() => {
     'use strict';
-    const _Class24 = function _Class24() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+    const _Class21 = function _Class21() {
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class24, 'prototype', { writable: false });
-    return _Class24;
+    _lockPrototype(_Class21);
+    return _Class21;
   })(),
 );
 let TestMethodOnly = (__nox_super_108_164 => {
   'use strict';
   const TestMethodOnly = function TestMethodOnly() {
-    if (!new.target) throw new TypeError('Cannot call a class as a function');
+    if (!new.target) _classCallError();
     var _this = _construct(
       Object.getPrototypeOf(TestMethodOnly),
       arguments,
@@ -16463,17 +16103,18 @@ let TestMethodOnly = (__nox_super_108_164 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(TestMethodOnly, __nox_super_108_164);
-  else TestMethodOnly.__proto__ = __nox_super_108_164;
-  Object.defineProperty(TestMethodOnly, 'prototype', { writable: false });
+  if (__nox_super_108_164 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(TestMethodOnly, __nox_super_108_164);
+    else TestMethodOnly.__proto__ = __nox_super_108_164;
+  _lockPrototype(TestMethodOnly);
   return TestMethodOnly;
 })(
   (() => {
     'use strict';
-    const _Class29 = function _Class29() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+    const _Class26 = function _Class26() {
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class29.prototype, 'method', {
+    Object.defineProperty(_Class26.prototype, 'method', {
       value: Object.defineProperty(
         function () {
           if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -16487,14 +16128,14 @@ let TestMethodOnly = (__nox_super_108_164 => {
       writable: true,
       configurable: true,
     });
-    Object.defineProperty(_Class29, 'prototype', { writable: false });
-    return _Class29;
+    _lockPrototype(_Class26);
+    return _Class26;
   })(),
 );
 let TestConstructorAndMethod = (__nox_super_166_253 => {
   'use strict';
   const TestConstructorAndMethod = function TestConstructorAndMethod() {
-    if (!new.target) throw new TypeError('Cannot call a class as a function');
+    if (!new.target) _classCallError();
     var _this = _construct(
       Object.getPrototypeOf(TestConstructorAndMethod),
       arguments,
@@ -16514,17 +16155,18 @@ let TestConstructorAndMethod = (__nox_super_166_253 => {
       },
     },
   );
-  if (Object.setPrototypeOf) Object.setPrototypeOf(TestConstructorAndMethod, __nox_super_166_253);
-  else TestConstructorAndMethod.__proto__ = __nox_super_166_253;
-  Object.defineProperty(TestConstructorAndMethod, 'prototype', { writable: false });
+  if (__nox_super_166_253 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(TestConstructorAndMethod, __nox_super_166_253);
+    else TestConstructorAndMethod.__proto__ = __nox_super_166_253;
+  _lockPrototype(TestConstructorAndMethod);
   return TestConstructorAndMethod;
 })(
   (() => {
     'use strict';
-    const _Class34 = function _Class34() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+    const _Class31 = function _Class31() {
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class34.prototype, 'method', {
+    Object.defineProperty(_Class31.prototype, 'method', {
       value: Object.defineProperty(
         function () {
           if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -16538,14 +16180,14 @@ let TestConstructorAndMethod = (__nox_super_166_253 => {
       writable: true,
       configurable: true,
     });
-    Object.defineProperty(_Class34, 'prototype', { writable: false });
-    return _Class34;
+    _lockPrototype(_Class31);
+    return _Class31;
   })(),
 );
 let TestMultipleMethods = (__nox_super_255_323 => {
   'use strict';
   const TestMultipleMethods = function TestMultipleMethods() {
-    if (!new.target) throw new TypeError('Cannot call a class as a function');
+    if (!new.target) _classCallError();
     var _this = _construct(
       Object.getPrototypeOf(TestMultipleMethods),
       arguments,
@@ -16565,17 +16207,18 @@ let TestMultipleMethods = (__nox_super_255_323 => {
       },
     },
   );
-  if (Object.setPrototypeOf) Object.setPrototypeOf(TestMultipleMethods, __nox_super_255_323);
-  else TestMultipleMethods.__proto__ = __nox_super_255_323;
-  Object.defineProperty(TestMultipleMethods, 'prototype', { writable: false });
+  if (__nox_super_255_323 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(TestMultipleMethods, __nox_super_255_323);
+    else TestMultipleMethods.__proto__ = __nox_super_255_323;
+  _lockPrototype(TestMultipleMethods);
   return TestMultipleMethods;
 })(
   (() => {
     'use strict';
-    const _Class39 = function _Class39() {
-      if (!new.target) throw new TypeError('Cannot call a class as a function');
+    const _Class36 = function _Class36() {
+      if (!new.target) _classCallError();
     };
-    Object.defineProperty(_Class39.prototype, 'm1', {
+    Object.defineProperty(_Class36.prototype, 'm1', {
       value: Object.defineProperty(
         function () {
           if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -16589,7 +16232,7 @@ let TestMultipleMethods = (__nox_super_255_323 => {
       writable: true,
       configurable: true,
     });
-    Object.defineProperty(_Class39.prototype, 'm2', {
+    Object.defineProperty(_Class36.prototype, 'm2', {
       value: Object.defineProperty(
         function () {
           if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
@@ -16603,8 +16246,8 @@ let TestMultipleMethods = (__nox_super_255_323 => {
       writable: true,
       configurable: true,
     });
-    Object.defineProperty(_Class39, 'prototype', { writable: false });
-    return _Class39;
+    _lockPrototype(_Class36);
+    return _Class36;
   })(),
 );`,
     modes: [
@@ -16650,10 +16293,7 @@ try {
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 const oldReflect = global.Reflect;
 try {
   global.Reflect = undefined;
@@ -16683,8 +16323,9 @@ try {
         configurable: true,
       },
     });
-    if (Object.setPrototypeOf) Object.setPrototypeOf(B, __nox_super_169_189);
-    else B.__proto__ = __nox_super_169_189;
+    if (__nox_super_169_189 !== null)
+      if (Object.setPrototypeOf) Object.setPrototypeOf(B, __nox_super_169_189);
+      else B.__proto__ = __nox_super_169_189;
     Object.defineProperty(B, 'prototype', { writable: false });
     return B;
   })(A);
@@ -16730,10 +16371,7 @@ expect(NewTarget).toBe(B);
 `,
     filename: 'exec.js',
     output: `'use strict';
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+var _construct = require('@babel/runtime/helpers/construct');
 let NewTarget;
 let A = (() => {
   'use strict';
@@ -16760,8 +16398,9 @@ let B = (__nox_super_87_107 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(B, __nox_super_87_107);
-  else B.__proto__ = __nox_super_87_107;
+  if (__nox_super_87_107 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(B, __nox_super_87_107);
+    else B.__proto__ = __nox_super_87_107;
   Object.defineProperty(B, 'prototype', { writable: false });
   return B;
 })(A);
@@ -17027,10 +16666,7 @@ new class extends Base {
 }
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -17070,19 +16706,20 @@ new ((__nox_super_20_85 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(_Class, __nox_super_20_85);
-  else _Class.__proto__ = __nox_super_20_85;
+  if (__nox_super_20_85 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(_Class, __nox_super_20_85);
+    else _Class.__proto__ = __nox_super_20_85;
   Object.defineProperty(_Class, 'prototype', { writable: false });
   return _Class;
 })(Base))();
 new ((__nox_super_91_152 => {
   'use strict';
-  const _Class18 = function _Class18() {
+  const _Class15 = function _Class15() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
     var _this,
       _newtarget = new.target;
     function _super() {
-      _this = _construct(Object.getPrototypeOf(_Class18), arguments, _newtarget || _Class18);
+      _this = _construct(Object.getPrototypeOf(_Class15), arguments, _newtarget || _Class15);
       return _this;
     }
     var _result = function () {
@@ -17099,26 +16736,27 @@ new ((__nox_super_91_152 => {
   };
   if (__nox_super_91_152 !== null && typeof __nox_super_91_152 !== 'function')
     throw new TypeError('Super expression must either be null or a function');
-  _Class18.prototype = Object.create(__nox_super_91_152 && __nox_super_91_152.prototype, {
+  _Class15.prototype = Object.create(__nox_super_91_152 && __nox_super_91_152.prototype, {
     constructor: {
-      value: _Class18,
+      value: _Class15,
       writable: true,
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(_Class18, __nox_super_91_152);
-  else _Class18.__proto__ = __nox_super_91_152;
-  Object.defineProperty(_Class18, 'prototype', { writable: false });
-  return _Class18;
+  if (__nox_super_91_152 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(_Class15, __nox_super_91_152);
+    else _Class15.__proto__ = __nox_super_91_152;
+  Object.defineProperty(_Class15, 'prototype', { writable: false });
+  return _Class15;
 })(Base))();
 new ((__nox_super_158_223 => {
   'use strict';
-  const _Class21 = function _Class21() {
+  const _Class18 = function _Class18() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
     var _this,
       _newtarget = new.target;
     function _super() {
-      _this = _construct(Object.getPrototypeOf(_Class21), arguments, _newtarget || _Class21);
+      _this = _construct(Object.getPrototypeOf(_Class18), arguments, _newtarget || _Class18);
       return _this;
     }
     var _result = function () {
@@ -17135,26 +16773,27 @@ new ((__nox_super_158_223 => {
   };
   if (__nox_super_158_223 !== null && typeof __nox_super_158_223 !== 'function')
     throw new TypeError('Super expression must either be null or a function');
-  _Class21.prototype = Object.create(__nox_super_158_223 && __nox_super_158_223.prototype, {
+  _Class18.prototype = Object.create(__nox_super_158_223 && __nox_super_158_223.prototype, {
     constructor: {
-      value: _Class21,
+      value: _Class18,
       writable: true,
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(_Class21, __nox_super_158_223);
-  else _Class21.__proto__ = __nox_super_158_223;
-  Object.defineProperty(_Class21, 'prototype', { writable: false });
-  return _Class21;
+  if (__nox_super_158_223 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(_Class18, __nox_super_158_223);
+    else _Class18.__proto__ = __nox_super_158_223;
+  Object.defineProperty(_Class18, 'prototype', { writable: false });
+  return _Class18;
 })(Base))();
 new ((__nox_super_229_290 => {
   'use strict';
-  const _Class24 = function _Class24() {
+  const _Class21 = function _Class21() {
     if (!new.target) throw new TypeError('Cannot call a class as a function');
     var _this,
       _newtarget = new.target;
     function _super() {
-      _this = _construct(Object.getPrototypeOf(_Class24), arguments, _newtarget || _Class24);
+      _this = _construct(Object.getPrototypeOf(_Class21), arguments, _newtarget || _Class21);
       return _this;
     }
     var _result = function () {
@@ -17171,17 +16810,18 @@ new ((__nox_super_229_290 => {
   };
   if (__nox_super_229_290 !== null && typeof __nox_super_229_290 !== 'function')
     throw new TypeError('Super expression must either be null or a function');
-  _Class24.prototype = Object.create(__nox_super_229_290 && __nox_super_229_290.prototype, {
+  _Class21.prototype = Object.create(__nox_super_229_290 && __nox_super_229_290.prototype, {
     constructor: {
-      value: _Class24,
+      value: _Class21,
       writable: true,
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(_Class24, __nox_super_229_290);
-  else _Class24.__proto__ = __nox_super_229_290;
-  Object.defineProperty(_Class24, 'prototype', { writable: false });
-  return _Class24;
+  if (__nox_super_229_290 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(_Class21, __nox_super_229_290);
+    else _Class21.__proto__ = __nox_super_229_290;
+  Object.defineProperty(_Class21, 'prototype', { writable: false });
+  return _Class21;
 })(Base))();`,
     modes: [
       {
@@ -17279,10 +16919,7 @@ expect(() => new class extends Base {
 }).toThrow();
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -17327,8 +16964,9 @@ expect(
           configurable: true,
         },
       });
-      if (Object.setPrototypeOf) Object.setPrototypeOf(_Class, __nox_super_33_106);
-      else _Class.__proto__ = __nox_super_33_106;
+      if (__nox_super_33_106 !== null)
+        if (Object.setPrototypeOf) Object.setPrototypeOf(_Class, __nox_super_33_106);
+        else _Class.__proto__ = __nox_super_33_106;
       Object.defineProperty(_Class, 'prototype', { writable: false });
       return _Class;
     })(Base))(),
@@ -17337,12 +16975,12 @@ expect(
   () =>
     new ((__nox_super_137_211 => {
       'use strict';
-      const _Class18 = function _Class18() {
+      const _Class15 = function _Class15() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
         var _this,
           _newtarget = new.target;
         function _super() {
-          _this = _construct(Object.getPrototypeOf(_Class18), arguments, _newtarget || _Class18);
+          _this = _construct(Object.getPrototypeOf(_Class15), arguments, _newtarget || _Class15);
           return _this;
         }
         var _result = function () {
@@ -17362,29 +17000,30 @@ expect(
       };
       if (__nox_super_137_211 !== null && typeof __nox_super_137_211 !== 'function')
         throw new TypeError('Super expression must either be null or a function');
-      _Class18.prototype = Object.create(__nox_super_137_211 && __nox_super_137_211.prototype, {
+      _Class15.prototype = Object.create(__nox_super_137_211 && __nox_super_137_211.prototype, {
         constructor: {
-          value: _Class18,
+          value: _Class15,
           writable: true,
           configurable: true,
         },
       });
-      if (Object.setPrototypeOf) Object.setPrototypeOf(_Class18, __nox_super_137_211);
-      else _Class18.__proto__ = __nox_super_137_211;
-      Object.defineProperty(_Class18, 'prototype', { writable: false });
-      return _Class18;
+      if (__nox_super_137_211 !== null)
+        if (Object.setPrototypeOf) Object.setPrototypeOf(_Class15, __nox_super_137_211);
+        else _Class15.__proto__ = __nox_super_137_211;
+      Object.defineProperty(_Class15, 'prototype', { writable: false });
+      return _Class15;
     })(Base))(),
 ).toThrow();
 expect(
   () =>
     new ((__nox_super_242_325 => {
       'use strict';
-      const _Class21 = function _Class21() {
+      const _Class18 = function _Class18() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
         var _this,
           _newtarget = new.target;
         function _super() {
-          _this = _construct(Object.getPrototypeOf(_Class21), arguments, _newtarget || _Class21);
+          _this = _construct(Object.getPrototypeOf(_Class18), arguments, _newtarget || _Class18);
           return _this;
         }
         var _result = function () {
@@ -17404,29 +17043,30 @@ expect(
       };
       if (__nox_super_242_325 !== null && typeof __nox_super_242_325 !== 'function')
         throw new TypeError('Super expression must either be null or a function');
-      _Class21.prototype = Object.create(__nox_super_242_325 && __nox_super_242_325.prototype, {
+      _Class18.prototype = Object.create(__nox_super_242_325 && __nox_super_242_325.prototype, {
         constructor: {
-          value: _Class21,
+          value: _Class18,
           writable: true,
           configurable: true,
         },
       });
-      if (Object.setPrototypeOf) Object.setPrototypeOf(_Class21, __nox_super_242_325);
-      else _Class21.__proto__ = __nox_super_242_325;
-      Object.defineProperty(_Class21, 'prototype', { writable: false });
-      return _Class21;
+      if (__nox_super_242_325 !== null)
+        if (Object.setPrototypeOf) Object.setPrototypeOf(_Class18, __nox_super_242_325);
+        else _Class18.__proto__ = __nox_super_242_325;
+      Object.defineProperty(_Class18, 'prototype', { writable: false });
+      return _Class18;
     })(Base))(),
 ).toThrow();
 expect(
   () =>
     new ((__nox_super_356_421 => {
       'use strict';
-      const _Class24 = function _Class24() {
+      const _Class21 = function _Class21() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
         var _this,
           _newtarget = new.target;
         function _super() {
-          _this = _construct(Object.getPrototypeOf(_Class24), arguments, _newtarget || _Class24);
+          _this = _construct(Object.getPrototypeOf(_Class21), arguments, _newtarget || _Class21);
           return _this;
         }
         var _result = function () {
@@ -17443,29 +17083,30 @@ expect(
       };
       if (__nox_super_356_421 !== null && typeof __nox_super_356_421 !== 'function')
         throw new TypeError('Super expression must either be null or a function');
-      _Class24.prototype = Object.create(__nox_super_356_421 && __nox_super_356_421.prototype, {
+      _Class21.prototype = Object.create(__nox_super_356_421 && __nox_super_356_421.prototype, {
         constructor: {
-          value: _Class24,
+          value: _Class21,
           writable: true,
           configurable: true,
         },
       });
-      if (Object.setPrototypeOf) Object.setPrototypeOf(_Class24, __nox_super_356_421);
-      else _Class24.__proto__ = __nox_super_356_421;
-      Object.defineProperty(_Class24, 'prototype', { writable: false });
-      return _Class24;
+      if (__nox_super_356_421 !== null)
+        if (Object.setPrototypeOf) Object.setPrototypeOf(_Class21, __nox_super_356_421);
+        else _Class21.__proto__ = __nox_super_356_421;
+      Object.defineProperty(_Class21, 'prototype', { writable: false });
+      return _Class21;
     })(Base))(),
 ).toThrow();
 expect(
   () =>
     new ((__nox_super_452_517 => {
       'use strict';
-      const _Class27 = function _Class27() {
+      const _Class24 = function _Class24() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
         var _this,
           _newtarget = new.target;
         function _super() {
-          _this = _construct(Object.getPrototypeOf(_Class27), arguments, _newtarget || _Class27);
+          _this = _construct(Object.getPrototypeOf(_Class24), arguments, _newtarget || _Class24);
           return _this;
         }
         var _result = function () {
@@ -17482,29 +17123,30 @@ expect(
       };
       if (__nox_super_452_517 !== null && typeof __nox_super_452_517 !== 'function')
         throw new TypeError('Super expression must either be null or a function');
-      _Class27.prototype = Object.create(__nox_super_452_517 && __nox_super_452_517.prototype, {
+      _Class24.prototype = Object.create(__nox_super_452_517 && __nox_super_452_517.prototype, {
         constructor: {
-          value: _Class27,
+          value: _Class24,
           writable: true,
           configurable: true,
         },
       });
-      if (Object.setPrototypeOf) Object.setPrototypeOf(_Class27, __nox_super_452_517);
-      else _Class27.__proto__ = __nox_super_452_517;
-      Object.defineProperty(_Class27, 'prototype', { writable: false });
-      return _Class27;
+      if (__nox_super_452_517 !== null)
+        if (Object.setPrototypeOf) Object.setPrototypeOf(_Class24, __nox_super_452_517);
+        else _Class24.__proto__ = __nox_super_452_517;
+      Object.defineProperty(_Class24, 'prototype', { writable: false });
+      return _Class24;
     })(Base))(),
 ).toThrow();
 expect(
   () =>
     new ((__nox_super_548_614 => {
       'use strict';
-      const _Class30 = function _Class30() {
+      const _Class27 = function _Class27() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
         var _this,
           _newtarget = new.target;
         function _super() {
-          _this = _construct(Object.getPrototypeOf(_Class30), arguments, _newtarget || _Class30);
+          _this = _construct(Object.getPrototypeOf(_Class27), arguments, _newtarget || _Class27);
           return _this;
         }
         var _result = function () {
@@ -17521,29 +17163,30 @@ expect(
       };
       if (__nox_super_548_614 !== null && typeof __nox_super_548_614 !== 'function')
         throw new TypeError('Super expression must either be null or a function');
-      _Class30.prototype = Object.create(__nox_super_548_614 && __nox_super_548_614.prototype, {
+      _Class27.prototype = Object.create(__nox_super_548_614 && __nox_super_548_614.prototype, {
         constructor: {
-          value: _Class30,
+          value: _Class27,
           writable: true,
           configurable: true,
         },
       });
-      if (Object.setPrototypeOf) Object.setPrototypeOf(_Class30, __nox_super_548_614);
-      else _Class30.__proto__ = __nox_super_548_614;
-      Object.defineProperty(_Class30, 'prototype', { writable: false });
-      return _Class30;
+      if (__nox_super_548_614 !== null)
+        if (Object.setPrototypeOf) Object.setPrototypeOf(_Class27, __nox_super_548_614);
+        else _Class27.__proto__ = __nox_super_548_614;
+      Object.defineProperty(_Class27, 'prototype', { writable: false });
+      return _Class27;
     })(Base))(),
 ).toThrow();
 expect(
   () =>
     new ((__nox_super_645_710 => {
       'use strict';
-      const _Class33 = function _Class33() {
+      const _Class30 = function _Class30() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
         var _this,
           _newtarget = new.target;
         function _super() {
-          _this = _construct(Object.getPrototypeOf(_Class33), arguments, _newtarget || _Class33);
+          _this = _construct(Object.getPrototypeOf(_Class30), arguments, _newtarget || _Class30);
           return _this;
         }
         var _result = function () {
@@ -17560,29 +17203,30 @@ expect(
       };
       if (__nox_super_645_710 !== null && typeof __nox_super_645_710 !== 'function')
         throw new TypeError('Super expression must either be null or a function');
-      _Class33.prototype = Object.create(__nox_super_645_710 && __nox_super_645_710.prototype, {
+      _Class30.prototype = Object.create(__nox_super_645_710 && __nox_super_645_710.prototype, {
         constructor: {
-          value: _Class33,
+          value: _Class30,
           writable: true,
           configurable: true,
         },
       });
-      if (Object.setPrototypeOf) Object.setPrototypeOf(_Class33, __nox_super_645_710);
-      else _Class33.__proto__ = __nox_super_645_710;
-      Object.defineProperty(_Class33, 'prototype', { writable: false });
-      return _Class33;
+      if (__nox_super_645_710 !== null)
+        if (Object.setPrototypeOf) Object.setPrototypeOf(_Class30, __nox_super_645_710);
+        else _Class30.__proto__ = __nox_super_645_710;
+      Object.defineProperty(_Class30, 'prototype', { writable: false });
+      return _Class30;
     })(Base))(),
 ).toThrow();
 expect(
   () =>
     new ((__nox_super_742_807 => {
       'use strict';
-      const _Class36 = function _Class36() {
+      const _Class33 = function _Class33() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
         var _this,
           _newtarget = new.target;
         function _super() {
-          _this = _construct(Object.getPrototypeOf(_Class36), arguments, _newtarget || _Class36);
+          _this = _construct(Object.getPrototypeOf(_Class33), arguments, _newtarget || _Class33);
           return _this;
         }
         var _result = function () {
@@ -17599,17 +17243,18 @@ expect(
       };
       if (__nox_super_742_807 !== null && typeof __nox_super_742_807 !== 'function')
         throw new TypeError('Super expression must either be null or a function');
-      _Class36.prototype = Object.create(__nox_super_742_807 && __nox_super_742_807.prototype, {
+      _Class33.prototype = Object.create(__nox_super_742_807 && __nox_super_742_807.prototype, {
         constructor: {
-          value: _Class36,
+          value: _Class33,
           writable: true,
           configurable: true,
         },
       });
-      if (Object.setPrototypeOf) Object.setPrototypeOf(_Class36, __nox_super_742_807);
-      else _Class36.__proto__ = __nox_super_742_807;
-      Object.defineProperty(_Class36, 'prototype', { writable: false });
-      return _Class36;
+      if (__nox_super_742_807 !== null)
+        if (Object.setPrototypeOf) Object.setPrototypeOf(_Class33, __nox_super_742_807);
+        else _Class33.__proto__ = __nox_super_742_807;
+      Object.defineProperty(_Class33, 'prototype', { writable: false });
+      return _Class33;
     })(Base))(),
 ).toThrow();`,
     modes: [
@@ -17682,10 +17327,7 @@ expect(() => new class extends Base {
 }).toThrow();
 `,
     filename: 'input.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Base = (() => {
   'use strict';
   const Base = function Base() {
@@ -17730,8 +17372,9 @@ expect(
           configurable: true,
         },
       });
-      if (Object.setPrototypeOf) Object.setPrototypeOf(_Class, __nox_super_33_106);
-      else _Class.__proto__ = __nox_super_33_106;
+      if (__nox_super_33_106 !== null)
+        if (Object.setPrototypeOf) Object.setPrototypeOf(_Class, __nox_super_33_106);
+        else _Class.__proto__ = __nox_super_33_106;
       Object.defineProperty(_Class, 'prototype', { writable: false });
       return _Class;
     })(Base))(),
@@ -17740,12 +17383,12 @@ expect(
   () =>
     new ((__nox_super_137_211 => {
       'use strict';
-      const _Class18 = function _Class18() {
+      const _Class15 = function _Class15() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
         var _this,
           _newtarget = new.target;
         function _super() {
-          _this = _construct(Object.getPrototypeOf(_Class18), arguments, _newtarget || _Class18);
+          _this = _construct(Object.getPrototypeOf(_Class15), arguments, _newtarget || _Class15);
           return _this;
         }
         var _result = function () {
@@ -17765,29 +17408,30 @@ expect(
       };
       if (__nox_super_137_211 !== null && typeof __nox_super_137_211 !== 'function')
         throw new TypeError('Super expression must either be null or a function');
-      _Class18.prototype = Object.create(__nox_super_137_211 && __nox_super_137_211.prototype, {
+      _Class15.prototype = Object.create(__nox_super_137_211 && __nox_super_137_211.prototype, {
         constructor: {
-          value: _Class18,
+          value: _Class15,
           writable: true,
           configurable: true,
         },
       });
-      if (Object.setPrototypeOf) Object.setPrototypeOf(_Class18, __nox_super_137_211);
-      else _Class18.__proto__ = __nox_super_137_211;
-      Object.defineProperty(_Class18, 'prototype', { writable: false });
-      return _Class18;
+      if (__nox_super_137_211 !== null)
+        if (Object.setPrototypeOf) Object.setPrototypeOf(_Class15, __nox_super_137_211);
+        else _Class15.__proto__ = __nox_super_137_211;
+      Object.defineProperty(_Class15, 'prototype', { writable: false });
+      return _Class15;
     })(Base))(),
 ).toThrow();
 expect(
   () =>
     new ((__nox_super_242_325 => {
       'use strict';
-      const _Class21 = function _Class21() {
+      const _Class18 = function _Class18() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
         var _this,
           _newtarget = new.target;
         function _super() {
-          _this = _construct(Object.getPrototypeOf(_Class21), arguments, _newtarget || _Class21);
+          _this = _construct(Object.getPrototypeOf(_Class18), arguments, _newtarget || _Class18);
           return _this;
         }
         var _result = function () {
@@ -17807,29 +17451,30 @@ expect(
       };
       if (__nox_super_242_325 !== null && typeof __nox_super_242_325 !== 'function')
         throw new TypeError('Super expression must either be null or a function');
-      _Class21.prototype = Object.create(__nox_super_242_325 && __nox_super_242_325.prototype, {
+      _Class18.prototype = Object.create(__nox_super_242_325 && __nox_super_242_325.prototype, {
         constructor: {
-          value: _Class21,
+          value: _Class18,
           writable: true,
           configurable: true,
         },
       });
-      if (Object.setPrototypeOf) Object.setPrototypeOf(_Class21, __nox_super_242_325);
-      else _Class21.__proto__ = __nox_super_242_325;
-      Object.defineProperty(_Class21, 'prototype', { writable: false });
-      return _Class21;
+      if (__nox_super_242_325 !== null)
+        if (Object.setPrototypeOf) Object.setPrototypeOf(_Class18, __nox_super_242_325);
+        else _Class18.__proto__ = __nox_super_242_325;
+      Object.defineProperty(_Class18, 'prototype', { writable: false });
+      return _Class18;
     })(Base))(),
 ).toThrow();
 expect(
   () =>
     new ((__nox_super_356_421 => {
       'use strict';
-      const _Class24 = function _Class24() {
+      const _Class21 = function _Class21() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
         var _this,
           _newtarget = new.target;
         function _super() {
-          _this = _construct(Object.getPrototypeOf(_Class24), arguments, _newtarget || _Class24);
+          _this = _construct(Object.getPrototypeOf(_Class21), arguments, _newtarget || _Class21);
           return _this;
         }
         var _result = function () {
@@ -17846,29 +17491,30 @@ expect(
       };
       if (__nox_super_356_421 !== null && typeof __nox_super_356_421 !== 'function')
         throw new TypeError('Super expression must either be null or a function');
-      _Class24.prototype = Object.create(__nox_super_356_421 && __nox_super_356_421.prototype, {
+      _Class21.prototype = Object.create(__nox_super_356_421 && __nox_super_356_421.prototype, {
         constructor: {
-          value: _Class24,
+          value: _Class21,
           writable: true,
           configurable: true,
         },
       });
-      if (Object.setPrototypeOf) Object.setPrototypeOf(_Class24, __nox_super_356_421);
-      else _Class24.__proto__ = __nox_super_356_421;
-      Object.defineProperty(_Class24, 'prototype', { writable: false });
-      return _Class24;
+      if (__nox_super_356_421 !== null)
+        if (Object.setPrototypeOf) Object.setPrototypeOf(_Class21, __nox_super_356_421);
+        else _Class21.__proto__ = __nox_super_356_421;
+      Object.defineProperty(_Class21, 'prototype', { writable: false });
+      return _Class21;
     })(Base))(),
 ).toThrow();
 expect(
   () =>
     new ((__nox_super_452_517 => {
       'use strict';
-      const _Class27 = function _Class27() {
+      const _Class24 = function _Class24() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
         var _this,
           _newtarget = new.target;
         function _super() {
-          _this = _construct(Object.getPrototypeOf(_Class27), arguments, _newtarget || _Class27);
+          _this = _construct(Object.getPrototypeOf(_Class24), arguments, _newtarget || _Class24);
           return _this;
         }
         var _result = function () {
@@ -17885,29 +17531,30 @@ expect(
       };
       if (__nox_super_452_517 !== null && typeof __nox_super_452_517 !== 'function')
         throw new TypeError('Super expression must either be null or a function');
-      _Class27.prototype = Object.create(__nox_super_452_517 && __nox_super_452_517.prototype, {
+      _Class24.prototype = Object.create(__nox_super_452_517 && __nox_super_452_517.prototype, {
         constructor: {
-          value: _Class27,
+          value: _Class24,
           writable: true,
           configurable: true,
         },
       });
-      if (Object.setPrototypeOf) Object.setPrototypeOf(_Class27, __nox_super_452_517);
-      else _Class27.__proto__ = __nox_super_452_517;
-      Object.defineProperty(_Class27, 'prototype', { writable: false });
-      return _Class27;
+      if (__nox_super_452_517 !== null)
+        if (Object.setPrototypeOf) Object.setPrototypeOf(_Class24, __nox_super_452_517);
+        else _Class24.__proto__ = __nox_super_452_517;
+      Object.defineProperty(_Class24, 'prototype', { writable: false });
+      return _Class24;
     })(Base))(),
 ).toThrow();
 expect(
   () =>
     new ((__nox_super_548_614 => {
       'use strict';
-      const _Class30 = function _Class30() {
+      const _Class27 = function _Class27() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
         var _this,
           _newtarget = new.target;
         function _super() {
-          _this = _construct(Object.getPrototypeOf(_Class30), arguments, _newtarget || _Class30);
+          _this = _construct(Object.getPrototypeOf(_Class27), arguments, _newtarget || _Class27);
           return _this;
         }
         var _result = function () {
@@ -17924,29 +17571,30 @@ expect(
       };
       if (__nox_super_548_614 !== null && typeof __nox_super_548_614 !== 'function')
         throw new TypeError('Super expression must either be null or a function');
-      _Class30.prototype = Object.create(__nox_super_548_614 && __nox_super_548_614.prototype, {
+      _Class27.prototype = Object.create(__nox_super_548_614 && __nox_super_548_614.prototype, {
         constructor: {
-          value: _Class30,
+          value: _Class27,
           writable: true,
           configurable: true,
         },
       });
-      if (Object.setPrototypeOf) Object.setPrototypeOf(_Class30, __nox_super_548_614);
-      else _Class30.__proto__ = __nox_super_548_614;
-      Object.defineProperty(_Class30, 'prototype', { writable: false });
-      return _Class30;
+      if (__nox_super_548_614 !== null)
+        if (Object.setPrototypeOf) Object.setPrototypeOf(_Class27, __nox_super_548_614);
+        else _Class27.__proto__ = __nox_super_548_614;
+      Object.defineProperty(_Class27, 'prototype', { writable: false });
+      return _Class27;
     })(Base))(),
 ).toThrow();
 expect(
   () =>
     new ((__nox_super_645_710 => {
       'use strict';
-      const _Class33 = function _Class33() {
+      const _Class30 = function _Class30() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
         var _this,
           _newtarget = new.target;
         function _super() {
-          _this = _construct(Object.getPrototypeOf(_Class33), arguments, _newtarget || _Class33);
+          _this = _construct(Object.getPrototypeOf(_Class30), arguments, _newtarget || _Class30);
           return _this;
         }
         var _result = function () {
@@ -17963,29 +17611,30 @@ expect(
       };
       if (__nox_super_645_710 !== null && typeof __nox_super_645_710 !== 'function')
         throw new TypeError('Super expression must either be null or a function');
-      _Class33.prototype = Object.create(__nox_super_645_710 && __nox_super_645_710.prototype, {
+      _Class30.prototype = Object.create(__nox_super_645_710 && __nox_super_645_710.prototype, {
         constructor: {
-          value: _Class33,
+          value: _Class30,
           writable: true,
           configurable: true,
         },
       });
-      if (Object.setPrototypeOf) Object.setPrototypeOf(_Class33, __nox_super_645_710);
-      else _Class33.__proto__ = __nox_super_645_710;
-      Object.defineProperty(_Class33, 'prototype', { writable: false });
-      return _Class33;
+      if (__nox_super_645_710 !== null)
+        if (Object.setPrototypeOf) Object.setPrototypeOf(_Class30, __nox_super_645_710);
+        else _Class30.__proto__ = __nox_super_645_710;
+      Object.defineProperty(_Class30, 'prototype', { writable: false });
+      return _Class30;
     })(Base))(),
 ).toThrow();
 expect(
   () =>
     new ((__nox_super_742_807 => {
       'use strict';
-      const _Class36 = function _Class36() {
+      const _Class33 = function _Class33() {
         if (!new.target) throw new TypeError('Cannot call a class as a function');
         var _this,
           _newtarget = new.target;
         function _super() {
-          _this = _construct(Object.getPrototypeOf(_Class36), arguments, _newtarget || _Class36);
+          _this = _construct(Object.getPrototypeOf(_Class33), arguments, _newtarget || _Class33);
           return _this;
         }
         var _result = function () {
@@ -18002,17 +17651,18 @@ expect(
       };
       if (__nox_super_742_807 !== null && typeof __nox_super_742_807 !== 'function')
         throw new TypeError('Super expression must either be null or a function');
-      _Class36.prototype = Object.create(__nox_super_742_807 && __nox_super_742_807.prototype, {
+      _Class33.prototype = Object.create(__nox_super_742_807 && __nox_super_742_807.prototype, {
         constructor: {
-          value: _Class36,
+          value: _Class33,
           writable: true,
           configurable: true,
         },
       });
-      if (Object.setPrototypeOf) Object.setPrototypeOf(_Class36, __nox_super_742_807);
-      else _Class36.__proto__ = __nox_super_742_807;
-      Object.defineProperty(_Class36, 'prototype', { writable: false });
-      return _Class36;
+      if (__nox_super_742_807 !== null)
+        if (Object.setPrototypeOf) Object.setPrototypeOf(_Class33, __nox_super_742_807);
+        else _Class33.__proto__ = __nox_super_742_807;
+      Object.defineProperty(_Class33, 'prototype', { writable: false });
+      return _Class33;
     })(Base))(),
 ).toThrow();`,
     modes: [
@@ -18050,10 +17700,7 @@ expect(A_called).toBe(false);
 expect(X_called).toBe(true);
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 var A_called = false;
 var X_called = false;
 let A = (() => {
@@ -18090,8 +17737,9 @@ let B = (__nox_super_137_157 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(B, __nox_super_137_157);
-  else B.__proto__ = __nox_super_137_157;
+  if (__nox_super_137_157 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(B, __nox_super_137_157);
+    else B.__proto__ = __nox_super_137_157;
   Object.defineProperty(B, 'prototype', { writable: false });
   return B;
 })(A);
@@ -18139,10 +17787,7 @@ function _construct(t, e, r) {
   return _construct2.construct(t, e, r);
 }
 _construct.assert = _construct2.assertThisInitialized;
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _get = require('@babel/runtime/helpers/get');
 let Bar = (() => {
   'use strict';
   const Bar = function Bar() {
@@ -18185,8 +17830,9 @@ let Foo = (__nox_super_14_85 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_85);
-  else Foo.__proto__ = __nox_super_14_85;
+  if (__nox_super_14_85 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_85);
+    else Foo.__proto__ = __nox_super_14_85;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);
@@ -18224,10 +17870,7 @@ function _construct(t, e, r) {
   return _construct2.construct(t, e, r);
 }
 _construct.assert = _construct2.assertThisInitialized;
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _get = require('@babel/runtime/helpers/get');
 let Foo = (__nox_super_0_71 => {
   'use strict';
   const Foo = function Foo() {
@@ -18262,8 +17905,9 @@ let Foo = (__nox_super_0_71 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_71);
-  else Foo.__proto__ = __nox_super_0_71;
+  if (__nox_super_0_71 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_71);
+    else Foo.__proto__ = __nox_super_0_71;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,
@@ -18305,10 +17949,7 @@ function _construct(t, e, r) {
   return _construct2.construct(t, e, r);
 }
 _construct.assert = _construct2.assertThisInitialized;
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _get = require('@babel/runtime/helpers/get');
 let Bar = (() => {
   'use strict';
   const Bar = function Bar() {
@@ -18342,8 +17983,9 @@ let Foo = (__nox_super_14_91 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_91);
-  else Foo.__proto__ = __nox_super_14_91;
+  if (__nox_super_14_91 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_91);
+    else Foo.__proto__ = __nox_super_14_91;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);
@@ -18382,10 +18024,7 @@ function _construct(t, e, r) {
   return _construct2.construct(t, e, r);
 }
 _construct.assert = _construct2.assertThisInitialized;
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _get = require('@babel/runtime/helpers/get');
 let Foo = (__nox_super_0_77 => {
   'use strict';
   const Foo = function Foo() {
@@ -18411,8 +18050,9 @@ let Foo = (__nox_super_0_77 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_77);
-  else Foo.__proto__ = __nox_super_0_77;
+  if (__nox_super_0_77 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_77);
+    else Foo.__proto__ = __nox_super_0_77;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,
@@ -18457,10 +18097,7 @@ function _construct(t, e, r) {
   return _construct2.construct(t, e, r);
 }
 _construct.assert = _construct2.assertThisInitialized;
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _get = require('@babel/runtime/helpers/get');
 let Bar = (() => {
   'use strict';
   const Bar = function Bar() {
@@ -18510,8 +18147,9 @@ let Foo = (__nox_super_27_129 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_27_129);
-  else Foo.__proto__ = __nox_super_27_129;
+  if (__nox_super_27_129 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_27_129);
+    else Foo.__proto__ = __nox_super_27_129;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);
@@ -18551,10 +18189,7 @@ function _construct(t, e, r) {
   return _construct2.construct(t, e, r);
 }
 _construct.assert = _construct2.assertThisInitialized;
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _get = require('@babel/runtime/helpers/get');
 let Foo = (__nox_super_0_108 => {
   'use strict';
   const Foo = function Foo() {
@@ -18584,8 +18219,9 @@ let Foo = (__nox_super_0_108 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_108);
-  else Foo.__proto__ = __nox_super_0_108;
+  if (__nox_super_0_108 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_108);
+    else Foo.__proto__ = __nox_super_0_108;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,
@@ -18630,10 +18266,7 @@ function _construct(t, e, r) {
   return _construct2.construct(t, e, r);
 }
 _construct.assert = _construct2.assertThisInitialized;
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _get = require('@babel/runtime/helpers/get');
 let Bar = (() => {
   'use strict';
   const Bar = function Bar() {
@@ -18684,8 +18317,9 @@ let Foo = (__nox_super_27_129 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_27_129);
-  else Foo.__proto__ = __nox_super_27_129;
+  if (__nox_super_27_129 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_27_129);
+    else Foo.__proto__ = __nox_super_27_129;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);
@@ -18724,10 +18358,7 @@ function _construct(t, e, r) {
   return _construct2.construct(t, e, r);
 }
 _construct.assert = _construct2.assertThisInitialized;
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _get = require('@babel/runtime/helpers/get');
 let Foo = (__nox_super_0_102 => {
   'use strict';
   const Foo = function Foo() {
@@ -18756,8 +18387,9 @@ let Foo = (__nox_super_0_102 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_102);
-  else Foo.__proto__ = __nox_super_0_102;
+  if (__nox_super_0_102 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_102);
+    else Foo.__proto__ = __nox_super_0_102;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,
@@ -18800,10 +18432,7 @@ function _construct(t, e, r) {
   return _construct2.construct(t, e, r);
 }
 _construct.assert = _construct2.assertThisInitialized;
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _get = require('@babel/runtime/helpers/get');
 let Bar = (() => {
   'use strict';
   const Bar = function Bar() {
@@ -18852,8 +18481,9 @@ let Foo = (__nox_super_27_120 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_27_120);
-  else Foo.__proto__ = __nox_super_27_120;
+  if (__nox_super_27_120 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_27_120);
+    else Foo.__proto__ = __nox_super_27_120;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);
@@ -18892,10 +18522,7 @@ function _construct(t, e, r) {
   return _construct2.construct(t, e, r);
 }
 _construct.assert = _construct2.assertThisInitialized;
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _get = require('@babel/runtime/helpers/get');
 let Foo = (__nox_super_0_93 => {
   'use strict';
   const Foo = function Foo() {
@@ -18922,8 +18549,9 @@ let Foo = (__nox_super_0_93 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_93);
-  else Foo.__proto__ = __nox_super_0_93;
+  if (__nox_super_0_93 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_93);
+    else Foo.__proto__ = __nox_super_0_93;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,
@@ -18973,10 +18601,7 @@ function _construct(t, e, r) {
   return _construct2.construct(t, e, r);
 }
 _construct.assert = _construct2.assertThisInitialized;
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _get = require('@babel/runtime/helpers/get');
 let called = false;
 let A = (() => {
   'use strict';
@@ -19031,8 +18656,9 @@ let B = (__nox_super_72_139 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(B, __nox_super_72_139);
-  else B.__proto__ = __nox_super_72_139;
+  if (__nox_super_72_139 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(B, __nox_super_72_139);
+    else B.__proto__ = __nox_super_72_139;
   Object.defineProperty(B, 'prototype', { writable: false });
   return B;
 })(A);
@@ -19073,10 +18699,7 @@ function _construct(t, e, r) {
   return _construct2.construct(t, e, r);
 }
 _construct.assert = _construct2.assertThisInitialized;
-var _get2 = { get: require('@babel/runtime/helpers/get') };
-function _get(e, t, r) {
-  return _get2.get(e, t, r);
-}
+var _get = require('@babel/runtime/helpers/get');
 let Foo = (__nox_super_0_76 => {
   'use strict';
   const Foo = function Foo() {
@@ -19110,8 +18733,9 @@ let Foo = (__nox_super_0_76 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_76);
-  else Foo.__proto__ = __nox_super_0_76;
+  if (__nox_super_0_76 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_76);
+    else Foo.__proto__ = __nox_super_0_76;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,
@@ -19157,10 +18781,7 @@ expect(()=>{
 }).toThrow("err");
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 // test262/test/language/expressions/super/call-spread-err-sngl-err-itr-get-get.js
 var iter = {};
 Object.defineProperty(iter, Symbol.iterator, {
@@ -19205,8 +18826,9 @@ let Test262ChildClass = (__nox_super_252_348 => {
       },
     },
   );
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Test262ChildClass, __nox_super_252_348);
-  else Test262ChildClass.__proto__ = __nox_super_252_348;
+  if (__nox_super_252_348 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Test262ChildClass, __nox_super_252_348);
+    else Test262ChildClass.__proto__ = __nox_super_252_348;
   Object.defineProperty(Test262ChildClass, 'prototype', { writable: false });
   return Test262ChildClass;
 })(Test262ParentClass);
@@ -19242,10 +18864,7 @@ class Foo extends Bar {
 expect(() => new Foo()).toThrow("this hasn't been initialised");
 `,
     filename: 'exec.js',
-    output: `var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _construct = require('@babel/runtime/helpers/construct');
 let Bar = (() => {
   'use strict';
   const Bar = function Bar() {
@@ -19276,8 +18895,9 @@ let Foo = (__nox_super_14_78 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_78);
-  else Foo.__proto__ = __nox_super_14_78;
+  if (__nox_super_14_78 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_78);
+    else Foo.__proto__ = __nox_super_14_78;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);
@@ -19353,8 +18973,9 @@ let Foo = (__nox_super_14_111 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_111);
-  else Foo.__proto__ = __nox_super_14_111;
+  if (__nox_super_14_111 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_111);
+    else Foo.__proto__ = __nox_super_14_111;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);
@@ -19418,8 +19039,9 @@ let Foo = (__nox_super_0_97 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_97);
-  else Foo.__proto__ = __nox_super_0_97;
+  if (__nox_super_0_97 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_97);
+    else Foo.__proto__ = __nox_super_0_97;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,
@@ -19495,8 +19117,9 @@ let Foo = (__nox_super_14_111 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_111);
-  else Foo.__proto__ = __nox_super_14_111;
+  if (__nox_super_14_111 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_111);
+    else Foo.__proto__ = __nox_super_14_111;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);
@@ -19561,8 +19184,9 @@ let Foo = (__nox_super_0_97 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_97);
-  else Foo.__proto__ = __nox_super_0_97;
+  if (__nox_super_0_97 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_97);
+    else Foo.__proto__ = __nox_super_0_97;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,
@@ -19642,8 +19266,9 @@ let Foo = (__nox_super_14_76 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_76);
-  else Foo.__proto__ = __nox_super_14_76;
+  if (__nox_super_14_76 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_76);
+    else Foo.__proto__ = __nox_super_14_76;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);
@@ -19712,8 +19337,9 @@ let Foo = (__nox_super_0_62 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_62);
-  else Foo.__proto__ = __nox_super_0_62;
+  if (__nox_super_0_62 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_62);
+    else Foo.__proto__ = __nox_super_0_62;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,
@@ -19786,8 +19412,9 @@ let Foo = (__nox_super_14_96 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_96);
-  else Foo.__proto__ = __nox_super_14_96;
+  if (__nox_super_14_96 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_14_96);
+    else Foo.__proto__ = __nox_super_14_96;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);
@@ -19849,8 +19476,9 @@ let Foo = (__nox_super_0_82 => {
       configurable: true,
     },
   });
-  if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_82);
-  else Foo.__proto__ = __nox_super_0_82;
+  if (__nox_super_0_82 !== null)
+    if (Object.setPrototypeOf) Object.setPrototypeOf(Foo, __nox_super_0_82);
+    else Foo.__proto__ = __nox_super_0_82;
   Object.defineProperty(Foo, 'prototype', { writable: false });
   return Foo;
 })(Bar);`,

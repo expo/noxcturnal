@@ -83,6 +83,7 @@ pub struct SemanticBuilder<'a> {
     current_reference_flags: ReferenceFlags,
     /// Nesting depth of TypeScript ambient contexts.
     ambient_depth: u32,
+    has_with_statement: bool,
     /// Symbols that have been hoisted out of a scope (e.g. `var` declarations hoisted to
     /// the enclosing function scope, or Annex B function declarations hoisted to the var scope).
     /// Keyed by the `(original scope, name)` the symbol was declared in, so that future
@@ -150,6 +151,7 @@ impl<'a> SemanticBuilder<'a> {
             errors: RefCell::new(Diagnostics::new()),
             current_reference_flags: ReferenceFlags::empty(),
             ambient_depth: 0,
+            has_with_statement: false,
             current_scope_id,
             module_instance_state_cache: FxHashMap::default(),
             node_store: AstNodeStore::default(),
@@ -379,6 +381,7 @@ impl<'a> SemanticBuilder<'a> {
             irregular_whitespaces: [].into(),
             nodes: self.node_store.into_nodes(),
             node_count,
+            has_with_statement: self.has_with_statement,
             scoping: self.scoping,
             classes: self.class_table_builder.build(),
             #[cfg(feature = "jsdoc")]
@@ -2057,6 +2060,7 @@ impl<'a> Visit<'a> for SemanticBuilder<'a> {
     }
 
     fn visit_with_statement(&mut self, stmt: &WithStatement<'a>) {
+        self.has_with_statement = true;
         let kind = AstKind::WithStatement(self.alloc(stmt));
         self.enter_node(kind);
         control_flow!(self, |cfg| cfg.enter_statement(self.node_store.current_node_id));

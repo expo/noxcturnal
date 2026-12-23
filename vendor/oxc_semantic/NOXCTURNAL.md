@@ -25,3 +25,9 @@ and value `require` aliases and their semantic binding spaces.
 `src/builder.rs`: recognize parenthesized direct `eval` callees when marking dynamic
 scope environments. This matches the optimizer's existing direct-eval guards;
 eval strings remain outside syntax-lowering guarantees and are never rewritten.
+
+`src/builder.rs` and `src/lib.rs` record whether analysis visited a `with`
+statement, even without the full node store. Preflight skips scope ancestry
+checks when this flag is false. A positive result still requires checking
+the individual scope, since siblings and the object expression are outside
+the dynamic environment.

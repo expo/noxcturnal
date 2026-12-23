@@ -81,8 +81,8 @@ function _objectDestructuringEmpty(t) {
   const _obj = _objectDestructuringEmpty({ a: 1 }),
     _value = _obj.a,
     a = _value === void 0 ? 10 : _value,
-    _value12 = _obj.b,
-    b = _value12 === void 0 ? 20 : _value12;
+    _value11 = _obj.b,
+    b = _value11 === void 0 ? 20 : _value11;
   expect(a).toBe(1);
   expect(b).toBe(20);
 };`,
@@ -107,8 +107,8 @@ function _objectDestructuringEmpty(t) {
     }),
     _value = _obj.a,
     a = _value === void 0 ? 10 : _value,
-    _value13 = _obj.b,
-    b = _value13 === void 0 ? 20 : _value13;
+    _value12 = _obj.b,
+    b = _value12 === void 0 ? 20 : _value12;
   expect(a).toBe(null);
   expect(b).toBe(20);
 };`,
@@ -130,8 +130,8 @@ function _objectDestructuringEmpty(t) {
   const _obj = _objectDestructuringEmpty({ a: 1 }),
     _value = _obj.a,
     x = _value === void 0 ? 10 : _value,
-    _value12 = _obj.b,
-    y = _value12 === void 0 ? 20 : _value12;
+    _value11 = _obj.b,
+    y = _value11 === void 0 ? 20 : _value11;
   expect(x).toBe(1);
   expect(y).toBe(20);
 };`,
@@ -184,8 +184,8 @@ function _objectDestructuringEmpty(t) {
   const _obj = _objectDestructuringEmpty(obj),
     _key = keyFn(),
     first = _obj[_key],
-    _key15 = keyFn(),
-    second = _obj[_key15];
+    _key14 = keyFn(),
+    second = _obj[_key14];
   expect(first).toBe('a');
   expect(second).toBe('b');
   expect(counter).toBe(2);
@@ -204,16 +204,7 @@ function _objectDestructuringEmpty(t) {
 function _objectDestructuringEmpty(t) {
   return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
 }
-var _objectWithoutProperties2 = {
-  objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
-  objectWithoutProperties: require('@babel/runtime/helpers/objectWithoutProperties'),
-};
-function _objectWithoutProperties(t, e) {
-  return (
-    _objectWithoutProperties2.objectDestructuringEmpty(t),
-    _objectWithoutProperties2.objectWithoutProperties(t, e)
-  );
-}
+var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProperties');
 () => {
   const _obj = _objectDestructuringEmpty({
       a: 1,
@@ -245,16 +236,7 @@ function _objectWithoutProperties(t, e) {
 function _objectDestructuringEmpty(t) {
   return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
 }
-var _objectWithoutProperties2 = {
-  objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
-  objectWithoutProperties: require('@babel/runtime/helpers/objectWithoutProperties'),
-};
-function _objectWithoutProperties(t, e) {
-  return (
-    _objectWithoutProperties2.objectDestructuringEmpty(t),
-    _objectWithoutProperties2.objectWithoutProperties(t, e)
-  );
-}
+var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProperties');
 () => {
   const _obj = _objectDestructuringEmpty({
       x: 1,
@@ -289,16 +271,7 @@ function _objectWithoutProperties(t, e) {
 function _objectDestructuringEmpty(t) {
   return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
 }
-var _objectWithoutProperties2 = {
-  objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
-  objectWithoutProperties: require('@babel/runtime/helpers/objectWithoutProperties'),
-};
-function _objectWithoutProperties(t, e) {
-  return (
-    _objectWithoutProperties2.objectDestructuringEmpty(t),
-    _objectWithoutProperties2.objectWithoutProperties(t, e)
-  );
-}
+var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProperties');
 () => {
   const _obj = _objectDestructuringEmpty({
       a: 1,
@@ -328,8 +301,8 @@ function _objectDestructuringEmpty(t) {
 }
 () => {
   const _obj = _objectDestructuringEmpty({ a: { b: 42 } }),
-    _obj10 = _objectDestructuringEmpty(_obj.a),
-    b = _obj10.b;
+    _obj9 = _objectDestructuringEmpty(_obj.a),
+    b = _obj9.b;
   expect(b).toBe(42);
 };`,
   },
@@ -349,8 +322,8 @@ function _objectDestructuringEmpty(t) {
 }
 () => {
   const _obj = _objectDestructuringEmpty({ a: {} }),
-    _obj10 = _objectDestructuringEmpty(_obj.a),
-    _value = _obj10.b,
+    _obj9 = _objectDestructuringEmpty(_obj.a),
+    _value = _obj9.b,
     b = _value === void 0 ? 99 : _value;
   expect(b).toBe(99);
 };`,
@@ -430,11 +403,11 @@ function _objectDestructuringEmpty(t) {
 () => {
   const _obj = _objectDestructuringEmpty({}),
     _value = _obj.a,
-    _obj11 = _objectDestructuringEmpty(_value === void 0 ? {} : _value),
-    _value12 = _obj11.b,
-    _obj13 = _objectDestructuringEmpty(_value12 === void 0 ? {} : _value12),
-    _value14 = _obj13.c,
-    c = _value14 === void 0 ? 3 : _value14;
+    _obj10 = _objectDestructuringEmpty(_value === void 0 ? {} : _value),
+    _value11 = _obj10.b,
+    _obj12 = _objectDestructuringEmpty(_value11 === void 0 ? {} : _value11),
+    _value13 = _obj12.c,
+    c = _value13 === void 0 ? 3 : _value13;
   expect(c).toBe(3);
 };`,
   },
@@ -455,16 +428,7 @@ function _objectDestructuringEmpty(t) {
 function _objectDestructuringEmpty(t) {
   return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
 }
-var _objectWithoutProperties2 = {
-  objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
-  objectWithoutProperties: require('@babel/runtime/helpers/objectWithoutProperties'),
-};
-function _objectWithoutProperties(t, e) {
-  return (
-    _objectWithoutProperties2.objectDestructuringEmpty(t),
-    _objectWithoutProperties2.objectWithoutProperties(t, e)
-  );
-}
+var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProperties');
 () => {
   function Parent() {}
   Parent.prototype.inherited = true;
@@ -495,20 +459,8 @@ function _objectWithoutProperties(t, e) {
 function _objectDestructuringEmpty(t) {
   return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
 }
-var _objectWithoutProperties2 = {
-  objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
-  objectWithoutProperties: require('@babel/runtime/helpers/objectWithoutProperties'),
-};
-function _objectWithoutProperties(t, e) {
-  return (
-    _objectWithoutProperties2.objectDestructuringEmpty(t),
-    _objectWithoutProperties2.objectWithoutProperties(t, e)
-  );
-}
-var _toPropertyKey2 = require('@babel/runtime/helpers/toPropertyKey');
-function _toPropertyKey(value) {
-  return _toPropertyKey2(value);
-}
+var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProperties');
+var _toPropertyKey = require('@babel/runtime/helpers/toPropertyKey');
 () => {
   const foo = {
     1: 'a',
@@ -539,20 +491,8 @@ function _toPropertyKey(value) {
 function _objectDestructuringEmpty(t) {
   return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
 }
-var _objectWithoutProperties2 = {
-  objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
-  objectWithoutProperties: require('@babel/runtime/helpers/objectWithoutProperties'),
-};
-function _objectWithoutProperties(t, e) {
-  return (
-    _objectWithoutProperties2.objectDestructuringEmpty(t),
-    _objectWithoutProperties2.objectWithoutProperties(t, e)
-  );
-}
-var _toPropertyKey2 = require('@babel/runtime/helpers/toPropertyKey');
-function _toPropertyKey(value) {
-  return _toPropertyKey2(value);
-}
+var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProperties');
+var _toPropertyKey = require('@babel/runtime/helpers/toPropertyKey');
 () => {
   const _obj = _objectDestructuringEmpty({ 1: 'a' }),
     _key = _toPropertyKey((() => 1)()),
@@ -606,34 +546,22 @@ function _toPropertyKey(value) {
 function _objectDestructuringEmpty(t) {
   return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
 }
-var _objectWithoutProperties2 = {
-  objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
-  objectWithoutProperties: require('@babel/runtime/helpers/objectWithoutProperties'),
-};
-function _objectWithoutProperties(t, e) {
-  return (
-    _objectWithoutProperties2.objectDestructuringEmpty(t),
-    _objectWithoutProperties2.objectWithoutProperties(t, e)
-  );
-}
-var _toPropertyKey2 = require('@babel/runtime/helpers/toPropertyKey');
-function _toPropertyKey(value) {
-  return _toPropertyKey2(value);
-}
+var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProperties');
+var _toPropertyKey = require('@babel/runtime/helpers/toPropertyKey');
 () => {
   var _ref,
     _obj,
     _key,
-    _ref17,
-    _obj18,
+    _ref16,
+    _obj17,
+    _key18,
     _key19,
-    _key20,
-    _ref21,
-    _obj22,
-    _key23,
-    _ref24,
-    _obj25,
-    _key26;
+    _ref20,
+    _obj21,
+    _key22,
+    _ref23,
+    _obj24,
+    _key25;
   var key, x, y, z;
   // impure key
   key = 1;
@@ -651,31 +579,31 @@ function _toPropertyKey(value) {
   expect(y).toBe(1);
   // takes care of the order
   key = 1;
-  ((_ref17 = {
+  ((_ref16 = {
     2: 2,
     3: 3,
   }),
-    (_obj18 = _objectDestructuringEmpty(_ref17)),
+    (_obj17 = _objectDestructuringEmpty(_ref16)),
+    (_key18 = _toPropertyKey(++key)),
+    (y = _obj17[_key18]),
     (_key19 = _toPropertyKey(++key)),
-    (y = _obj18[_key19]),
-    (_key20 = _toPropertyKey(++key)),
-    (z = _obj18[_key20]),
-    (x = _objectWithoutProperties(_obj18, [_key19, _key20])),
-    _ref17);
+    (z = _obj17[_key19]),
+    (x = _objectWithoutProperties(_obj17, [_key18, _key19])),
+    _ref16);
   expect(y).toBe(2);
   expect(z).toBe(3);
   // pure computed property should remain as-is
   key = 2;
-  ((_ref21 = {
+  ((_ref20 = {
     2: 'two',
     z: 'zee',
   }),
-    (_obj22 = _objectDestructuringEmpty(_ref21)),
-    (_key23 = _toPropertyKey(key)),
-    (y = _obj22[_key23]),
-    (z = _obj22.z),
-    (x = _objectWithoutProperties(_obj22, [_key23, 'z'])),
-    _ref21);
+    (_obj21 = _objectDestructuringEmpty(_ref20)),
+    (_key22 = _toPropertyKey(key)),
+    (y = _obj21[_key22]),
+    (z = _obj21.z),
+    (x = _objectWithoutProperties(_obj21, [_key22, 'z'])),
+    _ref20);
   expect(y).toBe('two');
   expect(x).toEqual({});
   expect(z).toBe('zee');
@@ -689,12 +617,12 @@ function _toPropertyKey(value) {
     order.push('right');
     return {};
   }
-  ((_ref24 = right()),
-    (_obj25 = _objectDestructuringEmpty(_ref24)),
-    (_key26 = _toPropertyKey(left())),
-    (y = _obj25[_key26]),
-    (x = _objectWithoutProperties(_obj25, [_key26])),
-    _ref24);
+  ((_ref23 = right()),
+    (_obj24 = _objectDestructuringEmpty(_ref23)),
+    (_key25 = _toPropertyKey(left())),
+    (y = _obj24[_key25]),
+    (x = _objectWithoutProperties(_obj24, [_key25])),
+    _ref23);
   expect(order).toEqual(['right', 'left']);
 };`,
   },
@@ -725,15 +653,9 @@ function _objectDestructuringEmpty(t) {
         expect(b).toBe(2);
         expect(c).toBe(3);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
-  const _arr = _toArray([1, 2, 3], 3, false),
+  const _arr = _toArray([1, 2, 3], 3),
     a = _arr[0],
     b = _arr[1],
     c = _arr[2];
@@ -749,15 +671,9 @@ function _toArray(r, e, a) {
         expect(second).toBe(2);
         expect(fourth).toBe(4);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
-  const _arr = _toArray([1, 2, 3, 4], 4, false),
+  const _arr = _toArray([1, 2, 3, 4], 4),
     second = _arr[1],
     fourth = _arr[3];
   expect(second).toBe(2);
@@ -772,21 +688,15 @@ function _toArray(r, e, a) {
         expect(b).toBe(20);
         expect(c).toBe(30);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
-  const _arr = _toArray([1], 3, false),
+  const _arr = _toArray([1], 3),
     _value = _arr[0],
     a = _value === void 0 ? 10 : _value,
-    _value13 = _arr[1],
-    b = _value13 === void 0 ? 20 : _value13,
-    _value14 = _arr[2],
-    c = _value14 === void 0 ? 30 : _value14;
+    _value12 = _arr[1],
+    b = _value12 === void 0 ? 20 : _value12,
+    _value13 = _arr[2],
+    c = _value13 === void 0 ? 30 : _value13;
   expect(a).toBe(1);
   expect(b).toBe(20);
   expect(c).toBe(30);
@@ -800,21 +710,15 @@ function _toArray(r, e, a) {
         expect(b).toBe(0);
         expect(c).toBe(30);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
-  const _arr = _toArray([null, 0, undefined], 3, false),
+  const _arr = _toArray([null, 0, undefined], 3),
     _value = _arr[0],
     a = _value === void 0 ? 10 : _value,
-    _value14 = _arr[1],
-    b = _value14 === void 0 ? 20 : _value14,
-    _value15 = _arr[2],
-    c = _value15 === void 0 ? 30 : _value15;
+    _value13 = _arr[1],
+    b = _value13 === void 0 ? 20 : _value13,
+    _value14 = _arr[2],
+    c = _value14 === void 0 ? 30 : _value14;
   expect(a).toBe(null);
   expect(b).toBe(0);
   expect(c).toBe(30);
@@ -827,15 +731,9 @@ function _toArray(r, e, a) {
         expect(head).toBe(1);
         expect(tail).toEqual([2, 3, 4]);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toConsumableArray = require('@babel/runtime/helpers/toConsumableArray');
 () => {
-  const _arr = _toArray([1, 2, 3, 4], 1, true),
+  const _arr = _toConsumableArray([1, 2, 3, 4]),
     head = _arr[0],
     tail = _arr.slice(1);
   expect(head).toBe(1);
@@ -849,15 +747,9 @@ function _toArray(r, e, a) {
         expect(a).toBe(1);
         expect(rest).toEqual([]);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toConsumableArray = require('@babel/runtime/helpers/toConsumableArray');
 () => {
-  const _arr = _toArray([1], 1, true),
+  const _arr = _toConsumableArray([1]),
     a = _arr[0],
     rest = _arr.slice(1);
   expect(a).toBe(1);
@@ -872,19 +764,13 @@ function _toArray(r, e, a) {
         expect(b).toBe(2);
         expect(c).toBe(3);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
-  const _arr = _toArray([1, [2, 3]], 2, false),
+  const _arr = _toArray([1, [2, 3]], 2),
     a = _arr[0],
-    _arr12 = _toArray(_arr[1], 2, false),
-    b = _arr12[0],
-    c = _arr12[1];
+    _arr11 = _toArray(_arr[1], 2),
+    b = _arr11[0],
+    c = _arr11[1];
   expect(a).toBe(1);
   expect(b).toBe(2);
   expect(c).toBe(3);
@@ -898,15 +784,9 @@ function _toArray(r, e, a) {
         expect(b).toBe('y');
         expect(c).toBe('z');
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
-  const _arr = _toArray('xyz', 3, false),
+  const _arr = _toArray('xyz', 3),
     a = _arr[0],
     b = _arr[1],
     c = _arr[2];
@@ -922,15 +802,9 @@ function _toArray(r, e, a) {
         expect(first).toBe('h');
         expect(rest).toEqual(['e', 'l', 'l', 'o']);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toConsumableArray = require('@babel/runtime/helpers/toConsumableArray');
 () => {
-  const _arr = _toArray('hello', 1, true),
+  const _arr = _toConsumableArray('hello'),
     first = _arr[0],
     rest = _arr.slice(1);
   expect(first).toBe('h');
@@ -946,16 +820,10 @@ function _toArray(r, e, a) {
         expect(b).toBeUndefined();
         expect(c).toBe(3);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   // eslint-disable-next-line no-sparse-arrays
-  const _arr = _toArray([1, , 3], 3, false),
+  const _arr = _toArray([1, , 3], 3),
     a = _arr[0],
     b = _arr[1],
     c = _arr[2];
@@ -973,22 +841,16 @@ function _toArray(r, e, a) {
         expect(b).toBe(20);
         expect(c).toBe(3);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   // eslint-disable-next-line no-sparse-arrays
-  const _arr = _toArray([, , 3], 3, false),
+  const _arr = _toArray([, , 3], 3),
     _value = _arr[0],
     a = _value === void 0 ? 10 : _value,
-    _value13 = _arr[1],
-    b = _value13 === void 0 ? 20 : _value13,
-    _value14 = _arr[2],
-    c = _value14 === void 0 ? 30 : _value14;
+    _value12 = _arr[1],
+    b = _value12 === void 0 ? 20 : _value12,
+    _value13 = _arr[2],
+    c = _value13 === void 0 ? 30 : _value13;
   expect(a).toBe(10);
   expect(b).toBe(20);
   expect(c).toBe(3);
@@ -1002,15 +864,9 @@ function _toArray(r, e, a) {
         expect(b).toBe(2);
         expect(c).toBe(3);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
-  const _arr = _toArray(new Set([1, 2, 3]), 3, false),
+  const _arr = _toArray(new Set([1, 2, 3]), 3),
     a = _arr[0],
     b = _arr[1],
     c = _arr[2];
@@ -1031,24 +887,18 @@ function _toArray(r, e, a) {
         expect(k2).toBe('y');
         expect(v2).toBe(2);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   const map = new Map();
   map.set('x', 1);
   map.set('y', 2);
-  const _arr = _toArray(map, 2, false),
-    _arr15 = _toArray(_arr[0], 2, false),
-    k1 = _arr15[0],
-    v1 = _arr15[1],
-    _arr16 = _toArray(_arr[1], 2, false),
-    k2 = _arr16[0],
-    v2 = _arr16[1];
+  const _arr = _toArray(map, 2),
+    _arr14 = _toArray(_arr[0], 2),
+    k1 = _arr14[0],
+    v1 = _arr14[1],
+    _arr15 = _toArray(_arr[1], 2),
+    k2 = _arr15[0],
+    v2 = _arr15[1];
   expect(k1).toBe('x');
   expect(v1).toBe(1);
   expect(k2).toBe('y');
@@ -1067,20 +917,14 @@ function _toArray(r, e, a) {
         expect(a).toBe(10);
         expect(b).toBe(20);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   function* gen() {
     yield 10;
     yield 20;
     yield 30;
   }
-  const _arr = _toArray(gen(), 2, false),
+  const _arr = _toArray(gen(), 2),
     a = _arr[0],
     b = _arr[1];
   expect(a).toBe(10);
@@ -1099,20 +943,14 @@ function _toArray(r, e, a) {
         expect(first).toBe(1);
         expect(rest).toEqual([2, 3]);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toConsumableArray = require('@babel/runtime/helpers/toConsumableArray');
 () => {
   function* gen() {
     yield 1;
     yield 2;
     yield 3;
   }
-  const _arr = _toArray(gen(), 1, true),
+  const _arr = _toConsumableArray(gen()),
     first = _arr[0],
     rest = _arr.slice(1);
   expect(first).toBe(1);
@@ -1137,13 +975,7 @@ function _toArray(r, e, a) {
         expect(b).toBe(1);
         expect(c).toBe(2);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   const iterable = {
     [Symbol.iterator]() {
@@ -1160,7 +992,7 @@ function _toArray(r, e, a) {
       };
     },
   };
-  const _arr = _toArray(iterable, 3, false),
+  const _arr = _toArray(iterable, 3),
     a = _arr[0],
     b = _arr[1],
     c = _arr[2];
@@ -1175,15 +1007,9 @@ function _toArray(r, e, a) {
         let [a] = '';
         expect(a).toBe(undefined);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
-  let _arr = _toArray('', 1, false),
+  let _arr = _toArray('', 1),
     a = _arr[0];
   expect(a).toBe(undefined);
 };`,
@@ -1199,20 +1025,14 @@ function _toArray(r, e, a) {
         var [...xs] = f();
         expect(xs).toEqual([0, 1, 2]);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toConsumableArray = require('@babel/runtime/helpers/toConsumableArray');
 () => {
   function* f() {
     for (var i = 0; i < 3; i++) {
       yield i;
     }
   }
-  var _arr = _toArray(f(), 0, true),
+  var _arr = _toConsumableArray(f()),
     xs = _arr;
   expect(xs).toEqual([0, 1, 2]);
 };`,
@@ -1232,13 +1052,7 @@ function _toArray(r, e, a) {
         expect(rest).toEqual([3, 4, 5]);
         expect(Object.getPrototypeOf(rest).constructor.name).toBe('Array');
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toConsumableArray = require('@babel/runtime/helpers/toConsumableArray');
 () => {
   class ExtendedArray extends Array {
     constructor(...args) {
@@ -1246,7 +1060,7 @@ function _toArray(r, e, a) {
     }
   }
   let extArr = new ExtendedArray(1, 2, 3, 4, 5);
-  let _arr = _toArray(extArr, 2, true),
+  let _arr = _toConsumableArray(extArr),
     first = _arr[0],
     second = _arr[1],
     rest = _arr.slice(2);
@@ -1306,13 +1120,7 @@ function _toArray(r, e, a) {
         expect(b).toBe(0);
         expect(c).toBe(1);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   let gets = 0;
   let it = {
@@ -1328,15 +1136,15 @@ function _toArray(r, e, a) {
     }),
   };
   // eslint-disable-next-line no-empty-pattern
-  let _arr = _toArray(it, 0, false);
+  let _arr = _toArray(it, 0);
   expect(gets).toBe(1);
-  let _arr17 = _toArray(it, 1, false),
-    a = _arr17[0];
+  let _arr16 = _toArray(it, 1),
+    a = _arr16[0];
   expect(gets).toBe(2);
   expect(a).toBe(0);
-  let _arr19 = _toArray(it, 2, false),
-    b = _arr19[0],
-    c = _arr19[1];
+  let _arr18 = _toArray(it, 2),
+    b = _arr18[0],
+    c = _arr18[1];
   expect(gets).toBe(3);
   expect(b).toBe(0);
   expect(c).toBe(1);
@@ -1351,13 +1159,7 @@ function _toArray(r, e, a) {
         expect(x).toBe(1);
         expect(y).toBe(2);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 var _objectDestructuringEmpty2 = {
   objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
 };
@@ -1366,7 +1168,7 @@ function _objectDestructuringEmpty(t) {
 }
 () => {
   const _obj = _objectDestructuringEmpty({ items: [1, 2] }),
-    _arr = _toArray(_obj.items, 2, false),
+    _arr = _toArray(_obj.items, 2),
     x = _arr[0],
     y = _arr[1];
   expect(x).toBe(1);
@@ -1380,13 +1182,7 @@ function _objectDestructuringEmpty(t) {
         expect(a).toBe(1);
         expect(b).toBe(2);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 var _objectDestructuringEmpty2 = {
   objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
 };
@@ -1402,7 +1198,6 @@ function _objectDestructuringEmpty(t) {
         },
       ],
       1,
-      false,
     ),
     _obj = _objectDestructuringEmpty(_arr[0]),
     a = _obj.a,
@@ -1429,13 +1224,7 @@ function _objectDestructuringEmpty(t) {
         expect(first).toBe(10);
         expect(third).toBe(30);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 var _objectDestructuringEmpty2 = {
   objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
 };
@@ -1452,12 +1241,12 @@ function _objectDestructuringEmpty(t) {
     ],
   };
   const _obj = _objectDestructuringEmpty(data),
-    _arr = _toArray(_obj.users, 1, false),
-    _obj14 = _objectDestructuringEmpty(_arr[0]),
-    name = _obj14.name,
-    _arr15 = _toArray(_obj14.scores, 3, false),
-    first = _arr15[0],
-    third = _arr15[2];
+    _arr = _toArray(_obj.users, 1),
+    _obj13 = _objectDestructuringEmpty(_arr[0]),
+    name = _obj13.name,
+    _arr14 = _toArray(_obj13.scores, 3),
+    first = _arr14[0],
+    third = _arr14[2];
   expect(name).toBe('Alice');
   expect(first).toBe(10);
   expect(third).toBe(30);
@@ -1478,36 +1267,21 @@ function _objectDestructuringEmpty(t) {
         expect(tail).toEqual([2, 3]);
         expect(meta).toEqual({ type: 'test', version: 2 });
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toConsumableArray = require('@babel/runtime/helpers/toConsumableArray');
 var _objectDestructuringEmpty2 = {
   objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
 };
 function _objectDestructuringEmpty(t) {
   return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
 }
-var _objectWithoutProperties2 = {
-  objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
-  objectWithoutProperties: require('@babel/runtime/helpers/objectWithoutProperties'),
-};
-function _objectWithoutProperties(t, e) {
-  return (
-    _objectWithoutProperties2.objectDestructuringEmpty(t),
-    _objectWithoutProperties2.objectWithoutProperties(t, e)
-  );
-}
+var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProperties');
 () => {
   const _obj = _objectDestructuringEmpty({
       data: [1, 2, 3],
       type: 'test',
       version: 2,
     }),
-    _arr = _toArray(_obj.data, 1, true),
+    _arr = _toConsumableArray(_obj.data),
     head = _arr[0],
     tail = _arr.slice(1),
     meta = _objectWithoutProperties(_obj, ['data']);
@@ -1750,13 +1524,7 @@ function _objectDestructuringEmpty(t) {
         expect(keys).toEqual([1, 2]);
         expect(values).toEqual(['a', 'b']);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   const pairs = [
     [1, 'a'],
@@ -1765,7 +1533,7 @@ function _toArray(r, e, a) {
   const keys = [];
   const values = [];
   for (const _ref of pairs) {
-    const _arr = _toArray(_ref, 2, false),
+    const _arr = _toArray(_ref, 2),
       k = _arr[0],
       v = _arr[1];
     {
@@ -1796,13 +1564,7 @@ function _toArray(r, e, a) {
           { name: 'Bob', score: 20 },
         ]);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 var _objectDestructuringEmpty2 = {
   objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
 };
@@ -1823,9 +1585,9 @@ function _objectDestructuringEmpty(t) {
   const results = [];
   for (const _ref of data) {
     const _obj = _objectDestructuringEmpty(_ref),
-      _obj13 = _objectDestructuringEmpty(_obj.user),
-      name = _obj13.name,
-      _arr = _toArray(_obj.scores, 1, false),
+      _obj12 = _objectDestructuringEmpty(_obj.user),
+      name = _obj12.name,
+      _arr = _toArray(_obj.scores, 1),
       score = _arr[0];
     {
       results.push({
@@ -1859,13 +1621,7 @@ function _objectDestructuringEmpty(t) {
         }
         expect(result).toEqual({ x: 1, y: 2 });
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   const map = new Map([
     ['x', 1],
@@ -1873,7 +1629,7 @@ function _toArray(r, e, a) {
   ]);
   const result = {};
   for (const _ref of map) {
-    const _arr = _toArray(_ref, 2, false),
+    const _arr = _toArray(_ref, 2),
       key = _arr[0],
       val = _arr[1];
     {
@@ -1959,17 +1715,11 @@ function _objectDestructuringEmpty(t) {
         expect(x).toBe(1);
         expect(y).toBe(2);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   var _ref, _arr;
   let x, y;
-  ((_ref = [1, 2]), (_arr = _toArray(_ref, 2, false)), (x = _arr[0]), (y = _arr[1]), _ref);
+  ((_ref = [1, 2]), (_arr = _toArray(_ref, 2)), (x = _arr[0]), (y = _arr[1]), _ref);
   expect(x).toBe(1);
   expect(y).toBe(2);
 };`,
@@ -1983,18 +1733,12 @@ function _toArray(r, e, a) {
         expect(a).toBe(2);
         expect(b).toBe(1);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   var _ref, _arr;
   let a = 1,
     b = 2;
-  ((_ref = [b, a]), (_arr = _toArray(_ref, 2, false)), (a = _arr[0]), (b = _arr[1]), _ref);
+  ((_ref = [b, a]), (_arr = _toArray(_ref, 2)), (a = _arr[0]), (b = _arr[1]), _ref);
   expect(a).toBe(2);
   expect(b).toBe(1);
 };`,
@@ -2010,13 +1754,7 @@ function _toArray(r, e, a) {
         expect(name).toBe('test');
         expect(score).toBe(100);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 var _objectDestructuringEmpty2 = {
   objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
 };
@@ -2024,16 +1762,16 @@ function _objectDestructuringEmpty(t) {
   return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
 }
 () => {
-  var _ref, _obj, _obj11, _arr;
+  var _ref, _obj, _obj10, _arr;
   let name, score;
   ((_ref = {
     user: { name: 'test' },
     scores: [100],
   }),
     (_obj = _objectDestructuringEmpty(_ref)),
-    (_obj11 = _objectDestructuringEmpty(_obj.user)),
-    (name = _obj11.name),
-    (_arr = _toArray(_obj.scores, 1, false)),
+    (_obj10 = _objectDestructuringEmpty(_obj.user)),
+    (name = _obj10.name),
+    (_arr = _toArray(_obj.scores, 1)),
     (score = _arr[0]),
     _ref);
   expect(name).toBe('test');
@@ -2048,18 +1786,12 @@ function _objectDestructuringEmpty(t) {
         expect(first).toBe(1);
         expect(rest).toEqual([2, 3, 4]);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toConsumableArray = require('@babel/runtime/helpers/toConsumableArray');
 () => {
   var _ref, _arr;
   let first, rest;
   ((_ref = [1, 2, 3, 4]),
-    (_arr = _toArray(_ref, 1, true)),
+    (_arr = _toConsumableArray(_ref)),
     (first = _arr[0]),
     (rest = _arr.slice(1)),
     _ref);
@@ -2084,19 +1816,19 @@ function _objectDestructuringEmpty(t) {
   return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
 }
 () => {
-  var _ref, _obj, _ref13, _obj14;
+  var _ref, _obj, _ref12, _obj13;
   var a, b, c, d;
   ((_ref =
-    ((_ref13 = {
+    ((_ref12 = {
       a: 1,
       b: 2,
       c: 3,
       d: 4,
     }),
-    (_obj14 = _objectDestructuringEmpty(_ref13)),
-    (c = _obj14.c),
-    (d = _obj14.d),
-    _ref13)),
+    (_obj13 = _objectDestructuringEmpty(_ref12)),
+    (c = _obj13.c),
+    (d = _obj13.d),
+    _ref12)),
     (_obj = _objectDestructuringEmpty(_ref)),
     (a = _obj.a),
     (b = _obj.b),
@@ -2208,26 +1940,16 @@ function _objectDestructuringEmpty(t) {
         expect(a).toBe(3);
         expect(b).toBe(4);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
-  var _ref11, _arr12;
-  let _arr = _toArray([1, 2], 2, false),
+  var _ref10, _arr11;
+  let _arr = _toArray([1, 2], 2),
     a = _arr[0],
     b = _arr[1];
   expect(a).toBe(1);
   expect(b).toBe(2);
   // let allows reassignment
-  ((_ref11 = [3, 4]),
-    (_arr12 = _toArray(_ref11, 2, false)),
-    (a = _arr12[0]),
-    (b = _arr12[1]),
-    _ref11);
+  ((_ref10 = [3, 4]), (_arr11 = _toArray(_ref10, 2)), (a = _arr11[0]), (b = _arr11[1]), _ref10);
   expect(a).toBe(3);
   expect(b).toBe(4);
 };`,
@@ -2240,13 +1962,7 @@ function _toArray(r, e, a) {
         expect(a).toBe(1);
         expect(b).toBe(2);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 var _objectDestructuringEmpty2 = {
   objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
 };
@@ -2256,7 +1972,7 @@ function _objectDestructuringEmpty(t) {
 () => {
   var _obj = _objectDestructuringEmpty({ a: 1 }),
     a = _obj.a,
-    _arr = _toArray([2], 1, false),
+    _arr = _toArray([2], 1),
     b = _arr[0];
   expect(a).toBe(1);
   expect(b).toBe(2);
@@ -2279,9 +1995,9 @@ function _objectDestructuringEmpty(t) {
   const getState = () => ({});
   const _obj = _objectDestructuringEmpty(getState()),
     _value = _obj.data,
-    _obj12 = _objectDestructuringEmpty(_value === void 0 ? {} : _value),
-    _value13 = _obj12.courses,
-    oldCourses = _value13 === void 0 ? [] : _value13;
+    _obj11 = _objectDestructuringEmpty(_value === void 0 ? {} : _value),
+    _value12 = _obj11.courses,
+    oldCourses = _value12 === void 0 ? [] : _value12;
   expect(oldCourses).toEqual([]);
 };`,
   },
@@ -2302,13 +2018,7 @@ function _objectDestructuringEmpty(t) {
         };
         expect(returnCalled).toBe(true);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   var returnCalled = false;
   // eslint-disable-next-line no-empty-pattern
@@ -2324,7 +2034,6 @@ function _toArray(r, e, a) {
       },
     },
     0,
-    false,
   );
   expect(returnCalled).toBe(true);
 };`,
@@ -2343,13 +2052,7 @@ function _toArray(r, e, a) {
           };
         }).toThrow();
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   expect(() => {
     // eslint-disable-next-line no-empty-pattern
@@ -2360,7 +2063,6 @@ function _toArray(r, e, a) {
         },
       },
       0,
-      false,
     );
   }).toThrow();
 };`,
@@ -2380,13 +2082,7 @@ function _toArray(r, e, a) {
           };
         }).toThrow();
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   expect(() => {
     var _arr = _toArray(
@@ -2402,7 +2098,6 @@ function _toArray(r, e, a) {
           },
         },
         1,
-        false,
       ),
       x = _arr[0];
   }).toThrow();
@@ -2423,13 +2118,7 @@ function _toArray(r, e, a) {
           };
         }).not.toThrow();
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   expect(() => {
     var _arr = _toArray(
@@ -2445,7 +2134,6 @@ function _toArray(r, e, a) {
           },
         },
         1,
-        false,
       ),
       x = _arr[0];
   }).not.toThrow();
@@ -2458,16 +2146,10 @@ function _toArray(r, e, a) {
         let [x = 23] = [,];
         expect(x).toBe(23);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   // eslint-disable-next-line no-sparse-arrays
-  let _arr = _toArray([,], 1, false),
+  let _arr = _toArray([,], 1),
     _value = _arr[0],
     x = _value === void 0 ? 23 : _value;
   expect(x).toBe(23);
@@ -2481,16 +2163,10 @@ function _toArray(r, e, a) {
         expect(y).toBe(24);
         expect(z).toBe(42);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   // eslint-disable-next-line no-sparse-arrays
-  const _arr = _toArray([, 42], 2, false),
+  const _arr = _toArray([, 42], 2),
     _value = _arr[0],
     y = _value === void 0 ? 24 : _value,
     z = _arr[1];
@@ -2514,13 +2190,7 @@ function _toArray(r, e, a) {
         expect(a).toBe(2);
         expect(b).toBe(1);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   function* foo() {
     yield 1;
@@ -2531,7 +2201,7 @@ function _toArray(r, e, a) {
   // position 0 is a hole. By the time it runs, bar has already yielded 1
   // (for position 1), so the default produces 2.
   // eslint-disable-next-line no-sparse-arrays
-  const _arr = _toArray([, bar.next().value], 2, false),
+  const _arr = _toArray([, bar.next().value], 2),
     _value = _arr[0],
     a = _value === void 0 ? bar.next().value : _value,
     b = _arr[1];
@@ -2549,20 +2219,14 @@ function _toArray(r, e, a) {
         // eslint-disable-next-line no-sparse-arrays
         expect(arr).toEqual([,]);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   var _ref, _arr, _value;
   var c;
   // eslint-disable-next-line no-sparse-arrays
   const arr =
     ((_ref = [,]),
-    (_arr = _toArray(_ref, 1, false)),
+    (_arr = _toArray(_ref, 1)),
     (_value = _arr[0]),
     (c = _value === void 0 ? 42 : _value),
     _ref);
@@ -2578,16 +2242,10 @@ function _toArray(r, e, a) {
         const [...d] = [,];
         expect(d).toEqual([undefined]);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toConsumableArray = require('@babel/runtime/helpers/toConsumableArray');
 () => {
   // eslint-disable-next-line no-sparse-arrays
-  const _arr = _toArray([,], 0, true),
+  const _arr = _toConsumableArray([,]),
     d = _arr;
   expect(d).toEqual([undefined]);
 };`,
@@ -2599,13 +2257,7 @@ function _toArray(r, e, a) {
         const [...{ 0: e }] = [,];
         expect(e).toEqual(undefined);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toConsumableArray = require('@babel/runtime/helpers/toConsumableArray');
 var _objectDestructuringEmpty2 = {
   objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
 };
@@ -2614,7 +2266,7 @@ function _objectDestructuringEmpty(t) {
 }
 () => {
   // eslint-disable-next-line no-sparse-arrays
-  const _arr = _toArray([,], 0, true),
+  const _arr = _toConsumableArray([,]),
     _obj = _objectDestructuringEmpty(_arr),
     e = _obj[0];
   expect(e).toEqual(undefined);
@@ -2630,21 +2282,15 @@ function _objectDestructuringEmpty(t) {
         let [g] = [,];
         expect(g).toEqual(undefined);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   // eslint-disable-next-line no-sparse-arrays
-  const _arr = _toArray([,], 1, false),
+  const _arr = _toArray([,], 1),
     f = _arr[0];
   expect(f).toEqual(undefined);
   // eslint-disable-next-line no-sparse-arrays
-  let _arr13 = _toArray([,], 1, false),
-    g = _arr13[0];
+  let _arr12 = _toArray([,], 1),
+    g = _arr12[0];
   expect(g).toEqual(undefined);
 };`,
   },
@@ -2661,13 +2307,7 @@ function _toArray(r, e, a) {
         }
         expect(thrown).toBe(true);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 var _objectDestructuringEmpty2 = {
   objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
 };
@@ -2680,10 +2320,7 @@ function _objectDestructuringEmpty(t) {
   try {
     thrown = false;
     // eslint-disable-next-line no-sparse-arrays
-    ((_ref = [,]),
-      (_arr = _toArray(_ref, 1, false)),
-      (_obj = _objectDestructuringEmpty(_arr[0])),
-      _ref);
+    ((_ref = [,]), (_arr = _toArray(_ref, 1)), (_obj = _objectDestructuringEmpty(_arr[0])), _ref);
   } catch (e) {
     thrown = true;
   }
@@ -2703,20 +2340,14 @@ function _objectDestructuringEmpty(t) {
         }
         expect(thrown).toBe(true);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
-  var _ref, _arr, _arr11;
+  var _ref, _arr, _arr10;
   var thrown;
   try {
     thrown = false;
     // eslint-disable-next-line no-sparse-arrays
-    ((_ref = [,]), (_arr = _toArray(_ref, 1, false)), (_arr11 = _toArray(_arr[0], 0, false)), _ref);
+    ((_ref = [,]), (_arr = _toArray(_ref, 1)), (_arr10 = _toArray(_arr[0], 0)), _ref);
   } catch (e) {
     thrown = true;
   }
@@ -2731,17 +2362,11 @@ function _toArray(r, e, a) {
           var [] = null;
         }).toThrow();
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   expect(() => {
     // eslint-disable-next-line no-empty-pattern
-    var _arr = _toArray(null, 0, false);
+    var _arr = _toArray(null, 0);
   }).toThrow();
 };`,
   },
@@ -2753,17 +2378,11 @@ function _toArray(r, e, a) {
           var [] = 42;
         }).toThrow();
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   expect(() => {
     // eslint-disable-next-line no-empty-pattern
-    var _arr = _toArray(42, 0, false);
+    var _arr = _toArray(42, 0);
   }).toThrow();
 };`,
   },
@@ -2775,17 +2394,11 @@ function _toArray(r, e, a) {
           var [] = {};
         }).toThrow();
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   expect(() => {
     // eslint-disable-next-line no-empty-pattern
-    var _arr = _toArray({}, 0, false);
+    var _arr = _toArray({}, 0);
   }).toThrow();
 };`,
   },
@@ -2797,17 +2410,11 @@ function _toArray(r, e, a) {
           var [] = { [Symbol.iterator]: () => {} };
         }).toThrow();
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   expect(() => {
     // eslint-disable-next-line no-empty-pattern
-    var _arr = _toArray({ [Symbol.iterator]: () => {} }, 0, false);
+    var _arr = _toArray({ [Symbol.iterator]: () => {} }, 0);
   }).toThrow();
 };`,
   },
@@ -2829,31 +2436,24 @@ function _toArray(r, e, a) {
           var [] = { [Symbol.iterator]: () => ({}) };
         }).not.toThrow();
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   expect(() => {
     // eslint-disable-next-line no-empty-pattern
-    var _arr = _toArray([], 0, false);
+    var _arr = _toArray([], 0);
     // eslint-disable-next-line no-empty-pattern
-    var _arr12 = _toArray([0, 1, 2], 0, false);
+    var _arr11 = _toArray([0, 1, 2], 0);
     // eslint-disable-next-line no-empty-pattern
-    var _arr14 = _toArray('foo', 0, false);
+    var _arr13 = _toArray('foo', 0);
     // eslint-disable-next-line no-empty-pattern
-    var _arr16 = _toArray(
+    var _arr15 = _toArray(
       (function* () {
         throw new Error('Should not throw');
       })(),
       0,
-      false,
     );
     // eslint-disable-next-line no-empty-pattern
-    var _arr18 = _toArray({ [Symbol.iterator]: () => ({}) }, 0, false);
+    var _arr17 = _toArray({ [Symbol.iterator]: () => ({}) }, 0);
   }).not.toThrow();
 };`,
   },
@@ -2865,18 +2465,12 @@ function _toArray(r, e, a) {
           [foo] = undefined;
         }).toThrow();
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   var foo;
   expect(() => {
     var _ref, _arr;
-    ((_ref = undefined), (_arr = _toArray(_ref, 1, false)), (foo = _arr[0]), _ref);
+    ((_ref = undefined), (_arr = _toArray(_ref, 1)), (foo = _arr[0]), _ref);
   }).toThrow();
 };`,
   },
@@ -2888,18 +2482,12 @@ function _toArray(r, e, a) {
           [foo] = {};
         }).toThrow();
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   var foo;
   expect(() => {
     var _ref, _arr;
-    ((_ref = {}), (_arr = _toArray(_ref, 1, false)), (foo = _arr[0]), _ref);
+    ((_ref = {}), (_arr = _toArray(_ref, 1)), (foo = _arr[0]), _ref);
   }).toThrow();
 };`,
   },
@@ -2932,17 +2520,11 @@ function _objectDestructuringEmpty(t) {
           const [] = [1, 2];
         }).not.toThrow();
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   expect(() => {
     // eslint-disable-next-line no-empty-pattern
-    const _arr = _toArray([1, 2], 0, false);
+    const _arr = _toArray([1, 2], 0);
   }).not.toThrow();
 };`,
   },
@@ -2993,16 +2575,10 @@ function _objectDestructuringEmpty(t) {
           const [a] = 42;
         }).toThrow();
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   expect(() => {
-    const _arr = _toArray(42, 1, false),
+    const _arr = _toArray(42, 1),
       a = _arr[0];
   }).toThrow();
 };`,
@@ -3050,8 +2626,8 @@ function _objectDestructuringEmpty(t) {
   const _obj = _objectDestructuringEmpty({ a: undefined }),
     _value = _obj.a,
     a = _value === void 0 ? ++count : _value,
-    _value14 = _obj.b,
-    b = _value14 === void 0 ? ++count : _value14;
+    _value13 = _obj.b,
+    b = _value13 === void 0 ? ++count : _value13;
   expect(a).toBe(1);
   expect(b).toBe(2);
   expect(count).toBe(2);
@@ -3065,16 +2641,10 @@ function _objectDestructuringEmpty(t) {
         expect(a).toBe(42);
         expect(evaluated).toBe(false);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   let evaluated = false;
-  const _arr = _toArray([42], 1, false),
+  const _arr = _toArray([42], 1),
     _value = _arr[0],
     a = _value === void 0 ? (evaluated = true) : _value;
   expect(a).toBe(42);
@@ -3141,16 +2711,7 @@ function _objectDestructuringEmpty(t) {
 function _objectDestructuringEmpty(t) {
   return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
 }
-var _objectWithoutProperties2 = {
-  objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
-  objectWithoutProperties: require('@babel/runtime/helpers/objectWithoutProperties'),
-};
-function _objectWithoutProperties(t, e) {
-  return (
-    _objectWithoutProperties2.objectDestructuringEmpty(t),
-    _objectWithoutProperties2.objectWithoutProperties(t, e)
-  );
-}
+var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProperties');
 () => {
   const inner = { value: 1 };
   const _obj = _objectDestructuringEmpty({
@@ -3179,16 +2740,7 @@ function _objectWithoutProperties(t, e) {
 function _objectDestructuringEmpty(t) {
   return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
 }
-var _objectWithoutProperties2 = {
-  objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
-  objectWithoutProperties: require('@babel/runtime/helpers/objectWithoutProperties'),
-};
-function _objectWithoutProperties(t, e) {
-  return (
-    _objectWithoutProperties2.objectDestructuringEmpty(t),
-    _objectWithoutProperties2.objectWithoutProperties(t, e)
-  );
-}
+var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProperties');
 () => {
   const sym = Symbol('test');
   const obj = {
@@ -3211,18 +2763,11 @@ function _objectWithoutProperties(t, e) {
         expect(a).toBe(1);
         expect(b).toBe(2);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toArray = require('@babel/runtime/helpers/slicedToArray');
 () => {
   var _ref, _arr;
   let a, b;
-  const result =
-    ((_ref = [1, 2]), (_arr = _toArray(_ref, 2, false)), (a = _arr[0]), (b = _arr[1]), _ref);
+  const result = ((_ref = [1, 2]), (_arr = _toArray(_ref, 2)), (a = _arr[0]), (b = _arr[1]), _ref);
   expect(result).toEqual([1, 2]);
   expect(a).toBe(1);
   expect(b).toBe(2);
@@ -3235,13 +2780,7 @@ function _toArray(r, e, a) {
         expect(first).toBe(1);
         expect(length).toBe(2);
       }`,
-    output: `var _toArray2 = {
-  slicedToArray: require('@babel/runtime/helpers/slicedToArray'),
-  toConsumableArray: require('@babel/runtime/helpers/toConsumableArray'),
-};
-function _toArray(r, e, a) {
-  return a ? _toArray2.toConsumableArray(r) : _toArray2.slicedToArray(r, e);
-}
+    output: `var _toConsumableArray = require('@babel/runtime/helpers/toConsumableArray');
 var _objectDestructuringEmpty2 = {
   objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
 };
@@ -3249,7 +2788,7 @@ function _objectDestructuringEmpty(t) {
   return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
 }
 () => {
-  const _arr = _toArray([1, 2, 3], 1, true),
+  const _arr = _toConsumableArray([1, 2, 3]),
     first = _arr[0],
     _obj = _objectDestructuringEmpty(_arr.slice(1)),
     length = _obj.length;
@@ -3276,16 +2815,7 @@ function _objectDestructuringEmpty(t) {
 function _objectDestructuringEmpty(t) {
   return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
 }
-var _objectWithoutProperties2 = {
-  objectDestructuringEmpty: require('@babel/runtime/helpers/objectDestructuringEmpty'),
-  objectWithoutProperties: require('@babel/runtime/helpers/objectWithoutProperties'),
-};
-function _objectWithoutProperties(t, e) {
-  return (
-    _objectWithoutProperties2.objectDestructuringEmpty(t),
-    _objectWithoutProperties2.objectWithoutProperties(t, e)
-  );
-}
+var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProperties');
 () => {
   const obj = {};
   for (let i = 0; i < 100; i++) {

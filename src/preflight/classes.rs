@@ -25,12 +25,12 @@ use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::generated::inline_helpers::{
     INLINE_CLASS_CONSTRUCT_ASSERT_HELPER_DESCRIPTOR, INLINE_CLASS_CONSTRUCT_HELPER_DESCRIPTOR,
-    INLINE_CLASS_KEY_HELPER_DESCRIPTOR, INLINE_CLASS_PRIVATE_HELPERS_DESCRIPTOR,
-    INLINE_CLASS_PRIVATE_IN_HELPER_DESCRIPTOR, INLINE_CLASS_SUPER_GET_HELPER_DESCRIPTOR,
+    INLINE_CLASS_PRIVATE_HELPERS_DESCRIPTOR, INLINE_CLASS_PRIVATE_IN_HELPER_DESCRIPTOR,
+    INLINE_CLASS_PRIVATE_KEY_HELPER_DESCRIPTOR, INLINE_CLASS_SUPER_GET_HELPER_DESCRIPTOR,
     INLINE_CLASS_SUPER_GET_SET_HELPER_DESCRIPTOR, INLINE_CLASS_SUPER_REFERENCE_HELPER_DESCRIPTOR,
-    INLINE_CLASS_SUPER_SET_HELPER_DESCRIPTOR,
+    INLINE_CLASS_SUPER_SET_HELPER_DESCRIPTOR, INLINE_TO_PROPERTY_KEY_HELPER_DESCRIPTOR,
 };
-use crate::preflight::helpers::CustomHelperRequests;
+use crate::preflight::helpers::{CustomHelper, CustomHelperRequests, custom_helper_spec};
 
 pub(super) struct AstPlan {
     direct: FxHashMap<NodeId, DirectClassPlan>,
@@ -38,6 +38,7 @@ pub(super) struct AstPlan {
 }
 
 struct DirectClassPlan {
+    can_share: bool,
     name: String,
     inferred_name: Option<String>,
     super_name: Option<String>,
@@ -53,7 +54,6 @@ struct DirectClassPlan {
     initializer_new_target_name: String,
     class_properties_loose: Option<bool>,
     class_static_blocks: bool,
-    helper_names: ClassHelperNames,
     uses_super_get: bool,
     uses_super_reference: bool,
     uses_super_accessor: bool,
@@ -64,7 +64,7 @@ struct DirectClassPlan {
 #[derive(Default)]
 struct ClassFacts {
     super_reference_ids: Vec<NodeId>,
-    has_private_in: bool,
+    brand_checks: usize,
     uses_private_helper: bool,
 }
 
@@ -90,7 +90,9 @@ fn collect_class_facts(semantic: &Semantic<'_>) -> FxHashMap<NodeId, ClassFacts>
         let class_facts = facts.get_mut(&class_id).unwrap();
         match node.kind() {
             AstKind::Super(_) => class_facts.super_reference_ids.push(node_id),
-            AstKind::PrivateInExpression(_) => class_facts.has_private_in = true,
+            AstKind::PrivateInExpression(_) => {
+                class_facts.brand_checks += 1;
+            }
             AstKind::PrivateFieldExpression(_) => class_facts.uses_private_helper = true,
             _ => {}
         }
@@ -98,20 +100,49 @@ fn collect_class_facts(semantic: &Semantic<'_>) -> FxHashMap<NodeId, ClassFacts>
     facts
 }
 
-#[derive(Clone)]
 struct ClassHelperNames {
+    shared: SharedClassHelpers,
     construct: String,
     construct_runtime: String,
     super_get: String,
-    super_get_runtime: String,
     super_reference: String,
     super_reference_runtime: String,
     property_key: String,
-    property_key_runtime: String,
     private_base: String,
     check_in_rhs: String,
-    check_in_rhs_runtime: String,
     private_runtime: String,
+    key_only: bool,
+}
+
+#[derive(Default)]
+struct SharedClassHelpers {
+    define_method: Option<String>,
+    inherit: Option<String>,
+    class_error: Option<String>,
+    method_error: Option<String>,
+    finish: Option<String>,
+    lock: Option<String>,
+    field: Option<String>,
+    private: Option<String>,
+    accessor: Option<String>,
+    computed: Option<String>,
+    get_has_own: Option<String>,
+}
+
+// A call would evaluate the initializer before looking up Object.defineProperty.
+// Keep effectful expressions and anonymous definitions at their original site.
+fn share_field_definition(value: Option<&Expression<'_>>) -> bool {
+    value.is_none_or(|value| value.get_inner_expression().is_literal())
+}
+
+fn share_method_definition(method: &oxc_ast::ast::MethodDefinition<'_>) -> bool {
+    method.kind == MethodDefinitionKind::Method
+        && !matches!(method.key, PropertyKey::PrivateIdentifier(_))
+        && (method.computed
+            || matches!(
+                method.key,
+                PropertyKey::StaticIdentifier(_) | PropertyKey::StringLiteral(_)
+            ))
 }
 
 impl AstPlan {
@@ -136,7 +167,31 @@ impl ClassHelperPlan {
     fn materialize(self, construct_assert: bool) -> CustomHelperRequests {
         let names = &self.names;
         let mut requests = CustomHelperRequests::default();
-        if self.private {
+        let shared = &names.shared;
+        for (helper, binding) in [
+            (CustomHelper::DefineMethod, &shared.define_method),
+            (CustomHelper::InheritClass, &shared.inherit),
+            (CustomHelper::ClassCallError, &shared.class_error),
+            (CustomHelper::MethodConstructError, &shared.method_error),
+            (CustomHelper::FinishConstructor, &shared.finish),
+            (CustomHelper::LockPrototype, &shared.lock),
+            (CustomHelper::DefineField, &shared.field),
+            (CustomHelper::DefinePrivate, &shared.private),
+            (CustomHelper::DefineAccessor, &shared.accessor),
+            (CustomHelper::ComputedName, &shared.computed),
+            (CustomHelper::GetHasOwn, &shared.get_has_own),
+        ] {
+            if let Some(binding) = binding {
+                requests.materialize_custom(helper, binding);
+            }
+        }
+        if names.key_only {
+            requests.materialize_generated(
+                &INLINE_CLASS_PRIVATE_KEY_HELPER_DESCRIPTOR,
+                self.inline,
+                &[("_classPrivateFieldLooseKey", &names.private_runtime)],
+            );
+        } else if self.private {
             requests.materialize_generated(
                 &INLINE_CLASS_PRIVATE_HELPERS_DESCRIPTOR,
                 self.inline,
@@ -150,26 +205,26 @@ impl ClassHelperPlan {
             requests.materialize_generated(
                 &INLINE_CLASS_PRIVATE_IN_HELPER_DESCRIPTOR,
                 self.inline,
-                &[
-                    ("_checkInRHS", &names.check_in_rhs),
-                    ("_checkInRHS2", &names.check_in_rhs_runtime),
-                ],
+                &[("_checkInRHS", &names.check_in_rhs)],
             );
         }
         if self.construct {
-            let descriptor = if construct_assert {
-                &INLINE_CLASS_CONSTRUCT_ASSERT_HELPER_DESCRIPTOR
+            if construct_assert {
+                requests.materialize_generated(
+                    &INLINE_CLASS_CONSTRUCT_ASSERT_HELPER_DESCRIPTOR,
+                    self.inline,
+                    &[
+                        ("_construct", &names.construct),
+                        ("_construct2", &names.construct_runtime),
+                    ],
+                );
             } else {
-                &INLINE_CLASS_CONSTRUCT_HELPER_DESCRIPTOR
-            };
-            requests.materialize_generated(
-                descriptor,
-                self.inline,
-                &[
-                    ("_construct", &names.construct),
-                    ("_construct2", &names.construct_runtime),
-                ],
-            );
+                requests.materialize_generated(
+                    &INLINE_CLASS_CONSTRUCT_HELPER_DESCRIPTOR,
+                    self.inline,
+                    &[("_construct", &names.construct)],
+                );
+            }
         }
         if self.super_reference {
             let descriptor = if self.super_accessor {
@@ -191,20 +246,14 @@ impl ClassHelperPlan {
             requests.materialize_generated(
                 &INLINE_CLASS_SUPER_GET_HELPER_DESCRIPTOR,
                 self.inline,
-                &[
-                    ("_get", &names.super_get),
-                    ("_get2", &names.super_get_runtime),
-                ],
+                &[("_get", &names.super_get)],
             );
         }
         if self.property_key {
             requests.materialize_generated(
-                &INLINE_CLASS_KEY_HELPER_DESCRIPTOR,
+                &INLINE_TO_PROPERTY_KEY_HELPER_DESCRIPTOR,
                 self.inline,
-                &[
-                    ("_classKey", &names.property_key),
-                    ("_classKey2", &names.property_key_runtime),
-                ],
+                &[("_toPropertyKey", &names.property_key)],
             );
         }
         requests
@@ -220,7 +269,6 @@ fn direct_class_candidates(
     class_static_blocks: bool,
     private_methods_loose: Option<bool>,
     private_in_loose: Option<bool>,
-    helper_names: &ClassHelperNames,
     reserved: &mut FxHashSet<String>,
 ) -> FxHashMap<NodeId, DirectClassPlan> {
     let nodes = semantic.nodes();
@@ -249,7 +297,7 @@ fn direct_class_candidates(
                     if matches!(method.key, PropertyKey::PrivateIdentifier(_))
             )
         });
-        let has_private_in = class_facts.has_private_in;
+        let has_private_in = class_facts.brand_checks != 0;
         let uses_private_helper = class_facts.uses_private_helper;
         let uses_super_get = own_super_reference_ids.iter().any(|super_id| {
             matches!(
@@ -333,24 +381,6 @@ fn direct_class_candidates(
         // the legacy general-derived template's local constructor thunk.
         let super_name =
             derived.then(|| format!("__nox_super_{}_{}", class.span.start, class.span.end));
-        let receiver_name = derived.then(|| local_name("_this", reserved));
-        let result_name =
-            (derived && constructor.is_some()).then(|| local_name("_result", reserved));
-        let generic_derived = constructor.is_some_and(|constructor| {
-            constructor.value.params.has_parameter()
-                || constructor
-                    .value
-                    .body
-                    .as_ref()
-                    .is_some_and(|body| !has_single_leading_super(body))
-        });
-        let captures_new_target = constructor
-            .and_then(|constructor| constructor.value.body.as_ref())
-            .is_some_and(|body| contains_new_target(body));
-        let new_target_name =
-            (derived && constructor.is_some() && (generic_derived || captures_new_target))
-                .then(|| local_name("_newtarget", reserved));
-        let super_call_name = (derived && generic_derived).then(|| local_name("_super", reserved));
         let mut private_keys = FxHashMap::default();
         let mut computed_keys = FxHashMap::default();
         for element in &class.body.body {
@@ -402,6 +432,25 @@ fn direct_class_candidates(
             .keys()
             .map(|key| (key.clone(), reserve("_privateMethod", reserved)))
             .collect();
+        // Constructor locals must not shadow private keys read by the body.
+        let receiver_name = derived.then(|| local_name("_this", reserved));
+        let result_name =
+            (derived && constructor.is_some()).then(|| local_name("_result", reserved));
+        let generic_derived = constructor.is_some_and(|constructor| {
+            constructor.value.params.has_parameter()
+                || constructor
+                    .value
+                    .body
+                    .as_ref()
+                    .is_some_and(|body| !has_single_leading_super(body))
+        });
+        let captures_new_target = constructor
+            .and_then(|constructor| constructor.value.body.as_ref())
+            .is_some_and(|body| contains_new_target(body));
+        let new_target_name =
+            (derived && constructor.is_some() && (generic_derived || captures_new_target))
+                .then(|| local_name("_newtarget", reserved));
+        let super_call_name = (derived && generic_derived).then(|| local_name("_super", reserved));
         let mut usage = SuperHelperUsage::default();
         if uses_super_get {
             usage.visit_class_body(&class.body);
@@ -409,6 +458,7 @@ fn direct_class_candidates(
         direct.insert(
             node_id,
             DirectClassPlan {
+                can_share: !super::in_with_scope(semantic, node.scope_id()),
                 name,
                 inferred_name,
                 super_name,
@@ -435,7 +485,6 @@ fn direct_class_candidates(
                 initializer_new_target_name: reserve("_fieldNewTarget", reserved),
                 class_properties_loose,
                 class_static_blocks,
-                helper_names: helper_names.clone(),
                 uses_super_get: usage.read,
                 uses_super_reference: usage.write,
                 uses_super_accessor: usage.accessor,
@@ -496,23 +545,20 @@ pub(super) fn prepare_ast(
             helper_requests: None,
         });
     }
-    let mut reserved: FxHashSet<String> = semantic
-        .scoping()
-        .symbol_names()
-        .map(str::to_owned)
-        .collect();
-    let helper_names = ClassHelperNames {
+    // All class-generated bindings start with an underscore. Ignore unrelated
+    // globals so they don't perturb the suffixes based on the set size.
+    let mut reserved = super::reserved_names_with_global_prefix(semantic.scoping(), "_");
+    let mut helper_names = ClassHelperNames {
+        shared: SharedClassHelpers::default(),
         construct: reserve("_construct", &mut reserved),
         construct_runtime: reserve("_construct2", &mut reserved),
         super_get: reserve("_get", &mut reserved),
-        super_get_runtime: reserve("_get2", &mut reserved),
         super_reference: reserve("_superReference", &mut reserved),
         super_reference_runtime: reserve("_superReference2", &mut reserved),
         property_key: reserve("_classKey", &mut reserved),
-        property_key_runtime: reserve("_classKey2", &mut reserved),
         private_base: reserve("_classPrivateFieldLooseBase", &mut reserved),
         check_in_rhs: reserve("_checkInRHS", &mut reserved),
-        check_in_rhs_runtime: reserve("_checkInRHS2", &mut reserved),
+        key_only: false,
         private_runtime: reserve("_classPrivateFieldLooseBase2", &mut reserved),
     };
     let mut direct = direct_class_candidates(
@@ -523,19 +569,9 @@ pub(super) fn prepare_ast(
         class_static_blocks,
         private_methods_loose,
         private_in_loose,
-        &helper_names,
         &mut reserved,
     );
-    // Superclass parameters are used only during lowering. Allocate them after
-    // member names, against both bindings and unresolved globals, so their
-    // source-based spelling never supplies identity or captures a user name.
-    reserved.extend(
-        semantic
-            .scoping()
-            .root_unresolved_references()
-            .keys()
-            .map(|name| name.to_string()),
-    );
+    // Allocate superclass parameters after member names in stable node order.
     let mut class_ids = direct.keys().copied().collect::<Vec<_>>();
     class_ids.sort_unstable_by_key(|id| id.index());
     for id in class_ids {
@@ -543,11 +579,67 @@ pub(super) fn prepare_ast(
             *name = reserve(name, &mut reserved);
         }
     }
-    let direct_ids = direct.keys().copied().collect::<FxHashSet<_>>();
+    let mut shareable_classes = 0;
+    let mut derived = 0;
+    let mut constructors = 0;
+    let mut fields = 0;
+    let mut private_elements = 0;
+    let mut accessors = 0;
+    let mut computed = 0;
+    let mut brands = 0;
+    let mut definitions = 0;
+    let mut guards = 0;
     for (node_id, node) in semantic.nodes().iter_enumerated() {
         let AstKind::Class(class) = node.kind() else {
             continue;
         };
+        if let Some(plan) = direct.get(&node_id) {
+            if !plan.can_share {
+                continue;
+            }
+            shareable_classes += 1;
+            derived += usize::from(plan.super_name.is_some());
+            brands += class_facts[&node_id].brand_checks;
+            for element in &class.body.body {
+                match element {
+                    ClassElement::MethodDefinition(m) if m.value.body.is_some() => {
+                        if m.kind == MethodDefinitionKind::Constructor {
+                            constructors += usize::from(class.heritage.is_some());
+                            continue;
+                        }
+                        definitions += usize::from(share_method_definition(m));
+                        guards += usize::from(!m.value.generator && !m.value.r#async);
+                        if matches!(m.key, PropertyKey::PrivateIdentifier(_)) {
+                            private_elements += usize::from(m.kind == MethodDefinitionKind::Method);
+                        } else {
+                            accessors += usize::from(m.kind != MethodDefinitionKind::Method);
+                            computed += usize::from(m.computed);
+                        }
+                    }
+                    ClassElement::PropertyDefinition(p)
+                        if matches!(p.key, PropertyKey::PrivateIdentifier(_)) =>
+                    {
+                        private_elements += usize::from(share_field_definition(p.value.as_ref()))
+                    }
+                    ClassElement::PropertyDefinition(p)
+                        if class_properties_loose == Some(false)
+                            || p.r#static
+                                && p.key
+                                    .static_name()
+                                    .is_some_and(|k| matches!(k.as_ref(), "name" | "length")) =>
+                    {
+                        fields += usize::from(share_field_definition(p.value.as_ref()))
+                    }
+                    ClassElement::AccessorProperty(accessor) => {
+                        private_elements +=
+                            usize::from(share_field_definition(accessor.value.as_ref()));
+                        accessors += 2;
+                    }
+                    _ => {}
+                }
+            }
+            continue;
+        }
         let owns_private_method = class.body.body.iter().any(|element| {
             matches!(
                 element,
@@ -555,10 +647,8 @@ pub(super) fn prepare_ast(
                     if matches!(method.key, PropertyKey::PrivateIdentifier(_))
             )
         }) && private_methods_loose.is_some();
-        let owns_private_in = private_in_loose.is_some() && class_facts[&node_id].has_private_in;
-        if !(lower_all_classes || owns_private_method || owns_private_in)
-            || direct_ids.contains(&node_id)
-        {
+        let owns_private_in = private_in_loose.is_some() && class_facts[&node_id].brand_checks != 0;
+        if !(lower_all_classes || owns_private_method || owns_private_in) {
             continue;
         }
         if !class.decorators.is_empty()
@@ -571,11 +661,43 @@ pub(super) fn prepare_ast(
         }
         return Err("classes-direct-plan-missing");
     }
+    // Count only lowered sites. Keep small modules inline and avoid moving
+    // references to shadowed builtins out of the class's lexical environment.
+    // For short methods Terser already saves bytes at four sites, but
+    // gzip still grows. At ten sites the helper prologues amortize well.
+    const MIN_SHARED_SITES: usize = 10;
+    let mut select = |kind, count| {
+        let spec = custom_helper_spec(kind);
+        (count >= MIN_SHARED_SITES
+            && !semantic
+                .scoping()
+                .symbol_names()
+                .any(|name| spec.globals.contains(&name)))
+        .then(|| reserve(spec.name, &mut reserved))
+    };
+    helper_names.shared = SharedClassHelpers {
+        define_method: select(CustomHelper::DefineMethod, definitions),
+        inherit: select(CustomHelper::InheritClass, derived),
+        class_error: select(CustomHelper::ClassCallError, shareable_classes),
+        method_error: select(CustomHelper::MethodConstructError, guards),
+        finish: select(CustomHelper::FinishConstructor, constructors),
+        lock: select(CustomHelper::LockPrototype, shareable_classes),
+        field: select(CustomHelper::DefineField, fields),
+        private: select(CustomHelper::DefinePrivate, private_elements),
+        accessor: select(CustomHelper::DefineAccessor, accessors),
+        computed: select(CustomHelper::ComputedName, computed),
+        get_has_own: select(CustomHelper::GetHasOwn, brands),
+    };
     let uses_construct = direct.values().any(|plan| plan.super_name.is_some());
     let uses_super_get = direct.values().any(|plan| plan.uses_super_get);
     let uses_private = direct
         .values()
         .any(|plan| plan.uses_private_helper || !plan.private_keys.is_empty());
+    let key_only = uses_private && !class_facts.values().any(|facts| facts.uses_private_helper);
+    if key_only {
+        helper_names.private_runtime = reserve("_classPrivateFieldLooseKey", &mut reserved);
+        helper_names.key_only = true;
+    }
     let uses_check_in_rhs = direct.values().any(|plan| plan.uses_check_in_rhs);
     let uses_super_reference = direct.values().any(|plan| plan.uses_super_reference);
     let uses_super_accessor = direct.values().any(|plan| plan.uses_super_accessor);
@@ -601,8 +723,12 @@ pub(super) fn run_ast<'a>(
     program: &mut Program<'a>,
     plan: AstPlan,
 ) -> Result<(bool, CustomHelperRequests), &'static str> {
+    let Some(helpers) = plan.helper_requests else {
+        return Ok((false, CustomHelperRequests::default()));
+    };
     let mut pass = ClassAstLowerer {
         allocator,
+        helpers,
         direct: plan.direct,
         construct_assert: false,
         changed: false,
@@ -616,14 +742,12 @@ pub(super) fn run_ast<'a>(
     if !pass.direct.is_empty() {
         return Err("classes-direct-ast-target-missing");
     }
-    let requests = plan
-        .helper_requests
-        .map(|helpers| helpers.materialize(pass.construct_assert))
-        .unwrap_or_default();
+    let requests = pass.helpers.materialize(pass.construct_assert);
     Ok((pass.changed, requests))
 }
 
 struct ClassAstLowerer<'a> {
+    helpers: ClassHelperPlan,
     allocator: &'a Allocator,
     direct: FxHashMap<NodeId, DirectClassPlan>,
     construct_assert: bool,
@@ -633,6 +757,21 @@ struct ClassAstLowerer<'a> {
 }
 
 impl<'a> ClassAstLowerer<'a> {
+    fn lower(
+        &mut self,
+        class: Class<'a>,
+        plan: &DirectClassPlan,
+    ) -> Result<Expression<'a>, &'static str> {
+        lower_simple_class(
+            self.allocator,
+            class,
+            plan,
+            &self.helpers.names,
+            &mut self.construct_assert,
+            &mut self.private_temporaries,
+        )
+    }
+
     fn prepend_private_temporaries(
         &self,
         statements: &mut ArenaVec<'a, Statement<'a>>,
@@ -750,13 +889,7 @@ impl<'a> VisitMut<'a> for ClassAstLowerer<'a> {
                 if self.error.is_some() {
                     return;
                 }
-                match lower_simple_class(
-                    self.allocator,
-                    class,
-                    &plan,
-                    &mut self.construct_assert,
-                    &mut self.private_temporaries,
-                ) {
+                match self.lower(class, &plan) {
                     Ok(expression) => {
                         declaration.declaration = ExportDefaultDeclarationKind::from(
                             oxc_ast::ast::Expression::new_identifier(
@@ -806,13 +939,7 @@ impl<'a> VisitMut<'a> for ClassAstLowerer<'a> {
                 if self.error.is_some() {
                     return;
                 }
-                match lower_simple_class(
-                    self.allocator,
-                    class,
-                    &plan,
-                    &mut self.construct_assert,
-                    &mut self.private_temporaries,
-                ) {
+                match self.lower(class, &plan) {
                     Ok(expression) => {
                         statements[index] = Statement::VariableDeclaration(direct_class_variable(
                             &ast,
@@ -850,13 +977,7 @@ impl<'a> VisitMut<'a> for ClassAstLowerer<'a> {
             if self.error.is_some() {
                 return;
             }
-            match lower_simple_class(
-                self.allocator,
-                class,
-                &plan,
-                &mut self.construct_assert,
-                &mut self.private_temporaries,
-            ) {
+            match self.lower(class, &plan) {
                 Ok(lowered) => {
                     *expression = lowered;
                     self.changed = true;
@@ -885,13 +1006,7 @@ impl<'a> VisitMut<'a> for ClassAstLowerer<'a> {
         if self.error.is_some() {
             return;
         }
-        match lower_simple_class(
-            self.allocator,
-            class,
-            &plan,
-            &mut self.construct_assert,
-            &mut self.private_temporaries,
-        ) {
+        match self.lower(class, &plan) {
             Ok(expression) => {
                 let _ = binding;
                 declaration.declaration = ExportDefaultDeclarationKind::from(expression);
@@ -918,13 +1033,7 @@ impl<'a> VisitMut<'a> for ClassAstLowerer<'a> {
         if self.error.is_some() {
             return;
         }
-        match lower_simple_class(
-            self.allocator,
-            class,
-            &plan,
-            &mut self.construct_assert,
-            &mut self.private_temporaries,
-        ) {
+        match self.lower(class, &plan) {
             Ok(expression) => {
                 declaration.declaration = Declaration::VariableDeclaration(direct_class_variable(
                     &ast,
@@ -941,7 +1050,7 @@ impl<'a> VisitMut<'a> for ClassAstLowerer<'a> {
     }
 }
 
-fn direct_class_variable<'a>(
+pub(super) fn direct_class_variable<'a>(
     ast: &AstBuilder<'a>,
     span: Span,
     name: &str,
@@ -987,6 +1096,7 @@ fn lower_derived_constructor_body<'a>(
     anchor: Span,
     instance_initializers: &mut ArenaVec<'a, Statement<'a>>,
     construct_assert: &mut bool,
+    finish: Option<&str>,
 ) -> Result<bool, &'static str> {
     let parameters = function.params.has_parameter().then(|| {
         std::mem::replace(
@@ -1048,6 +1158,7 @@ fn lower_derived_constructor_body<'a>(
             anchor,
             instance_initializers,
             construct_assert,
+            finish,
         )?
     {
         return Ok(false);
@@ -1066,6 +1177,7 @@ fn lower_derived_constructor_body<'a>(
         instance_initializers,
         parameters,
         construct_assert,
+        finish,
     )?;
     Ok(false)
 }
@@ -1183,6 +1295,7 @@ fn lower_leading_super_constructor_body<'a>(
     anchor: Span,
     instance_initializers: &mut ArenaVec<'a, Statement<'a>>,
     construct_assert: &mut bool,
+    finish: Option<&str>,
 ) -> Result<bool, &'static str> {
     let mut counter = SuperCallCounter { count: 0 };
     for statement in &mut body.statements {
@@ -1347,6 +1460,17 @@ fn lower_leading_super_constructor_body<'a>(
             ast.builder(),
         ),
     ));
+    if let Some(helper) = finish {
+        rewritten.push(finish_constructor(
+            ast,
+            anchor,
+            helper,
+            receiver_name,
+            result_name,
+        ));
+        body.statements = rewritten;
+        return Ok(true);
+    }
     rewritten.push(possible_constructor_return_statement(
         ast,
         anchor,
@@ -1380,6 +1504,7 @@ fn lower_general_derived_constructor_body<'a>(
     instance_initializers: &mut ArenaVec<'a, Statement<'a>>,
     mut parameters: Option<ArenaBox<'a, FormalParameters<'a>>>,
     construct_assert: &mut bool,
+    finish: Option<&str>,
 ) -> Result<(), &'static str> {
     let mut contents = std::mem::replace(&mut body.statements, ArenaVec::new_in(ast));
     let mut super_rewriter = SuperThunkCallRewriter {
@@ -1613,6 +1738,16 @@ fn lower_general_derived_constructor_body<'a>(
             None,
             result,
         )));
+    if let Some(helper) = finish {
+        body.statements.push(finish_constructor(
+            ast,
+            anchor,
+            helper,
+            receiver_name,
+            result_name,
+        ));
+        return Ok(());
+    }
     body.statements.push(possible_constructor_return_statement(
         ast,
         anchor,
@@ -1877,6 +2012,24 @@ fn function_receiver_call_statement<'a>(
     )
 }
 
+// Both locals must be read after the continuation. It may initialize the
+// receiver or return an object without ever invoking super.
+fn finish_constructor<'a>(
+    ast: &AstBuilder<'a>,
+    anchor: Span,
+    helper: &str,
+    receiver: &str,
+    result: &str,
+) -> Statement<'a> {
+    let args = [receiver, result]
+        .map(|id| Expression::new_identifier(anchor, ast.allocator().alloc_str(id), ast.builder()));
+    Statement::new_return_statement(
+        anchor,
+        Some(class_helper_expression(ast, anchor, helper, args)),
+        ast.builder(),
+    )
+}
+
 fn possible_constructor_return_statement<'a>(
     ast: &AstBuilder<'a>,
     span: Span,
@@ -2126,6 +2279,7 @@ struct PrivateLooseRewriter<'a, 'p> {
     keys: &'p FxHashMap<String, (String, String)>,
     base_name: &'a str,
     check_in_rhs_name: &'a str,
+    get_has_own: Option<&'a str>,
 }
 
 impl<'a> PrivateLooseRewriter<'a, '_> {
@@ -2184,6 +2338,7 @@ impl<'a> VisitMut<'a> for PrivateLooseRewriter<'a, '_> {
             keys: &keys,
             base_name: self.base_name,
             check_in_rhs_name: self.check_in_rhs_name,
+            get_has_own: self.get_has_own,
         }
         .visit_class_body(&mut class.body);
     }
@@ -2244,24 +2399,33 @@ impl<'a> VisitMut<'a> for PrivateLooseRewriter<'a, '_> {
                     self.allocator.alloc_str(key),
                     ast.builder(),
                 )));
-                *expression = oxc_ast::ast::Expression::new_call_expression(
-                    private_in.span,
-                    Expression::from(oxc_ast::ast::MemberExpression::new_static_member_expression(
-                        private_in.span,
-                        Expression::from(oxc_ast::ast::MemberExpression::new_static_member_expression(
-                            private_in.span,
-                            Expression::from(oxc_ast::ast::MemberExpression::new_static_member_expression(
-                                private_in.span,
-                                oxc_ast::ast::Expression::new_identifier(private_in.span, "Object", ast.builder()),
-                                oxc_ast::ast::IdentifierName::new(private_in.span, "prototype", ast.builder()),
-                                false, ast.builder())),
-                            oxc_ast::ast::IdentifierName::new(private_in.span, "hasOwnProperty", ast.builder()),
-                            false, ast.builder())),
-                        oxc_ast::ast::IdentifierName::new(private_in.span, "call", ast.builder()),
-                        false, ast.builder())),
+                // Resolve both hasOwnProperty and .call before the RHS runs.
+                let span = private_in.span;
+                let member = |object, name: &'static str| {
+                    Expression::from(
+                        oxc_ast::ast::MemberExpression::new_static_member_expression(
+                            span,
+                            object,
+                            oxc_ast::ast::IdentifierName::new(span, name, ast.builder()),
+                            false,
+                            ast.builder(),
+                        ),
+                    )
+                };
+                let has_own = if let Some(helper) = self.get_has_own {
+                    class_helper_expression(&ast, span, helper, [])
+                } else {
+                    let object = Expression::new_identifier(span, "Object", ast.builder());
+                    member(member(object, "prototype"), "hasOwnProperty")
+                };
+                *expression = Expression::new_call_expression(
+                    span,
+                    member(has_own, "call"),
                     None::<ArenaBox<'a, TSTypeParameterInstantiation<'a>>>,
                     arguments,
-                    false, ast.builder());
+                    false,
+                    ast.builder(),
+                );
             }
             _ => walk_mut::walk_expression(self, expression),
         }
@@ -3064,15 +3228,18 @@ fn derived_inheritance_statements<'a>(
         ast.builder(),
     );
     let mut statements = ArenaVec::new_in(ast);
-    let invalid_super = oxc_ast::ast::Expression::new_logical_expression(
-        anchor,
-        oxc_ast::ast::Expression::new_binary_expression(
+    let has_parent = || {
+        Expression::new_binary_expression(
             anchor,
             super_reference(),
             oxc_syntax::operator::BinaryOperator::StrictInequality,
-            oxc_ast::ast::Expression::new_null_literal(anchor, ast.builder()),
+            Expression::new_null_literal(anchor, ast.builder()),
             ast.builder(),
-        ),
+        )
+    };
+    let invalid_super = Expression::new_logical_expression(
+        anchor,
+        has_parent(),
         oxc_syntax::operator::LogicalOperator::And,
         oxc_ast::ast::Expression::new_binary_expression(
             anchor,
@@ -3204,11 +3371,20 @@ fn derived_inheritance_statements<'a>(
         ),
         ast.builder(),
     ));
-    statements.push(oxc_ast::ast::Statement::new_if_statement(
+    // With extends null only the instance prototype chain ends at null.
+    // The constructor retains its ordinary Function.prototype parent.
+    let link_constructor = Statement::new_if_statement(
         anchor,
         set_prototype_of(),
         set_statement,
         Some(fallback),
+        ast.builder(),
+    );
+    statements.push(Statement::new_if_statement(
+        anchor,
+        has_parent(),
+        link_constructor,
+        None,
         ast.builder(),
     ));
     statements
@@ -3219,6 +3395,7 @@ fn derived_inheritance_statements<'a>(
 struct PrivateKeyClosureCapture<'a, 'p> {
     allocator: &'a Allocator,
     plan: &'p DirectClassPlan,
+    property_key: &'p str,
 }
 impl<'a> VisitMut<'a> for PrivateKeyClosureCapture<'a, '_> {
     fn visit_expression(&mut self, expression: &mut Expression<'a>) {
@@ -3296,8 +3473,7 @@ impl<'a> VisitMut<'a> for PrivateKeyClosureCapture<'a, '_> {
                         value_span,
                         oxc_ast::ast::Expression::new_identifier(
                             value_span,
-                            self.allocator
-                                .alloc_str(&self.plan.helper_names.property_key),
+                            self.allocator.alloc_str(self.property_key),
                             ast.builder(),
                         ),
                         None::<ArenaBox<'a, TSTypeParameterInstantiation<'a>>>,
@@ -3480,20 +3656,30 @@ fn lower_simple_class<'a>(
     allocator: &'a Allocator,
     mut class: Class<'a>,
     plan: &DirectClassPlan,
+    helper_names: &ClassHelperNames,
     construct_assert: &mut bool,
     private_temporaries: &mut Vec<String>,
 ) -> Result<Expression<'a>, &'static str> {
     let ast = AstBuilder::new(allocator);
     let anchor = class.span;
     let name = &plan.name;
+    let shared = if plan.can_share {
+        &helper_names.shared
+    } else {
+        &SharedClassHelpers::default()
+    };
     let super_class = class.heritage.take().map(|heritage| heritage.expression);
     let super_name = plan.super_name.as_deref();
     if !plan.private_keys.is_empty() {
         PrivateLooseRewriter {
             allocator,
             keys: &plan.private_keys,
-            base_name: allocator.alloc_str(&plan.helper_names.private_base),
-            check_in_rhs_name: allocator.alloc_str(&plan.helper_names.check_in_rhs),
+            base_name: allocator.alloc_str(&helper_names.private_base),
+            check_in_rhs_name: allocator.alloc_str(&helper_names.check_in_rhs),
+            get_has_own: shared
+                .get_has_own
+                .as_deref()
+                .map(|n| allocator.alloc_str(n)),
         }
         .visit_class_body(&mut class.body);
     }
@@ -3542,15 +3728,17 @@ fn lower_simple_class<'a>(
                         && !value.r#async
                         && let Some(body) = value.body.as_mut()
                     {
-                        body.statements
-                            .insert(0, method_construct_guard(&ast, method.span));
+                        body.statements.insert(
+                            0,
+                            class_guard(&ast, method.span, false, shared.method_error.as_deref()),
+                        );
                     }
                     if let Some(body) = value.body.as_mut() {
                         let mut rewriter = SuperAccessRewriter {
                             allocator,
                             class_name: allocator.alloc_str(name),
-                            get_name: allocator.alloc_str(&plan.helper_names.super_get),
-                            reference_name: allocator.alloc_str(&plan.helper_names.super_reference),
+                            get_name: allocator.alloc_str(&helper_names.super_get),
+                            reference_name: allocator.alloc_str(&helper_names.super_reference),
                             is_static: method.r#static,
                             receiver_name: None,
                         };
@@ -3633,6 +3821,7 @@ fn lower_simple_class<'a>(
                         let statement = private_element_initializer(
                             &ast,
                             name,
+                            shared.private.as_deref(),
                             &private_key,
                             Some(oxc_ast::ast::Expression::new_identifier(
                                 method.span,
@@ -3670,9 +3859,8 @@ fn lower_simple_class<'a>(
                             SuperAccessRewriter {
                                 allocator,
                                 class_name: allocator.alloc_str(name),
-                                get_name: allocator.alloc_str(&plan.helper_names.super_get),
-                                reference_name: allocator
-                                    .alloc_str(&plan.helper_names.super_reference),
+                                get_name: allocator.alloc_str(&helper_names.super_get),
+                                reference_name: allocator.alloc_str(&helper_names.super_reference),
                                 is_static: property.r#static,
                                 receiver_name: property.r#static.then(|| allocator.alloc_str(name)),
                             }
@@ -3703,6 +3891,10 @@ fn lower_simple_class<'a>(
                         private_element_initializer(
                             &ast,
                             name,
+                            shared
+                                .private
+                                .as_deref()
+                                .filter(|_| share_field_definition(property.value.as_ref())),
                             plan.private_keys
                                 .get(key.name.as_str())
                                 .ok_or("classes-direct-private-key-missing")?
@@ -3720,6 +3912,7 @@ fn lower_simple_class<'a>(
                         name,
                         property,
                         computed_binding.as_deref(),
+                        shared.field.as_deref(),
                         plan.class_properties_loose
                             .ok_or("classes-direct-field-options-missing")?
                             && !requires_definition,
@@ -3746,8 +3939,8 @@ fn lower_simple_class<'a>(
                     SuperAccessRewriter {
                         allocator,
                         class_name: allocator.alloc_str(name),
-                        get_name: allocator.alloc_str(&plan.helper_names.super_get),
-                        reference_name: allocator.alloc_str(&plan.helper_names.super_reference),
+                        get_name: allocator.alloc_str(&helper_names.super_get),
+                        reference_name: allocator.alloc_str(&helper_names.super_reference),
                         is_static: accessor.r#static,
                         receiver_name: None,
                     }
@@ -3773,6 +3966,10 @@ fn lower_simple_class<'a>(
                 let initializer = private_element_initializer(
                     &ast,
                     name,
+                    shared
+                        .private
+                        .as_deref()
+                        .filter(|_| share_field_definition(accessor.value.as_ref())),
                     &backing,
                     accessor.value.take(),
                     accessor.r#static,
@@ -3796,8 +3993,8 @@ fn lower_simple_class<'a>(
                 let mut rewriter = SuperAccessRewriter {
                     allocator,
                     class_name: allocator.alloc_str(name),
-                    get_name: allocator.alloc_str(&plan.helper_names.super_get),
-                    reference_name: allocator.alloc_str(&plan.helper_names.super_reference),
+                    get_name: allocator.alloc_str(&helper_names.super_get),
+                    reference_name: allocator.alloc_str(&helper_names.super_reference),
                     is_static: true,
                     receiver_name: None,
                 };
@@ -3930,9 +4127,9 @@ fn lower_simple_class<'a>(
                 &mut function,
                 name,
                 super_name,
-                &plan.helper_names.construct,
-                &plan.helper_names.super_get,
-                &plan.helper_names.super_reference,
+                &helper_names.construct,
+                &helper_names.super_get,
+                &helper_names.super_reference,
                 receiver_name,
                 plan.result_name
                     .as_deref()
@@ -3943,6 +4140,7 @@ fn lower_simple_class<'a>(
                 anchor,
                 &mut instance_initializers,
                 construct_assert,
+                shared.finish.as_deref(),
             )?;
         }
         function.r#type = FunctionType::FunctionDeclaration;
@@ -3959,7 +4157,7 @@ fn lower_simple_class<'a>(
             &ast,
             name,
             super_name,
-            &plan.helper_names.construct,
+            &helper_names.construct,
             receiver_name,
             anchor,
             &mut instance_initializers,
@@ -3999,12 +4197,17 @@ fn lower_simple_class<'a>(
         return Err("classes-direct-constructor-body-missing");
     };
     let mut original_body = std::mem::replace(&mut body.statements, ArenaVec::new_in(&ast));
-    body.statements.push(class_call_guard(&ast, name, anchor));
+    body.statements.push(class_guard(
+        &ast,
+        anchor,
+        true,
+        shared.class_error.as_deref(),
+    ));
     if let Some(receiver_name) = plan.receiver_name.as_deref() {
         let mut rewriter = DerivedThisRewriter {
             allocator,
             receiver_name: allocator.alloc_str(receiver_name),
-            construct_name: allocator.alloc_str(&plan.helper_names.construct),
+            construct_name: allocator.alloc_str(&helper_names.construct),
             used: false,
         };
         for statement in &mut instance_initializers {
@@ -4036,23 +4239,31 @@ fn lower_simple_class<'a>(
             None::<ArenaBox<'a, TSTypeAnnotation<'a>>>,
             Some(oxc_ast::ast::Expression::new_call_expression(
                 anchor,
-                Expression::from(
-                    oxc_ast::ast::MemberExpression::new_static_member_expression(
+                if helper_names.key_only {
+                    Expression::new_identifier(
                         anchor,
-                        oxc_ast::ast::Expression::new_identifier(
-                            anchor,
-                            allocator.alloc_str(&plan.helper_names.private_runtime),
-                            ast.builder(),
-                        ),
-                        oxc_ast::ast::IdentifierName::new(
-                            anchor,
-                            "classPrivateFieldLooseKey",
-                            ast.builder(),
-                        ),
-                        false,
+                        allocator.alloc_str(&helper_names.private_runtime),
                         ast.builder(),
-                    ),
-                ),
+                    )
+                } else {
+                    Expression::from(
+                        oxc_ast::ast::MemberExpression::new_static_member_expression(
+                            anchor,
+                            oxc_ast::ast::Expression::new_identifier(
+                                anchor,
+                                allocator.alloc_str(&helper_names.private_runtime),
+                                ast.builder(),
+                            ),
+                            oxc_ast::ast::IdentifierName::new(
+                                anchor,
+                                "classPrivateFieldLooseKey",
+                                ast.builder(),
+                            ),
+                            false,
+                            ast.builder(),
+                        ),
+                    )
+                },
                 None::<ArenaBox<'a, TSTypeParameterInstantiation<'a>>>,
                 oxc_allocator::Vec::from_array_in(
                     [Argument::from(
@@ -4147,7 +4358,12 @@ fn lower_simple_class<'a>(
     let private_key_thunks = !plan.private_keys.is_empty() && !suspended_private_keys;
     for (binding, mut key, span) in computed_key_initializers {
         if suspended_private_keys {
-            PrivateKeyClosureCapture { allocator, plan }.visit_expression(&mut key);
+            PrivateKeyClosureCapture {
+                allocator,
+                plan,
+                property_key: &helper_names.property_key,
+            }
+            .visit_expression(&mut key);
         }
         wrapper_parameters.push(oxc_ast::ast::FormalParameter::new(
             span,
@@ -4268,7 +4484,7 @@ fn lower_simple_class<'a>(
             span,
             oxc_ast::ast::Expression::new_identifier(
                 span,
-                allocator.alloc_str(&plan.helper_names.property_key),
+                allocator.alloc_str(&helper_names.property_key),
                 ast.builder(),
             ),
             None::<ArenaBox<'a, TSTypeParameterInstantiation<'a>>>,
@@ -4347,45 +4563,54 @@ fn lower_simple_class<'a>(
     }
     let after_constructor = wrapper_statements.len();
     for method in methods {
-        let method_name =
-            match &method.key {
-                PropertyKey::StringLiteral(key) if !method.computed => {
-                    let prefix = match method.kind {
-                        MethodDefinitionKind::Get => "get ",
-                        MethodDefinitionKind::Set => "set ",
-                        _ => "",
-                    };
-                    Some(oxc_ast::ast::Expression::new_string_literal(
-                        anchor,
-                        allocator.alloc_str(&format!("{prefix}{}", key.value)),
-                        None,
-                        ast.builder(),
-                    ))
-                }
-                PropertyKey::StaticIdentifier(key) if !method.computed => {
-                    let prefix = match method.kind {
-                        MethodDefinitionKind::Get => "get ",
-                        MethodDefinitionKind::Set => "set ",
-                        _ => "",
-                    };
-                    Some(oxc_ast::ast::Expression::new_string_literal(
-                        anchor,
-                        allocator.alloc_str(&format!("{prefix}{}", key.name)),
-                        None,
-                        ast.builder(),
-                    ))
-                }
-                PropertyKey::StaticIdentifier(key) if method.computed => Some(
-                    computed_function_name(&ast, key.name.as_str(), method.kind, anchor),
-                ),
-                PropertyKey::Identifier(key) if method.computed => Some(computed_function_name(
-                    &ast,
-                    key.name.as_str(),
-                    method.kind,
+        let define = shared
+            .define_method
+            .as_deref()
+            .filter(|_| share_method_definition(&method));
+        let method_name = match &method.key {
+            _ if define.is_some() && !method.computed => None,
+            PropertyKey::StringLiteral(key) if !method.computed => {
+                let prefix = match method.kind {
+                    MethodDefinitionKind::Get => "get ",
+                    MethodDefinitionKind::Set => "set ",
+                    _ => "",
+                };
+                Some(oxc_ast::ast::Expression::new_string_literal(
                     anchor,
-                )),
-                _ => None,
-            };
+                    allocator.alloc_str(&format!("{prefix}{}", key.value)),
+                    None,
+                    ast.builder(),
+                ))
+            }
+            PropertyKey::StaticIdentifier(key) if !method.computed => {
+                let prefix = match method.kind {
+                    MethodDefinitionKind::Get => "get ",
+                    MethodDefinitionKind::Set => "set ",
+                    _ => "",
+                };
+                Some(oxc_ast::ast::Expression::new_string_literal(
+                    anchor,
+                    allocator.alloc_str(&format!("{prefix}{}", key.name)),
+                    None,
+                    ast.builder(),
+                ))
+            }
+            PropertyKey::StaticIdentifier(key) if method.computed => Some(computed_function_name(
+                &ast,
+                key.name.as_str(),
+                method.kind,
+                anchor,
+                shared.computed.as_deref(),
+            )),
+            PropertyKey::Identifier(key) if method.computed => Some(computed_function_name(
+                &ast,
+                key.name.as_str(),
+                method.kind,
+                anchor,
+                shared.computed.as_deref(),
+            )),
+            _ => None,
+        };
         let key = match method.key {
             PropertyKey::StaticIdentifier(key) if !method.computed => {
                 oxc_ast::ast::Expression::new_string_literal(anchor, key.name, None, ast.builder())
@@ -4403,15 +4628,17 @@ fn lower_simple_class<'a>(
             return Err("classes-direct-method-body-missing");
         };
         if needs_construct_guard {
-            body.statements
-                .insert(0, method_construct_guard(&ast, method.span));
+            body.statements.insert(
+                0,
+                class_guard(&ast, method.span, false, shared.method_error.as_deref()),
+            );
         }
         {
             let mut rewriter = SuperAccessRewriter {
                 allocator,
                 class_name: allocator.alloc_str(name),
-                get_name: allocator.alloc_str(&plan.helper_names.super_get),
-                reference_name: allocator.alloc_str(&plan.helper_names.super_reference),
+                get_name: allocator.alloc_str(&helper_names.super_get),
+                reference_name: allocator.alloc_str(&helper_names.super_reference),
                 is_static: method.r#static,
                 receiver_name: None,
             };
@@ -4441,6 +4668,38 @@ fn lower_simple_class<'a>(
                 ),
             )
         };
+        if let Some(helper) = define {
+            let value = Expression::FunctionExpression(function);
+            wrapper_statements.push(if let Some(name) = method_name {
+                class_helper_call(&ast, anchor, helper, [target, key, value, name])
+            } else {
+                class_helper_call(&ast, anchor, helper, [target, key, value])
+            });
+            continue;
+        }
+        if let Some(helper) = &shared.accessor
+            && method.kind != MethodDefinitionKind::Method
+            && let Some(name) = method_name
+        {
+            let setter = Expression::new_boolean_literal(
+                anchor,
+                method.kind == MethodDefinitionKind::Set,
+                ast.builder(),
+            );
+            wrapper_statements.push(class_helper_call(
+                &ast,
+                anchor,
+                helper,
+                [
+                    target,
+                    key,
+                    Expression::FunctionExpression(function),
+                    name,
+                    setter,
+                ],
+            ));
+            continue;
+        }
         let mut descriptor = ArenaVec::new_in(&ast);
         let (kind, property) = match method.kind {
             MethodDefinitionKind::Method => (PropertyKind::Init, "value"),
@@ -4499,10 +4758,33 @@ fn lower_simple_class<'a>(
         ));
     }
     if let Some(super_name) = super_name {
-        let mut inheritance = derived_inheritance_statements(&ast, name, super_name, anchor);
-        wrapper_statements.splice(after_constructor..after_constructor, inheritance.drain(..));
+        if let Some(helper) = &shared.inherit {
+            let args = [name.as_str(), super_name].map(|id| {
+                Expression::new_identifier(anchor, allocator.alloc_str(id), ast.builder())
+            });
+            wrapper_statements.insert(
+                after_constructor,
+                class_helper_call(&ast, anchor, helper, args),
+            );
+        } else {
+            let mut inheritance = derived_inheritance_statements(&ast, name, super_name, anchor);
+            wrapper_statements.splice(after_constructor..after_constructor, inheritance.drain(..));
+        }
     }
-    wrapper_statements.push(lock_class_prototype(&ast, name, anchor));
+    wrapper_statements.push(if let Some(helper) = &shared.lock {
+        class_helper_call(
+            &ast,
+            anchor,
+            helper,
+            [Expression::new_identifier(
+                anchor,
+                allocator.alloc_str(name),
+                ast.builder(),
+            )],
+        )
+    } else {
+        lock_class_prototype(&ast, name, anchor)
+    });
     wrapper_statements.append(&mut static_initializers);
     wrapper_statements.push(oxc_ast::ast::Statement::new_return_statement(
         anchor,
@@ -4868,9 +5150,11 @@ fn auto_accessor_methods<'a>(
     (get, set)
 }
 
+#[expect(clippy::too_many_arguments)]
 fn private_element_initializer<'a>(
     ast: &AstBuilder<'a>,
     class_name: &str,
+    helper: Option<&str>,
     key_name: &str,
     value: Option<Expression<'a>>,
     is_static: bool,
@@ -4887,6 +5171,21 @@ fn private_element_initializer<'a>(
         oxc_ast::ast::Expression::new_this_expression(anchor, ast.builder())
     };
     let value = value.unwrap_or_else(|| super::void_zero(ast, anchor));
+    if let Some(helper) = helper {
+        let key =
+            Expression::new_identifier(anchor, ast.allocator().alloc_str(key_name), ast.builder());
+        return class_helper_call(
+            ast,
+            anchor,
+            helper,
+            [
+                target,
+                key,
+                value,
+                Expression::new_boolean_literal(anchor, writable, ast.builder()),
+            ],
+        );
+    }
     let mut descriptor = ArenaVec::new_in(ast);
     if writable {
         descriptor.push(oxc_ast::ast::ObjectPropertyKind::new_object_property(
@@ -4932,9 +5231,11 @@ fn public_field_initializer<'a>(
     class_name: &str,
     mut property: oxc_ast::ast::PropertyDefinition<'a>,
     computed_binding: Option<&str>,
+    helper: Option<&str>,
     loose: bool,
     generated_span: Span,
 ) -> Result<(bool, Statement<'a>), &'static str> {
+    let helper = helper.filter(|_| share_field_definition(property.value.as_ref()));
     let anchor = generated_span;
     let (key_span, key_name, computed_key) = if let Some(binding) = computed_binding {
         (
@@ -5002,6 +5303,14 @@ fn public_field_initializer<'a>(
             value,
             ast.builder(),
         )
+    } else if let Some(helper) = helper {
+        let key = computed_key.unwrap_or_else(|| {
+            Expression::new_string_literal(key_span, key_name.unwrap(), None, ast.builder())
+        });
+        return Ok((
+            property.r#static,
+            class_helper_call(ast, anchor, helper, [target, key, value]),
+        ));
     } else {
         let mut descriptor = ArenaVec::new_in(ast);
         for (name, value) in [
@@ -5053,62 +5362,78 @@ fn public_field_initializer<'a>(
     ))
 }
 
-fn class_call_guard<'a>(ast: &AstBuilder<'a>, _name: &str, anchor: Span) -> Statement<'a> {
-    let test = oxc_ast::ast::Expression::new_unary_expression(
+fn class_helper_call<'a, const N: usize>(
+    ast: &AstBuilder<'a>,
+    anchor: Span,
+    name: &str,
+    args: [Expression<'a>; N],
+) -> Statement<'a> {
+    Statement::new_expression_statement(
         anchor,
-        oxc_syntax::operator::UnaryOperator::LogicalNot,
-        oxc_ast::ast::Expression::new_new_target(anchor, ast.builder()),
-        ast.builder(),
-    );
-    let mut arguments = ArenaVec::new_in(ast);
-    arguments.push(Argument::from(
-        oxc_ast::ast::Expression::new_string_literal(
-            anchor,
-            "Cannot call a class as a function",
-            None,
-            ast.builder(),
-        ),
-    ));
-    let error = oxc_ast::ast::Expression::new_new_expression(
-        anchor,
-        oxc_ast::ast::Expression::new_identifier(anchor, "TypeError", ast.builder()),
-        None::<ArenaBox<'a, TSTypeParameterInstantiation<'a>>>,
-        arguments,
-        ast.builder(),
-    );
-    oxc_ast::ast::Statement::new_if_statement(
-        anchor,
-        test,
-        oxc_ast::ast::Statement::new_throw_statement(anchor, error, ast.builder()),
-        None,
+        class_helper_expression(ast, anchor, name, args),
         ast.builder(),
     )
 }
 
-fn method_construct_guard<'a>(ast: &AstBuilder<'a>, anchor: Span) -> Statement<'a> {
-    let mut arguments = ArenaVec::new_in(ast);
-    arguments.push(Argument::from(
-        oxc_ast::ast::Expression::new_string_literal(
-            anchor,
-            "Class methods cannot be invoked with 'new'",
-            None,
-            ast.builder(),
-        ),
-    ));
-    let error = oxc_ast::ast::Expression::new_new_expression(
+fn class_helper_expression<'a, const N: usize>(
+    ast: &AstBuilder<'a>,
+    anchor: Span,
+    name: &str,
+    args: [Expression<'a>; N],
+) -> Expression<'a> {
+    let arguments = ArenaVec::from_iter_in(args.into_iter().map(Argument::from), ast);
+    Expression::new_call_expression(
         anchor,
-        oxc_ast::ast::Expression::new_identifier(anchor, "TypeError", ast.builder()),
+        Expression::new_identifier(anchor, ast.allocator().alloc_str(name), ast.builder()),
         None::<ArenaBox<'a, TSTypeParameterInstantiation<'a>>>,
         arguments,
-        ast.builder(),
-    );
-    oxc_ast::ast::Statement::new_if_statement(
-        anchor,
-        oxc_ast::ast::Expression::new_new_target(anchor, ast.builder()),
-        oxc_ast::ast::Statement::new_throw_statement(anchor, error, ast.builder()),
-        None,
+        false,
         ast.builder(),
     )
+}
+
+fn class_guard<'a>(
+    ast: &AstBuilder<'a>,
+    anchor: Span,
+    constructor: bool,
+    helper: Option<&str>,
+) -> Statement<'a> {
+    let target = Expression::new_new_target(anchor, ast.builder());
+    let test = if constructor {
+        Expression::new_unary_expression(
+            anchor,
+            oxc_syntax::operator::UnaryOperator::LogicalNot,
+            target,
+            ast.builder(),
+        )
+    } else {
+        target
+    };
+    let failure = if let Some(helper) = helper {
+        class_helper_call(ast, anchor, helper, [])
+    } else {
+        let message = if constructor {
+            "Cannot call a class as a function"
+        } else {
+            "Class methods cannot be invoked with 'new'"
+        };
+        let mut arguments = ArenaVec::new_in(ast);
+        arguments.push(Argument::from(Expression::new_string_literal(
+            anchor,
+            message,
+            None,
+            ast.builder(),
+        )));
+        let error = Expression::new_new_expression(
+            anchor,
+            Expression::new_identifier(anchor, "TypeError", ast.builder()),
+            None::<ArenaBox<'a, TSTypeParameterInstantiation<'a>>>,
+            arguments,
+            ast.builder(),
+        );
+        Statement::new_throw_statement(anchor, error, ast.builder())
+    };
+    Statement::new_if_statement(anchor, test, failure, None, ast.builder())
 }
 
 fn set_function_name<'a>(
@@ -5154,6 +5479,7 @@ fn computed_function_name<'a>(
     key_name: &str,
     kind: MethodDefinitionKind,
     anchor: Span,
+    helper: Option<&str>,
 ) -> Expression<'a> {
     let key = || {
         oxc_ast::ast::Expression::new_identifier(
@@ -5162,95 +5488,99 @@ fn computed_function_name<'a>(
             ast.builder(),
         )
     };
-    // Native computed-property naming reads the symbol's internal description,
-    // rather than invoking a replaceable Symbol.prototype.description getter.
-    let function = oxc_ast::ast::Expression::new_function_expression(
-        anchor,
-        FunctionType::FunctionExpression,
-        None,
-        false,
-        false,
-        false,
-        None::<ArenaBox<'a, TSTypeParameterDeclaration<'a>>>,
-        None::<ArenaBox<'a, TSThisParameter<'a>>>,
-        oxc_ast::ast::FormalParameters::boxed(
+    let base = if let Some(helper) = helper {
+        class_helper_expression(ast, anchor, helper, [key()])
+    } else {
+        // Native computed-property naming reads the symbol's internal description,
+        // rather than invoking a replaceable Symbol.prototype.description getter.
+        let function = oxc_ast::ast::Expression::new_function_expression(
             anchor,
-            FormalParameterKind::FormalParameter,
-            ArenaVec::new_in(ast),
-            None::<ArenaBox<'a, FormalParameterRest<'a>>>,
-            ast.builder(),
-        ),
-        None::<ArenaBox<'a, TSTypeAnnotation<'a>>>,
-        Some(oxc_ast::ast::FunctionBody::boxed(
-            anchor,
-            ArenaVec::new_in(ast),
-            ArenaVec::new_in(ast),
-            ast.builder(),
-        )),
-        ast.builder(),
-    );
-    let named = oxc_ast::ast::Expression::new_object_expression(
-        anchor,
-        oxc_allocator::Vec::from_array_in(
-            [oxc_ast::ast::ObjectPropertyKind::new_object_property(
+            FunctionType::FunctionExpression,
+            None,
+            false,
+            false,
+            false,
+            None::<ArenaBox<'a, TSTypeParameterDeclaration<'a>>>,
+            None::<ArenaBox<'a, TSThisParameter<'a>>>,
+            oxc_ast::ast::FormalParameters::boxed(
                 anchor,
-                PropertyKind::Init,
-                PropertyKey::from(key()),
-                function,
-                false,
-                false,
-                true,
+                FormalParameterKind::FormalParameter,
+                ArenaVec::new_in(ast),
+                None::<ArenaBox<'a, FormalParameterRest<'a>>>,
                 ast.builder(),
-            )],
-            ast.builder(),
-        ),
-        ast.builder(),
-    );
-    let symbol_name = Expression::from(
-        oxc_ast::ast::MemberExpression::new_static_member_expression(
-            anchor,
-            Expression::from(
-                oxc_ast::ast::MemberExpression::new_computed_member_expression(
-                    anchor,
-                    named,
-                    key(),
-                    false,
-                    ast.builder(),
-                ),
             ),
-            oxc_ast::ast::IdentifierName::new(anchor, "name", ast.builder()),
+            None::<ArenaBox<'a, TSTypeAnnotation<'a>>>,
+            Some(oxc_ast::ast::FunctionBody::boxed(
+                anchor,
+                ArenaVec::new_in(ast),
+                ArenaVec::new_in(ast),
+                ast.builder(),
+            )),
+            ast.builder(),
+        );
+        let named = oxc_ast::ast::Expression::new_object_expression(
+            anchor,
+            oxc_allocator::Vec::from_array_in(
+                [oxc_ast::ast::ObjectPropertyKind::new_object_property(
+                    anchor,
+                    PropertyKind::Init,
+                    PropertyKey::from(key()),
+                    function,
+                    false,
+                    false,
+                    true,
+                    ast.builder(),
+                )],
+                ast.builder(),
+            ),
+            ast.builder(),
+        );
+        let symbol_name = Expression::from(
+            oxc_ast::ast::MemberExpression::new_static_member_expression(
+                anchor,
+                Expression::from(
+                    oxc_ast::ast::MemberExpression::new_computed_member_expression(
+                        anchor,
+                        named,
+                        key(),
+                        false,
+                        ast.builder(),
+                    ),
+                ),
+                oxc_ast::ast::IdentifierName::new(anchor, "name", ast.builder()),
+                false,
+                ast.builder(),
+            ),
+        );
+        let mut string_arguments = ArenaVec::new_in(ast);
+        string_arguments.push(Argument::from(key()));
+        let ordinary_name = oxc_ast::ast::Expression::new_call_expression(
+            anchor,
+            oxc_ast::ast::Expression::new_identifier(anchor, "String", ast.builder()),
+            None::<ArenaBox<'a, TSTypeParameterInstantiation<'a>>>,
+            string_arguments,
             false,
             ast.builder(),
-        ),
-    );
-    let mut string_arguments = ArenaVec::new_in(ast);
-    string_arguments.push(Argument::from(key()));
-    let ordinary_name = oxc_ast::ast::Expression::new_call_expression(
-        anchor,
-        oxc_ast::ast::Expression::new_identifier(anchor, "String", ast.builder()),
-        None::<ArenaBox<'a, TSTypeParameterInstantiation<'a>>>,
-        string_arguments,
-        false,
-        ast.builder(),
-    );
-    let base = oxc_ast::ast::Expression::new_conditional_expression(
-        anchor,
-        oxc_ast::ast::Expression::new_binary_expression(
+        );
+        oxc_ast::ast::Expression::new_conditional_expression(
             anchor,
-            oxc_ast::ast::Expression::new_unary_expression(
+            oxc_ast::ast::Expression::new_binary_expression(
                 anchor,
-                oxc_syntax::operator::UnaryOperator::Typeof,
-                key(),
+                oxc_ast::ast::Expression::new_unary_expression(
+                    anchor,
+                    oxc_syntax::operator::UnaryOperator::Typeof,
+                    key(),
+                    ast.builder(),
+                ),
+                oxc_syntax::operator::BinaryOperator::StrictEquality,
+                oxc_ast::ast::Expression::new_string_literal(anchor, "symbol", None, ast.builder()),
                 ast.builder(),
             ),
-            oxc_syntax::operator::BinaryOperator::StrictEquality,
-            oxc_ast::ast::Expression::new_string_literal(anchor, "symbol", None, ast.builder()),
+            symbol_name,
+            ordinary_name,
             ast.builder(),
-        ),
-        symbol_name,
-        ordinary_name,
-        ast.builder(),
-    );
+        )
+    };
     match kind {
         MethodDefinitionKind::Get => oxc_ast::ast::Expression::new_binary_expression(
             anchor,
@@ -5284,6 +5614,7 @@ fn local_name(base: &str, reserved: &FxHashSet<String>) -> String {
 }
 
 fn reserve(base: &str, reserved: &mut FxHashSet<String>) -> String {
+    debug_assert!(base.starts_with('_'));
     super::reserve_generated_name(base, reserved)
 }
 
@@ -5499,7 +5830,7 @@ mod tests {
                 .map(|facts| {
                     (
                         facts.super_reference_ids.len(),
-                        facts.has_private_in,
+                        facts.brand_checks != 0,
                         facts.uses_private_helper,
                     )
                 })

@@ -41,8 +41,8 @@ use crate::syntax::classification::source_type;
 
 use super::block_scoping;
 use super::helpers::{
-    CustomHelper, CustomHelperRequests, RuntimeAvailability, RuntimeHelperPolicy,
-    SourceNameReservations, compatibility_for_request, inline_helpers,
+    CustomHelper, CustomHelperRequests, EmissionOptions, InlineRegistry, RuntimeAvailability,
+    RuntimeHelperPolicy, SourceNameReservations, compatibility_for_request,
 };
 use super::object_spread;
 use super::optimize;
@@ -192,26 +192,7 @@ fn validate_generated_async_iterator_results<'a>(
     if generated_iterators.is_empty() {
         return CustomHelperRequests::default();
     }
-    let used = scoping
-        .symbol_names()
-        .chain(
-            scoping
-                .root_unresolved_references()
-                .keys()
-                .map(|name| name.as_str()),
-        )
-        .map(str::to_owned)
-        .collect::<rustc_hash::FxHashSet<_>>();
-    let mut helper = "_iteratorResult".to_owned();
-    let mut suffix = 2;
-    while used.contains(&helper)
-        || scoping
-            .root_unresolved_references()
-            .contains_key(helper.as_str())
-    {
-        helper = format!("_iteratorResult{suffix}");
-        suffix += 1;
-    }
+    let helper = reserve_prepass_name("_iteratorResult", &mut super::reserved_names(scoping));
     let mut validator = AsyncIteratorResultValidator {
         ast: oxc_ast::builder::AstBuilder::new(allocator),
         iterators: generated_iterators.iter().copied().collect(),
@@ -525,18 +506,7 @@ fn transform_with_function_map(
                             let decorate_param = transformed
                                 .helpers_used
                                 .contains_key(&oxc_transformer::Helper::DecorateParam);
-                            let mut reserved = transformed
-                                .scoping
-                                .symbol_names()
-                                .chain(
-                                    transformed
-                                        .scoping
-                                        .root_unresolved_references()
-                                        .keys()
-                                        .map(|name| name.as_str()),
-                                )
-                                .map(str::to_owned)
-                                .collect::<std::collections::HashSet<_>>();
+                            let mut reserved = super::reserved_names(&transformed.scoping);
                             let decorate_name = reserve_prepass_name("_decorate", &mut reserved);
                             let decorate_param_name =
                                 reserve_prepass_name("_decorateParam", &mut reserved);
@@ -1011,6 +981,9 @@ fn transform_with_function_map(
         let mut scoping = semantic.semantic.into_scoping();
         let had_parameters_ast_syntax =
             if let Some(plan) = parameters_ast_plan.filter(|plan| !plan.is_empty()) {
+                if let Some(binding) = &plan.rest_helper {
+                    structural_custom_helper_requests.materialize_custom(CustomHelper::RestArgs, binding);
+                }
                 match super::parameters::run_ast(allocator, &mut program, plan) {
                     Ok(changed) => changed,
                     Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
@@ -1202,12 +1175,16 @@ fn transform_with_function_map(
         // `_readOnlyError` calls are new references with no `ReferenceId`. Oxc
         // reads that ID (for example in the static block lowering), so it needs
         // fresh scoping.
-        if had_classes_ast_syntax
+        // Class rewriting already refreshed semantics. Keep the later refresh
+        // when block scoping has since flattened bindings from that snapshot.
+        if (had_classes_ast_syntax && had_block_scoping_syntax)
             || had_block_scoping_read_only_writes
             || had_for_of_syntax
             || had_parameters_ast_syntax
             || had_destructuring_ast_syntax
         {
+            #[cfg(test)]
+            FUSED_REFRESHES.with(|count| count.set(count.get() + 1));
             // ForOf introduces a try/catch scope and six bindings. Oxc 0.141
             // has no incremental semantic update, so refresh scoping after all
             // pre-transform mutations and before handing the program to Oxc.
@@ -1423,11 +1400,6 @@ fn transform_with_function_map(
         }
         #[expect(deprecated)]
         let helper_requests: Vec<_> = transformed.helpers_used.into_iter().collect();
-        let helper_scope_names = transformed
-            .scoping
-            .symbol_names()
-            .map(str::to_owned)
-            .collect::<Vec<_>>();
         let oxc_codegen_only_transform_selected = options.explicit_resource_management
             == Some(true)
             || options.logical_assignment_operators == Some(true)
@@ -1488,96 +1460,75 @@ fn transform_with_function_map(
             None
         };
         let inject_imports = transform_options.injected_dependencies.unwrap_or(program.source_type.is_module());
-        let mut custom_helper_requests = Vec::new();
-        let mut custom_helper_fragments = Vec::new();
         let compact = options.compact.unwrap_or(false);
-        let mut helper_globals = structural_custom_helper_requests.extend_into(
-            &mut custom_helper_requests,
-            &mut custom_helper_fragments,
-            compact,
-            runtime_policy.as_ref(),
-        );
-        helper_globals.extend(destructuring_custom_helper_requests.extend_into(
-            &mut custom_helper_requests,
-            &mut custom_helper_fragments,
-            compact,
-            runtime_policy.as_ref(),
-        ));
-        helper_globals.extend(classes_custom_helper_requests.extend_into(
-            &mut custom_helper_requests,
-            &mut custom_helper_fragments,
-            compact,
-            runtime_policy.as_ref(),
-        ));
-        let unavailable_helpers = helper_requests
-            .iter()
-            .filter_map(|(helper, _)| {
-                let spec = compatibility_for_request(*helper, object_rest_loose)
-                    .expect("reachable Oxc helper has compatibility metadata");
-                (helper_mode == "inline"
-                    || runtime_policy
-                        .as_ref()
-                        .expect("runtime policy exists")
-                        .availability_for(spec)
-                        == RuntimeAvailability::Inline)
-                    .then_some(*helper)
-            })
-            .collect::<Vec<_>>();
-        let inline = if !unavailable_helpers.is_empty() {
-            match inline_helpers(
-                unavailable_helpers.iter().copied(),
-                helper_mode == "runtime"
-                    || (!object_rest_loose
-                        && unavailable_helpers.iter().all(|helper| {
-                            matches!(
-                                helper,
-                                oxc_transformer::Helper::ObjectWithoutProperties
-                                    | oxc_transformer::Helper::ObjectDestructuringEmpty
-                                    | oxc_transformer::Helper::Extends
-                            )
-                        })),
-            ) {
-                Ok(inline) => inline,
-                Err(reason) => return Ok(unsupported(&reason, [] as [String; 0])),
+        let mut requests = classes_custom_helper_requests;
+        requests.prepend(destructuring_custom_helper_requests);
+        requests.prepend(structural_custom_helper_requests);
+        let mut registry = InlineRegistry::default();
+        let mut contracts = Vec::with_capacity(helper_requests.len());
+        for (helper, _) in &helper_requests {
+            let Some(spec) = compatibility_for_request(*helper, object_rest_loose) else {
+                return Ok(fatal("helper-missing-contract", [helper.name()]));
+            };
+            let inline = runtime_policy.as_ref().is_none_or(|policy| {
+                policy.availability_for(spec) == RuntimeAvailability::Inline
+            });
+            if inline {
+                registry.include(1 << spec.ordinal);
             }
-        } else {
-            None
-        };
-        if let Some(inline) = &inline {
-            helper_globals.extend(inline.globals.iter().copied());
+            contracts.push((spec, inline));
         }
-        let mut helpers_used: Vec<String> = helper_requests
-            .iter()
-            .map(|(helper, _)| {
-                compatibility_for_request(*helper, object_rest_loose)
-                    .expect("reachable Oxc helper has compatibility metadata")
-                    .oxc_name
-                    .to_string()
-            })
-            .collect();
-        helpers_used.extend(custom_helper_requests.into_iter().map(str::to_string));
-        helpers_used.sort_unstable();
-        helpers_used.dedup();
         let oxc_runtime_loader = helper_mode == "runtime"
             && runtime_policy
                 .as_ref()
                 .is_some_and(RuntimeHelperPolicy::all_generated_available);
-        let mut inline_prefix = None;
+        let mut reservations = SourceNameReservations::default();
+        if !requests.is_empty() || (!oxc_runtime_loader && !contracts.is_empty())
+            || (transformed.injected_requires && options.injected_dependencies.as_deref() == Some("require"))
+        {
+            reservations = SourceNameReservations::new(source);
+            reservations.include(transformed.scoping.symbol_names().map(str::to_owned));
+            reservations.include(requests.scope_names().map(str::to_owned));
+        }
+        let emission = EmissionOptions {
+            policy: runtime_policy.as_ref(),
+            compact,
+            share_runtime: inject_imports || options.injected_dependencies.as_deref() == Some("require"),
+            has_oxc_requests: !contracts.is_empty(),
+        };
+        let emitted = match requests.emit(registry, &mut reservations, emission) {
+            Ok(emitted) => emitted,
+            Err(reason) => return Ok(fatal(reason, ["missing inline registry for structural helper"])),
+        };
+        let mut helper_globals = emitted.globals;
+        let mut helpers_used: Vec<String> = contracts.iter()
+            .map(|(spec, _)| spec.oxc_name.to_string())
+            .collect();
+        helpers_used.extend(emitted.names.into_iter().map(str::to_string));
+        helpers_used.sort_unstable();
+        helpers_used.dedup();
         let materializes_helpers = (!oxc_runtime_loader && !helper_requests.is_empty())
-            || !custom_helper_fragments.is_empty();
+            || !emitted.fragments.is_empty();
         let protect_require = options.injected_dependencies.as_deref() == Some("require")
             && !inject_imports
             && (transformed.injected_requires || (helper_mode == "runtime" && materializes_helpers));
         if protect_require {
             helper_globals.insert("require");
         }
+        let mut inline_prefix = if materializes_helpers || protect_require {
+            protect_helper_globals(
+                allocator,
+                &mut program,
+                &helper_globals,
+                &mut reservations,
+                &transformed.scoping,
+                &transformed.injected_dependency_references,
+                options.block_scoping == Some(true),
+            )
+        } else {
+            String::new()
+        };
         if materializes_helpers {
-            let mut reservations = SourceNameReservations::new(source);
-            reservations.include(helper_scope_names);
-            let unavailable_names = unavailable_helpers
-                .iter()
-                .map(|helper| helper.name())
-                .collect::<rustc_hash::FxHashSet<_>>();
             let runtime_bindings = transformed.runtime_helper_bindings.iter()
                 .map(|(_, symbol)| *symbol).collect::<FxHashSet<_>>();
             let insertion = program.body.iter().take_while(|statement| {
@@ -1587,76 +1538,59 @@ fn transform_with_function_map(
             // Generated fragments are already formatted by our code generator.
             // Keep them opaque, as with Oxc's inline bundle. Runtime module
             // fragments still need parsing to convert requires into imports.
-            let custom_inline_prefix = (!compact
+            let custom_inline_prefix = ((!compact || (emitted.embedded && helper_mode == "inline"))
                 && (helper_mode == "inline" || !inject_imports)
                 && helper_requests.is_empty()
                 && insertion == 0)
-            .then(|| custom_helper_fragments.concat());
+            .then(|| emitted.fragments.concat());
             let mut declarations = if custom_inline_prefix.is_some() {
                 String::new()
             } else {
-                custom_helper_fragments.concat()
+                emitted.fragments.concat()
             };
             let mut replacements = Vec::new();
-            let fallback = (helper_mode == "runtime" && !unavailable_helpers.is_empty())
-                .then(|| reservations.reserve("babelHelpersFallback"));
-            for (helper, _) in helper_requests.iter().filter(|_| !oxc_runtime_loader) {
-                let spec = compatibility_for_request(*helper, object_rest_loose)
-                    .expect("reachable Oxc helper has compatibility metadata");
-                if unavailable_names.contains(helper.name()) {
+            let registry_binding = emitted.registry.as_ref().map(|decl| decl.binding.as_str());
+            let fallback = registry_binding.filter(|_| helper_mode == "runtime");
+            for (spec, inline) in contracts.into_iter().filter(|_| !oxc_runtime_loader) {
+                if inline {
                     replacements.push((spec.oxc_name, None));
-                } else if inject_imports {
-                    let binding = reservations.reserve(&format!(
-                        "_{}",
-                        helper.name().strip_suffix('2').unwrap_or(helper.name())
-                    ));
+                    continue;
+                }
+                let name = spec.oxc_name.strip_suffix('2').unwrap_or(spec.oxc_name);
+                let binding = reservations.reserve(&format!("_{name}"));
+                if inject_imports {
                     let _ = write!(
                         declarations,
                         "import {binding} from \"{helper_module}/helpers/{}\";",
                         spec.babel_path
                     );
-                    replacements.push((spec.oxc_name, Some(binding)));
                 } else {
-                    let binding = reservations.reserve(&format!(
-                        "_{}",
-                        helper.name().strip_suffix('2').unwrap_or(helper.name())
-                    ));
                     let _ = write!(
                         declarations,
                         "var {binding}=require(\"{helper_module}/helpers/{}\");",
                         spec.babel_path
                     );
-                    replacements.push((spec.oxc_name, Some(binding)));
+                }
+                replacements.push((spec.oxc_name, Some(binding)));
+            }
+            // The shared registry must precede any structural aliases, even
+            // for mixed runtime fallback where declarations enter the AST.
+            let inline_binding = registry_binding.filter(|_| helper_mode == "inline");
+            if let Some(decl) = &emitted.registry {
+                let (binding, code) = (&decl.binding, &decl.expression);
+                if fallback.is_some() && custom_inline_prefix.is_none() {
+                    declarations.insert_str(0, &format!("var {binding}={code};"));
+                } else {
+                    inline_prefix.reserve(binding.len() + code.len() + 7);
+                    let _ = writeln!(inline_prefix, "var {binding}={code};");
                 }
             }
-            if let (Some(inline), Some(fallback)) = (&inline, &fallback) {
-                let _ = write!(declarations, "var {fallback}={};", inline.prefix);
-            }
-            let inline_binding =
-                (helper_mode == "inline" && !helper_requests.is_empty() && !oxc_runtime_loader)
-                    .then(|| {
-                        let binding = reservations.reserve("babelHelpers");
-                        inline_prefix = Some(format!(
-                            "var {binding}={};\n",
-                            inline.as_ref().expect("inline helpers exist").prefix
-                        ));
-                        binding
-                    });
             if let Some(custom_prefix) = custom_inline_prefix.filter(|source| !source.is_empty()) {
-                let prefix = inline_prefix.get_or_insert_with(String::new);
-                prefix.push_str(&custom_prefix);
-                if !prefix.ends_with('\n') {
-                    prefix.push('\n');
+                inline_prefix.push_str(&custom_prefix);
+                if !inline_prefix.ends_with('\n') {
+                    inline_prefix.push('\n');
                 }
             }
-            protect_helper_globals(
-                allocator,
-                &mut program,
-                &helper_globals,
-                &mut reservations,
-                &transformed.scoping,
-                &transformed.injected_dependency_references,
-            );
             if !declarations.is_empty() {
                 let bridge_source = allocator.alloc_str(&declarations);
                 let mut parsed_bridge =
@@ -1703,29 +1637,25 @@ fn transform_with_function_map(
             if let Some(binding) = inline_binding {
                 InlineHelperRenamer {
                     references: &helper_references,
-                    binding: allocator.alloc_str(&binding),
+                    binding: allocator.alloc_str(binding),
                 }
                 .visit_program(&mut program);
             } else {
                 MixedHelperReferenceRewriter {
                     references: &helper_references,
                     allocator,
-                    fallback: fallback.as_deref(),
+                    fallback,
                     replacements: &replacements,
                 }
                 .visit_program(&mut program);
             }
-        } else if protect_require {
-            let mut reservations = SourceNameReservations::new(source);
-            reservations.include(helper_scope_names);
-            protect_helper_globals(allocator, &mut program, &helper_globals, &mut reservations, &transformed.scoping, &transformed.injected_dependency_references);
         }
         let (generated_code, codegen_layer) = render_program(
             &program,
             &filename,
             options.compact.unwrap_or(false),
             options.comments.unwrap_or(true),
-            inline_prefix.as_deref(),
+            (!inline_prefix.is_empty()).then_some(inline_prefix.as_str()),
         )?;
         rewrite_layers.push(codegen_layer);
         let layer = if rewrite_layers.len() == 1 {
@@ -2323,10 +2253,7 @@ struct DecoratorDetector {
 
 struct JsxDetector(bool);
 
-fn reserve_prepass_name(
-    preferred: &str,
-    reserved: &mut std::collections::HashSet<String>,
-) -> String {
+fn reserve_prepass_name(preferred: &str, reserved: &mut FxHashSet<String>) -> String {
     if reserved.insert(preferred.to_owned()) {
         return preferred.to_owned();
     }
@@ -2632,17 +2559,23 @@ fn protect_helper_globals<'a>(
     reservations: &mut SourceNameReservations,
     scoping: &Scoping,
     generated_references: &[ReferenceId],
-) {
+    block_scoping: bool,
+) -> String {
+    use oxc_ast::ast::{
+        ClassType, ExportDefaultDeclarationKind, FunctionType, VariableDeclarationKind,
+    };
     let mut renames = FxHashMap::default();
     let bindings = scoping.get_bindings(scoping.root_scope_id());
     if !globals.iter().any(|name| bindings.contains_key(*name)) {
-        return;
+        return String::new();
     }
-    // Scoping still describes the input when type erasure removed declarations.
-    // Only surviving runtime bindings can capture an injected free global.
+    // Type erasure and DCE can remove declarations. A surviving var can share
+    // a symbol with a removed function, so its flags alone cannot prove that
+    // a hoisted function exists when the name restoration runs.
     struct RuntimeBindings<'s> {
         scoping: &'s Scoping,
         symbols: FxHashSet<oxc_semantic::SymbolId>,
+        functions: FxHashSet<oxc_semantic::SymbolId>,
         ambient_depth: u32,
     }
     impl<'a> Visit<'a> for RuntimeBindings<'_> {
@@ -2658,8 +2591,16 @@ fn protect_helper_globals<'a>(
             {
                 self.ambient_depth += 1;
             }
-            if self.ambient_depth == 0
-                && let AstKind::BindingIdentifier(id) = kind
+            if self.ambient_depth != 0 {
+                return;
+            }
+            if let AstKind::Function(function) = kind
+                && function.r#type == FunctionType::FunctionDeclaration
+                && let Some(symbol) = function.id.as_ref().and_then(|id| id.symbol_id.get())
+            {
+                self.functions.insert(symbol);
+            }
+            if let AstKind::BindingIdentifier(id) = kind
                 && let Some(symbol) = id.symbol_id.get()
             {
                 let flags = self.scoping.symbol_flags(symbol);
@@ -2685,6 +2626,7 @@ fn protect_helper_globals<'a>(
     let mut runtime = RuntimeBindings {
         scoping,
         symbols: FxHashSet::default(),
+        functions: FxHashSet::default(),
         ambient_depth: 0,
     };
     runtime.visit_program(program);
@@ -2696,9 +2638,31 @@ fn protect_helper_globals<'a>(
         }
     }
     if renames.is_empty() {
-        return;
+        return String::new();
+    }
+    // Declarations are hoisted. Restore the configurable name before any
+    // authored statement can inspect it, including calls before the definition.
+    let mut names = String::new();
+    if renames.keys().any(|id| runtime.functions.contains(id)) {
+        if let Some(&id) = bindings.get("Object")
+            && runtime.symbols.contains(&id)
+        {
+            renames
+                .entry(id)
+                .or_insert_with(|| reservations.reserve("_Object"));
+        }
+        for (&id, local) in &renames {
+            if runtime.functions.contains(&id) {
+                let name = scoping.symbol_name(id);
+                let _ = writeln!(
+                    names,
+                    "Object.defineProperty({local},'name',{{value:'{name}',configurable:true}});"
+                );
+            }
+        }
     }
     let mut exports = String::new();
+    let ast = AstBuilder::new(allocator);
     for statement in &mut program.body {
         if let Statement::ExportDeclaration(export) = statement {
             let declaration = &export.declaration;
@@ -2719,16 +2683,62 @@ fn protect_helper_globals<'a>(
                     .into();
             }
         }
+        // A class needs its original inner name during static initialization.
+        // Give only the mutable outer binding the collision-free name.
+        let (class, default) = match statement {
+            Statement::ClassDeclaration(class) => (class, false),
+            Statement::ExportDefaultDeclaration(export) => {
+                let ExportDefaultDeclarationKind::ClassDeclaration(class) = &mut export.declaration
+                else {
+                    continue;
+                };
+                (class, true)
+            }
+            _ => continue,
+        };
+        if let Some(symbol) = class.id.as_ref().and_then(|id| id.symbol_id.get())
+            && let Some(local) = renames.get(&symbol)
+        {
+            if default {
+                let _ = write!(exports, "export {{{local} as default}};");
+            }
+            class.r#type = ClassType::ClassExpression;
+            let kind = if block_scoping {
+                VariableDeclarationKind::Var
+            } else {
+                VariableDeclarationKind::Let
+            };
+            *statement = Statement::VariableDeclaration(super::classes::direct_class_variable(
+                &ast,
+                class.span,
+                local,
+                kind,
+                None,
+                Expression::ClassExpression(ArenaBox::new_in(class.take_in(&ast), &ast)),
+            ));
+        }
     }
     struct Renamer<'a, 's> {
         allocator: &'a Allocator,
         scoping: &'s Scoping,
         renames: &'s FxHashMap<oxc_semantic::SymbolId, String>,
         generated_references: &'s FxHashSet<ReferenceId>,
+        inner_class: Option<oxc_semantic::SymbolId>,
     }
     impl<'a> VisitMut<'a> for Renamer<'a, '_> {
+        fn visit_class(&mut self, class: &mut Class<'a>) {
+            let previous = self.inner_class;
+            if let Some(id) = class.id.as_ref().and_then(|id| id.symbol_id.get())
+                && self.renames.contains_key(&id)
+            {
+                self.inner_class = Some(id);
+            }
+            walk_mut::walk_class(self, class);
+            self.inner_class = previous;
+        }
         fn visit_binding_identifier(&mut self, id: &mut oxc_ast::ast::BindingIdentifier<'a>) {
             if let Some(symbol) = id.symbol_id.get()
+                && Some(symbol) != self.inner_class
                 && let Some(name) = self.renames.get(&symbol)
             {
                 id.name = self.allocator.alloc_str(name).into();
@@ -2738,6 +2748,7 @@ fn protect_helper_globals<'a>(
             if let Some(reference) = id.reference_id.get()
                 && !self.generated_references.contains(&reference)
                 && let Some(symbol) = self.scoping.get_reference(reference).symbol_id()
+                && Some(symbol) != self.inner_class
                 && let Some(name) = self.renames.get(&symbol)
             {
                 id.name = self.allocator.alloc_str(name).into();
@@ -2753,6 +2764,7 @@ fn protect_helper_globals<'a>(
         scoping,
         renames: &renames,
         generated_references: &generated_references,
+        inner_class: None,
     }
     .visit_program(program);
     if !exports.is_empty() {
@@ -2760,6 +2772,9 @@ fn protect_helper_globals<'a>(
             Parser::new(allocator, allocator.alloc_str(&exports), SourceType::mjs()).parse();
         program.body.extend(parsed.program.body);
     }
+    // Name restoration is fully generated. Emit it in the unmapped preamble
+    // after directives instead of parsing and printing these statements again.
+    names
 }
 
 struct InlineHelperRenamer<'a, 'r> {
@@ -3065,8 +3080,38 @@ fn identity_result(
 }
 
 #[cfg(test)]
+thread_local! {
+    static FUSED_REFRESHES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn class_semantics_are_reused_until_another_rewrite() {
+        for (source, expected) in [
+            ("class C {} module.exports = C;", 0),
+            (
+                "class C { m(...args) { return args; } } module.exports = C;",
+                1,
+            ),
+        ] {
+            FUSED_REFRESHES.with(|count| count.set(0));
+            let result = transform(
+                source.into(),
+                "fixture.js".into(),
+                NativePreflightOptions {
+                    classes: Some(true),
+                    parameters: (expected != 0).then_some(true),
+                    ..NativePreflightOptions::default()
+                },
+            )
+            .unwrap();
+            assert_eq!(result.status, "complete", "{:?}", result.reason);
+            assert_eq!(FUSED_REFRESHES.with(std::cell::Cell::get), expected);
+        }
+    }
 
     #[test]
     fn injected_dependency_policy_is_validated_at_the_native_boundary() {

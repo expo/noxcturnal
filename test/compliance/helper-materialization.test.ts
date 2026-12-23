@@ -58,6 +58,67 @@ const captures: {
   },
 ];
 describe.each(modes)('helper globals $mode $version', helpers => {
+  test.each([false, true])(
+    'class helpers and temporaries preserve free references, compact=%s',
+    compact => {
+      const source = String.raw`
+      class Base { get value(){return 42} }
+      class Child extends Base {
+        #x=7;
+        constructor(n){super();this.args=[_this,_result,_newtarget,_super,n]}
+        ['read'](){return [super.value,this.#x,_g\u0065t,_construct,_classKey,_key,_x,_initialize,...this.args]}
+      }
+      globalThis.result=new Child(9).read();
+    `;
+      const globals = {
+        require,
+        _get: 1,
+        _construct: 2,
+        _classKey: 3,
+        _key: 4,
+        _x: 5,
+        _initialize: 6,
+        _this: 7,
+        _result: 8,
+        _newtarget: 9,
+        _super: 10,
+      };
+      const code = compile(source, {
+        compact,
+        helpers,
+        injectedDependencies: 'require',
+        transforms: { classes: true, classProperties: { loose: true }, privateMethods: true },
+      });
+      expect(code).not.toContain('class Child');
+      const context = { ...globals, result: undefined };
+      runInNewContext(code, context);
+      expect(context.result).toEqual([42, 7, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 9]);
+    },
+  );
+  test('derived constructor locals do not shadow private keys', () => {
+    const code = compile(
+      `
+      class Base {}
+      class Child extends Base {
+        #this=1; #result=2; #super=3; #newtarget=4;
+        constructor(n){
+          super();
+          this.values=[this.#this,this.#result,this.#super,this.#newtarget,n];
+        }
+      }
+      globalThis.result=new Child(5).values;
+    `,
+      {
+        helpers,
+        injectedDependencies: 'require',
+        transforms: { classes: true, classProperties: { loose: true }, privateMethods: true },
+      },
+    );
+    expect(code).not.toContain('class Child');
+    const context = { require, result: undefined };
+    runInNewContext(code, context);
+    expect(context.result).toEqual([1, 2, 3, 4, 5]);
+  });
   test('an unrelated intrinsic binding keeps its original name', () => {
     const code = compile(
       'function Promise(){};globalThis.result=[Promise.name,{...{value:1}}.value];',
@@ -206,3 +267,126 @@ describe.each(modes)('explicit module helper loading $mode $version', helpers =>
     delete host.__helperModuleResult;
   });
 });
+
+test.each([
+  'globalThis.observed = Promise.name; function Promise() {}',
+  'class Promise { static observed = this.name } globalThis.observed = Promise.observed;',
+])('inline async helpers preserve declaration names in %s', async source => {
+  const code = compile(source + 'globalThis.result = (async () => 42)();', {
+    transforms: { asyncFunctions: true },
+  });
+  const context = { observed: undefined, result: undefined };
+  runInNewContext(code, context);
+  expect(await context.result).toBe(42);
+  expect(context.observed).toBe('Promise');
+});
+
+test('helper renames preserve hoisting, descriptors and a shadowed Object', async () => {
+  const code = compile(
+    `
+    const Object = 7;
+    export const before = [Promise.name, Promise(), Object];
+    export function Promise() { return 3; }
+    export const result = (async () => 42)();
+  `,
+    { transforms: { asyncFunctions: true } },
+    'input.mjs',
+  );
+  const mod = await importCode(code);
+  expect(mod.before).toEqual(['Promise', 3, 7]);
+  expect(Object.getOwnPropertyDescriptor(mod.Promise, 'name')).toEqual({
+    value: 'Promise',
+    writable: false,
+    enumerable: false,
+    configurable: true,
+  });
+  expect(await mod.result).toBe(42);
+});
+
+test.each([false, true])(
+  'renamed default classes retain their inner binding, block scoping %s',
+  async blockScoping => {
+    const code = compile(
+      `
+    export default class Promise {
+      static observed = [this.name, Promise.name];
+      static self() { return Promise; }
+    }
+    export const original = Promise;
+    Promise = 123;
+    export const result = (async () => 42)();
+  `,
+      { transforms: { asyncFunctions: true, blockScoping } },
+      'input.mjs',
+    );
+    const mod = await importCode(code);
+    const original = mod.original as { observed: string[]; self(): unknown };
+    expect(original.observed).toEqual(['Promise', 'Promise']);
+    expect(original.self()).toBe(original);
+    expect(mod.default).toBe(123);
+    expect(await mod.result).toBe(42);
+  },
+);
+
+test.each([false, true])(
+  'DCE removes a hoisted declaration but retains the effectful var, folding %s',
+  async constantFolding => {
+    const code = compile(
+      `function Promise() {}
+       var Promise = sideEffect();
+       var Object = 7;
+       globalThis.observed = globalThis.Object === Object;
+       globalThis.result = (async () => 42)();`,
+      {
+        transforms: { asyncFunctions: true },
+        optimize: { deadCodeElimination: true, moduleContext: true, constantFolding },
+      },
+    );
+    let calls = 0;
+    const context = { sideEffect: () => ++calls, observed: undefined, result: undefined };
+    runInNewContext(code, context);
+    expect(calls).toBe(1);
+    expect(await context.result).toBe(42);
+    expect(context.observed).toBe(true);
+  },
+);
+
+test('DCE preserves the name of a live hoisted function sharing a var binding', async () => {
+  const code = compile(
+    `globalThis.observed = Promise.name;
+     function Promise() {}
+     var Promise = sideEffect();
+     globalThis.result = (async () => 42)();`,
+    {
+      transforms: { asyncFunctions: true },
+      optimize: { deadCodeElimination: true, moduleContext: true },
+    },
+  );
+  let calls = 0;
+  const context = { sideEffect: () => ++calls, observed: undefined, result: undefined };
+  runInNewContext(code, context);
+  expect(context.observed).toBe('Promise');
+  expect(calls).toBe(1);
+  expect(await context.result).toBe(42);
+});
+
+test.each([false, true])(
+  'hoisted names follow directives and precede user code, compact=%s',
+  async compact => {
+    const code = compile(
+      `#!/usr/bin/env node
+"use strict";
+globalThis.observed = [Object.name, Promise.name, (function () { return this; })()];
+function Object() {}
+function Promise() {}
+globalThis.result = (async () => 42)();`,
+      { compact, transforms: { asyncFunctions: true } },
+      'input.cjs',
+    );
+    expect(code.startsWith('#!/usr/bin/env node')).toBe(true);
+    const context = { observed: undefined, result: undefined };
+    runInNewContext(code, context);
+    expect(context.observed).toEqual(['Object', 'Promise', undefined]);
+    expect(await context.result).toBe(42);
+  },
+);

@@ -6,6 +6,7 @@ for (const compact of [false, true]) {
   for (const header of [
     '',
     '"use strict"; // trailing comment\n',
+    '"use strict";\nfunction Object() {}\n',
     '"😀";"use strict"; ',
     '"use strict"; ',
     '#!/usr/bin/env node\n"use strict"; ',
@@ -50,6 +51,11 @@ for (const compact of [false, true]) {
         originalPositionFor(map, position(result.code, result.code.indexOf('var babelHelpers')))
           .source,
       ).toBeNull();
+      if (header.includes('function Object')) {
+        const restore = result.code.indexOf('Object.defineProperty(_Object');
+        expect(restore).toBeGreaterThan(0);
+        expect(originalPositionFor(map, position(result.code, restore)).source).toBeNull();
+      }
       if (header.includes('use strict')) {
         expect(
           originalPositionFor(map, position(result.code, result.code.indexOf('use strict') - 1)),
@@ -106,7 +112,7 @@ for (const [compact, spread] of [
     for (const helper of [
       ...(spread ? ['var babelHelpers'] : []),
       'var _objectDestructuringEmpty2',
-      'function _objectWithoutProperties(',
+      'var _objectWithoutProperties',
     ]) {
       const offset = result.code.indexOf(helper);
       expect(offset).toBeGreaterThan(0);

@@ -1423,19 +1423,12 @@ var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFie
         }
         expect(Foo.check(new Foo())).toBe(true);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -1478,19 +1471,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(Foo.check({})).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -1537,20 +1523,13 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(A.check(new B())).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
-var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey2 = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let A = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_A_x');
+    var _x = _classPrivateFieldLooseKey('__private_A_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -1579,7 +1558,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
     Object.defineProperty(A, 'prototype', { writable: false });
     return A;
   })();
-  var _x2 = /* @__PURE__ */ _classPrivateFieldLooseKey('x');
+  var _x2 = /* @__PURE__ */ _classPrivateFieldLooseKey2('x');
   class B {
     constructor() {
       Object.defineProperty(this, _x2, {
@@ -1610,20 +1589,13 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(Foo.checkA({})).toBe(false);
         expect(Foo.checkB({})).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _a = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_a');
-    var _b = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_b');
+    var _a = _classPrivateFieldLooseKey('__private_Foo_a');
+    var _b = _classPrivateFieldLooseKey('__private_Foo_b');
     function _initialize() {
       Object.defineProperty(this, _a, {
         writable: true,
@@ -1690,19 +1662,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(Foo.check(new Foo())).toBe(true);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -1747,19 +1712,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(foo.isFoo(foo)).toBe(true);
         expect(foo.isFoo({})).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -1812,29 +1770,22 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(cl.test2({})).toBe(false);
         expect(cl.test2(cl)).toBe(true);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _foo = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_foo');
-    var _foo2 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_foo2');
+    var _foo = _classPrivateFieldLooseKey('__private_Foo_foo');
+    var _foo2 = _classPrivateFieldLooseKey('__private_Foo_foo2');
     var _privateMethod = function () {
       if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     };
-    var _privateMethod18 = function () {
+    var _privateMethod15 = function () {
       if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     };
     function _initialize() {
       Object.defineProperty(this, _foo, { value: _privateMethod });
-      Object.defineProperty(this, _foo2, { value: _privateMethod18 });
+      Object.defineProperty(this, _foo2, { value: _privateMethod15 });
     }
     const Foo = function Foo() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
@@ -1895,19 +1846,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(Foo.check(a)).toBe(true);
         expect(Foo.check(b)).toBe(true);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _bar = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_bar');
+    var _bar = _classPrivateFieldLooseKey('__private_Foo_bar');
     var _privateMethod = function () {
       if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     };
@@ -1956,19 +1900,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(Foo.check(new Foo())).toBe(true);
         expect(Foo.check({})).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _value = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_value');
+    var _value = _classPrivateFieldLooseKey('__private_Foo_value');
     function _initialize() {
       Object.defineProperty(this, _value, {
         get: function () {
@@ -2015,19 +1952,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(Foo.check(new Foo())).toBe(true);
         expect(Foo.check({})).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _value = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_value');
+    var _value = _classPrivateFieldLooseKey('__private_Foo_value');
     function _initialize() {
       Object.defineProperty(this, _value, {
         set: function (v) {
@@ -2086,8 +2016,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
@@ -2153,20 +2082,13 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         Foo.check(foo);
         expect(getterCalled).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let getterCalled = false;
   let Foo = (() => {
     'use strict';
-    var _value = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_value');
+    var _value = _classPrivateFieldLooseKey('__private_Foo_value');
     function _initialize() {
       Object.defineProperty(this, _value, {
         get: function () {
@@ -2215,19 +2137,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(Foo.check(Foo)).toBe(true);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     const Foo = function Foo() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
     };
@@ -2267,19 +2182,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(Foo.check(new Foo())).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     const Foo = function Foo() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
     };
@@ -2319,19 +2227,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(Foo.check({})).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     const Foo = function Foo() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
     };
@@ -2371,19 +2272,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(Foo.check(Foo)).toBe(true);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _bar = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_bar');
+    var _bar = _classPrivateFieldLooseKey('__private_Foo_bar');
     var _privateMethod = function () {
       if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     };
@@ -2423,19 +2317,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(Foo.check(new Foo())).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _bar = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_bar');
+    var _bar = _classPrivateFieldLooseKey('__private_Foo_bar');
     var _privateMethod = function () {
       if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     };
@@ -2478,19 +2365,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(Foo.check(Foo)).toBe(true);
         expect(Foo.check({})).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _value = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_value');
+    var _value = _classPrivateFieldLooseKey('__private_Foo_value');
     const Foo = function Foo() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
     };
@@ -2533,19 +2413,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(() => Foo.check(42)).toThrow();
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -2588,19 +2461,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(() => Foo.check('hello')).toThrow();
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -2643,19 +2509,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(() => Foo.check(true)).toThrow();
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -2698,19 +2557,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(() => Foo.check(undefined)).toThrow();
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -2753,19 +2605,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(() => Foo.check(null)).toThrow();
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -2808,19 +2653,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(() => Foo.check(Symbol('test'))).toThrow();
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -2865,19 +2703,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(() => Foo.check('str')).toThrow();
         expect(() => Foo.check(null)).toThrow();
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     const Foo = function Foo() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
     };
@@ -2920,19 +2751,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(() => Foo.check(42)).toThrow();
         expect(() => Foo.check(undefined)).toThrow();
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _m = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_m');
+    var _m = _classPrivateFieldLooseKey('__private_Foo_m');
     var _privateMethod = function () {
       if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     };
@@ -2982,19 +2806,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         const t = new Test();
         expect(t.method(Test)).toBe(5);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Test = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Test_x');
+    var _x = _classPrivateFieldLooseKey('__private_Test_x');
     const Test = function Test() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
     };
@@ -3043,19 +2860,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(foo.check(foo)).toBe(true);
         expect(foo.check({})).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -3103,19 +2913,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(Base.check(new Base())).toBe(true);
         expect(Base.check(new Child())).toBe(true);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Base = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Base_x');
+    var _x = _classPrivateFieldLooseKey('__private_Base_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -3169,23 +2972,13 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(Child.checkChild(child)).toBe(true);
         expect(Child.checkChild(new Base())).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
-var _construct2 = { construct: require('@babel/runtime/helpers/construct') };
-function _construct(t, r, c) {
-  return _construct2.construct(t, r, c);
-}
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
+var _construct = require('@babel/runtime/helpers/construct');
 () => {
   let Base = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Base_x');
+    var _x = _classPrivateFieldLooseKey('__private_Base_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -3216,8 +3009,8 @@ function _construct(t, r, c) {
   })();
   let Child = (__nox_super_141_272 => {
     'use strict';
-    var _y = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Child_y');
-    function _initialize22() {
+    var _y = _classPrivateFieldLooseKey('__private_Child_y');
+    function _initialize19() {
       Object.defineProperty(this, _y, {
         writable: true,
         value: 2,
@@ -3227,7 +3020,7 @@ function _construct(t, r, c) {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
       var _this = _construct(Object.getPrototypeOf(Child), arguments, new.target || Child);
       (function () {
-        _initialize22.call(this);
+        _initialize19.call(this);
       }).call(_this);
       return _this;
     };
@@ -3240,8 +3033,9 @@ function _construct(t, r, c) {
         configurable: true,
       },
     });
-    if (Object.setPrototypeOf) Object.setPrototypeOf(Child, __nox_super_141_272);
-    else Child.__proto__ = __nox_super_141_272;
+    if (__nox_super_141_272 !== null)
+      if (Object.setPrototypeOf) Object.setPrototypeOf(Child, __nox_super_141_272);
+      else Child.__proto__ = __nox_super_141_272;
     Object.defineProperty(Child, 'checkChild', {
       value: Object.defineProperty(
         function (obj) {
@@ -3280,19 +3074,12 @@ function _construct(t, r, c) {
         // Static private fields are NOT inherited
         expect(Base.check(Child)).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Base = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Base_x');
+    var _x = _classPrivateFieldLooseKey('__private_Base_x');
     const Base = function Base() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
     };
@@ -3337,19 +3124,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(Base.check(new Child())).toBe(true);
         expect(Base.check({})).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Base = (() => {
     'use strict';
-    var _secret = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Base_secret');
+    var _secret = _classPrivateFieldLooseKey('__private_Base_secret');
     var _privateMethod = function () {
       if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
     };
@@ -3395,19 +3175,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(Foo.notFoo(new Foo())).toBe(false);
         expect(Foo.notFoo({})).toBe(true);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -3452,19 +3225,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(Foo.label(new Foo())).toBe('foo');
         expect(Foo.label({})).toBe('not foo');
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -3509,19 +3275,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(Foo.check(new Foo())).toBe('yes');
         expect(Foo.check({})).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -3566,19 +3325,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(Foo.check(new Foo())).toBe(true);
         expect(Foo.check({})).toBe('fallback');
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -3627,19 +3379,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(Foo.describe(new Foo())).toBe('is Foo');
         expect(Foo.describe({})).toBe('not Foo');
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -3692,19 +3437,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(count).toBe(2);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -3754,19 +3492,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(Foo.check(new Foo())).toBe(true);
         expect(Foo.check({})).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -3828,8 +3559,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let MyClass = (() => {
     'use strict';
@@ -3902,8 +3632,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
 function _classPrivateFieldLooseBase(e, s, a) {
   return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
 }
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Wrapper = (() => {
     'use strict';
@@ -3986,19 +3715,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(Dog.isDog(cat)).toBe(false);
         expect(Cat.isCat(cat)).toBe(true);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Dog = (() => {
     'use strict';
-    var _bark = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Dog_bark');
+    var _bark = _classPrivateFieldLooseKey('__private_Dog_bark');
     function _initialize() {
       Object.defineProperty(this, _bark, {
         writable: true,
@@ -4029,8 +3751,8 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
   })();
   let Cat = (() => {
     'use strict';
-    var _meow = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Cat_meow');
-    function _initialize23() {
+    var _meow = _classPrivateFieldLooseKey('__private_Cat_meow');
+    function _initialize20() {
       Object.defineProperty(this, _meow, {
         writable: true,
         value: true,
@@ -4038,7 +3760,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
     }
     const Cat = function Cat() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
-      _initialize23.call(this);
+      _initialize20.call(this);
     };
     Object.defineProperty(Cat, 'isCat', {
       value: Object.defineProperty(
@@ -4082,19 +3804,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(count).toBe(3);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Special = (() => {
     'use strict';
-    var _mark = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Special_mark');
+    var _mark = _classPrivateFieldLooseKey('__private_Special_mark');
     function _initialize() {
       Object.defineProperty(this, _mark, {
         writable: true,
@@ -4157,19 +3872,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(B.check(b)).toBe(true);
         expect(B.check(a)).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let A = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_A_x');
+    var _x = _classPrivateFieldLooseKey('__private_A_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -4200,22 +3908,22 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
   })();
   let B = (() => {
     'use strict';
-    var _x21 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_B_x');
-    function _initialize23() {
-      Object.defineProperty(this, _x21, {
+    var _x18 = _classPrivateFieldLooseKey('__private_B_x');
+    function _initialize20() {
+      Object.defineProperty(this, _x18, {
         writable: true,
         value: 2,
       });
     }
     const B = function B() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
-      _initialize23.call(this);
+      _initialize20.call(this);
     };
     Object.defineProperty(B, 'check', {
       value: Object.defineProperty(
         function (obj) {
           if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-          return Object.prototype.hasOwnProperty.call(_checkInRHS(obj), _x21);
+          return Object.prototype.hasOwnProperty.call(_checkInRHS(obj), _x18);
         },
         'name',
         {
@@ -4257,19 +3965,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         const outer = new Outer();
         expect(Outer.check(outer)).toBe(true);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Outer = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Outer_x');
+    var _x = _classPrivateFieldLooseKey('__private_Outer_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -4301,22 +4002,22 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
           if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
           return new ((() => {
             'use strict';
-            var _x20 = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Inner_x');
-            function _initialize22() {
-              Object.defineProperty(this, _x20, {
+            var _x17 = _classPrivateFieldLooseKey('__private_Inner_x');
+            function _initialize19() {
+              Object.defineProperty(this, _x17, {
                 writable: true,
                 value: 2,
               });
             }
             const Inner = function Inner() {
               if (!new.target) throw new TypeError('Cannot call a class as a function');
-              _initialize22.call(this);
+              _initialize19.call(this);
             };
             Object.defineProperty(Inner, 'check', {
               value: Object.defineProperty(
                 function (obj) {
                   if (new.target) throw new TypeError("Class methods cannot be invoked with 'new'");
-                  return Object.prototype.hasOwnProperty.call(_checkInRHS(obj), _x20);
+                  return Object.prototype.hasOwnProperty.call(_checkInRHS(obj), _x17);
                 },
                 'name',
                 {
@@ -4358,19 +4059,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(Foo.check([])).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -4413,19 +4107,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(Foo.check(function () {})).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -4469,19 +4156,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         // Instance brand is not on the class constructor
         expect(Foo.check(Foo)).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -4525,19 +4205,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(Foo.check(Object.create(null))).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -4582,19 +4255,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(Foo.check(/test/)).toBe(false);
         expect(Foo.check(new Map())).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -4640,19 +4306,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(new Foo().hasBrand).toBe(true);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -4680,19 +4339,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(new Foo().hasBrand).toBe(true);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -4722,20 +4374,13 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         }
         expect(result).toBe(true);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let result;
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     const Foo = function Foo() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
     };
@@ -4766,19 +4411,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(Foo.check(new Foo()) === true).toBe(true);
         expect(Foo.check({}) === false).toBe(true);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -4829,19 +4467,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         var result = Foo.check(proxy);
         expect(typeof result).toBe('boolean');
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -4900,20 +4531,13 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         // Has A's brand (through inheritance) but not B's
         expect(A.check(ab) && !B.check(ab)).toBe(true);
       }`,
-    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
-var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey2 = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let A = (() => {
     'use strict';
-    var _a = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_A_a');
+    var _a = _classPrivateFieldLooseKey('__private_A_a');
     function _initialize() {
       Object.defineProperty(this, _a, {
         writable: true,
@@ -4944,8 +4568,8 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
   })();
   let B = (() => {
     'use strict';
-    var _b = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_B_b');
-    function _initialize23() {
+    var _b = _classPrivateFieldLooseKey('__private_B_b');
+    function _initialize20() {
       Object.defineProperty(this, _b, {
         writable: true,
         value: 2,
@@ -4953,7 +4577,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
     }
     const B = function B() {
       if (!new.target) throw new TypeError('Cannot call a class as a function');
-      _initialize23.call(this);
+      _initialize20.call(this);
     };
     Object.defineProperty(B, 'check', {
       value: Object.defineProperty(
@@ -4973,7 +4597,7 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
     Object.defineProperty(B, 'prototype', { writable: false });
     return B;
   })();
-  var _b_too = /* @__PURE__ */ _classPrivateFieldLooseKey('b_too');
+  var _b_too = /* @__PURE__ */ _classPrivateFieldLooseKey2('b_too');
   class AB extends A {
     constructor(..._args) {
       super(..._args);
@@ -5000,19 +4624,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         const foo = Object.freeze(new Foo());
         expect(Foo.check(foo)).toBe(true);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -5057,19 +4674,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         const foo = Object.seal(new Foo());
         expect(Foo.check(foo)).toBe(true);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -5115,19 +4725,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         Object.preventExtensions(foo);
         expect(Foo.check(foo)).toBe(true);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   let Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private_Foo_x');
+    var _x = _classPrivateFieldLooseKey('__private_Foo_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
@@ -5173,19 +4776,12 @@ var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
         expect(Foo.check(new Foo())).toBe(true);
         expect(Foo.check({})).toBe(false);
       }`,
-    output: `var _classPrivateFieldLooseBase2 = {
-  classPrivateFieldLooseBase: require('@babel/runtime/helpers/classPrivateFieldLooseBase'),
-  classPrivateFieldLooseKey: require('@babel/runtime/helpers/classPrivateFieldLooseKey'),
-};
-function _classPrivateFieldLooseBase(e, s, a) {
-  return a && e == null ? e : _classPrivateFieldLooseBase2.classPrivateFieldLooseBase(e, s);
-}
-var _checkInRHS2 = { checkInRHS: require('@babel/runtime/helpers/checkInRHS') },
-  _checkInRHS = _checkInRHS2.checkInRHS;
+    output: `var _classPrivateFieldLooseKey = require('@babel/runtime/helpers/classPrivateFieldLooseKey');
+var _checkInRHS = require('@babel/runtime/helpers/checkInRHS');
 () => {
   const Foo = (() => {
     'use strict';
-    var _x = _classPrivateFieldLooseBase2.classPrivateFieldLooseKey('__private__Class_x');
+    var _x = _classPrivateFieldLooseKey('__private__Class_x');
     function _initialize() {
       Object.defineProperty(this, _x, {
         writable: true,
