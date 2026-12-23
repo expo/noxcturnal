@@ -529,11 +529,25 @@ impl<'a> TypeScriptEnum {
     fn get_initializer_expr(value: f64, ctx: &mut TraverseCtx<'a>) -> Expression<'a> {
         let is_negative = value < 0.0;
 
-        // Infinity
-        let expr = if value.is_infinite() {
-            let infinity = static_ident!("Infinity");
-            let infinity_symbol_id = ctx.scoping().find_binding(ctx.current_scope_id(), infinity);
-            ctx.create_ident_expr(SPAN, infinity, infinity_symbol_id, ReferenceFlags::Read)
+        // Enum lowering can run in the standalone language prepass, before
+        // helper insertion. Spell shadowed non-finite constants without names.
+        let expr = if !value.is_finite() {
+            let name =
+                if value.is_nan() { static_ident!("NaN") } else { static_ident!("Infinity") };
+            if ctx.scoping().find_binding(ctx.current_scope_id(), name).is_some() {
+                Expression::new_binary_expression(
+                    SPAN,
+                    Self::get_number_literal_expression(
+                        if value.is_nan() { 0.0 } else { 1.0 },
+                        ctx,
+                    ),
+                    BinaryOperator::Division,
+                    Self::get_number_literal_expression(0.0, ctx),
+                    ctx,
+                )
+            } else {
+                ctx.create_unbound_ident_expr(SPAN, name, ReferenceFlags::Read)
+            }
         } else {
             let value = if is_negative { -value } else { value };
             Self::get_number_literal_expression(value, ctx)
