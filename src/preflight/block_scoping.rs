@@ -2086,8 +2086,9 @@ pub(super) fn preserve_dynamic_bindings<'a>(
                 let ast = &self.ast;
                 let span = declarator.id.span();
                 let pattern = declarator.id.take_in(ast);
-                let alias = ast.allocator().alloc_str(&alias);
-                scope.alias = Some(alias);
+                let alias = *scope
+                    .alias
+                    .get_or_insert_with(|| ast.allocator().alloc_str(&alias));
                 declarator.id = oxc_ast::ast::BindingPattern::new_binding_identifier(
                     span,
                     alias,
@@ -2166,12 +2167,25 @@ pub(super) fn preserve_dynamic_bindings<'a>(
                         let value = switch.discriminant.take_in(ast);
                         switch.discriminant =
                             Expression::new_identifier(value.span(), alias, ast.builder());
-                        prefix = Some(binding_declaration(
-                            AstBuilder::new(ast.allocator()),
+                        // A bare anonymous class initializer would infer the alias
+                        // as its name, observable even during static initialization.
+                        let value = Expression::new_sequence_expression(
                             value.span(),
-                            VariableDeclarationKind::Var,
+                            ArenaVec::from_array_in(
+                                [super::void_zero(ast, Span::default()), value],
+                                ast,
+                            ),
+                            ast,
+                        );
+                        prefix = Some((
                             alias,
-                            Some(value),
+                            binding_declaration(
+                                AstBuilder::new(ast.allocator()),
+                                value.span(),
+                                VariableDeclarationKind::Var,
+                                alias,
+                                Some(value),
+                            ),
                         ));
                     }
                 }
@@ -2190,12 +2204,18 @@ pub(super) fn preserve_dynamic_bindings<'a>(
                 let mut statements =
                     ArenaVec::from_array_in([statement.take_in(&self.ast)], &self.ast);
                 self.wrap(&mut statements, scope);
-                *statement = if let Some(prefix) = prefix {
+                if let Some((alias, prefix)) = prefix {
                     statements.insert(0, prefix);
-                    Statement::new_block_statement(Span::default(), statements, &self.ast)
-                } else {
-                    statements.pop().unwrap()
-                };
+                    // Resolve the temporary inside any enclosing with. Evaluate
+                    // the discriminant in the catch body so its errors propagate.
+                    wrap_binding(
+                        &self.ast,
+                        &mut statements,
+                        alias,
+                        super::void_zero(&self.ast, Span::default()),
+                    );
+                }
+                *statement = statements.pop().unwrap();
             }
         }
     }
