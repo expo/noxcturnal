@@ -220,6 +220,39 @@ test('the static-block name path uses native symbol naming for computed keys', (
   }
 });
 
+test.each(['get', 'set'])('shared %s resolves defineProperty before naming the accessor', kind => {
+  const members = Array.from({ length: 10 }, (_, i) =>
+    kind === 'get' ? `get p${i}() { return ${i}; }` : `set p${i}(v) { this.value = v; }`,
+  );
+  const source = `
+    const define = Object.defineProperty;
+    let named;
+    Object.defineProperty = function (target, key, descriptor) {
+      if (this !== Object) throw Error('lost receiver');
+      if (key === 'name' && descriptor.value === '${kind} p0') {
+        Object.defineProperty = function (target, key, descriptor) {
+          if (key === 'p0') throw Error('late lookup');
+          return define(target, key, descriptor);
+        };
+        named = new Proxy(define(target, key, descriptor), {});
+        return named;
+      }
+      return define(target, key, descriptor);
+    };
+    class C { ${members.join('\n')} }
+    const instance = new C();
+    const descriptor = Object.getOwnPropertyDescriptor(C.prototype, 'p0');
+    globalThis.out = [descriptor.${kind} === named, ${kind === 'get' ? 'instance.p0' : '(instance.p0 = 0, instance.value)'}];
+  `;
+  for (const compact of [false, true]) {
+    const code = compile(source, { compact, transforms: { classes: true } });
+    expect(code).toContain('function _defineAccessor(');
+    const context = { out: undefined };
+    runInNewContext(code, context);
+    expect(context.out).toEqual([true, 0]);
+  }
+});
+
 test('field helpers keep defineProperty lookup before effectful initializers', () => {
   const source = `
     const define = Object.defineProperty;

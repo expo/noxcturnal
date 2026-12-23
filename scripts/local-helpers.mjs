@@ -139,13 +139,14 @@ export const localHelpers = {
   DefineAccessor: {
     owner: 'class lowering',
     rationale: 'Omitting the complementary accessor preserves its descriptor',
-    test: 'frequent derived returns and field definitions',
+    test: 'shared %s resolves defineProperty before naming the accessor',
+    // Resolve the outer callee first, even if naming fn replaces Object.defineProperty.
     source: `function _defineAccessor(target, key, fn, name, set) {
-  Object.defineProperty(fn, 'name', { value: name, configurable: true });
   Object.defineProperty(
     target,
     key,
-    set ? { set: fn, configurable: true } : { get: fn, configurable: true },
+    (fn = Object.defineProperty(fn, 'name', { value: name, configurable: true }),
+     set ? { set: fn, configurable: true } : { get: fn, configurable: true }),
   );
 }`,
   },

@@ -7392,13 +7392,13 @@ expect(Object.getOwnPropertyDescriptors(A.prototype)).toMatchObject({
   throw new TypeError("Class methods cannot be invoked with 'new'");
 }
 function _defineAccessor(target, key, fn, name, set) {
-  Object.defineProperty(fn, 'name', {
-    value: name,
-    configurable: true,
-  });
   Object.defineProperty(
     target,
     key,
+    ((fn = Object.defineProperty(fn, 'name', {
+      value: name,
+      configurable: true,
+    })),
     set
       ? {
           set: fn,
@@ -7407,7 +7407,7 @@ function _defineAccessor(target, key, fn, name, set) {
       : {
           get: fn,
           configurable: true,
-        },
+        }),
   );
 }
 var _classKey = require('@babel/runtime/helpers/toPropertyKey');

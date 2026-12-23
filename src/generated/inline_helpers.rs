@@ -232,20 +232,19 @@ pub(crate) const fn custom_helper_spec(helper: CustomHelper) -> CustomHelperSpec
             name: "_defineAccessor",
             owner: "class lowering",
             rationale: "Omitting the complementary accessor preserves its descriptor",
-            behavioral_tests: &["frequent derived returns and field definitions"],
-            compact: r#"function _defineAccessor(r,t,e,c,u){Object.defineProperty(e,"name",{value:c,configurable:!0}),Object.defineProperty(r,t,u?{set:e,configurable:!0}:{get:e,configurable:!0})}"#,
+            behavioral_tests: &["shared %s resolves defineProperty before naming the accessor"],
+            compact: r#"function _defineAccessor(r,t,e,c,u){Object.defineProperty(r,t,(e=Object.defineProperty(e,"name",{value:c,configurable:!0}),u?{set:e,configurable:!0}:{get:e,configurable:!0}))}"#,
             pretty: r#"function _defineAccessor(target, key, fn, name, set) {
-	Object.defineProperty(fn, "name", {
+	Object.defineProperty(target, key, (fn = Object.defineProperty(fn, "name", {
 		value: name,
 		configurable: true
-	});
-	Object.defineProperty(target, key, set ? {
+	}), set ? {
 		set: fn,
 		configurable: true
 	} : {
 		get: fn,
 		configurable: true
-	});
+	}));
 }
 "#,
             globals: &["Object"],
