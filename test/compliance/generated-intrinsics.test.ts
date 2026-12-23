@@ -117,3 +117,32 @@ test('uninitialized lexical and module variables stay undefined', async () => {
   });
   expect(mod.result).toEqual([undefined, 9]);
 });
+
+test('intrinsic protection keeps a class uninitialized until its declaration', () => {
+  const source = `
+    function read() { return typeof Math; }
+    try { globalThis.before = read(); } catch (error) { globalThis.before = error.name; }
+    class Math { static #_className = 42; static observed = this.name; }
+    globalThis.result = [globalThis.before, Math.observed, read(), 3 ** 2];
+  `;
+  const code = compile(source, {
+    transforms: { blockScoping: true, exponentiationOperator: true, classStaticBlock: true },
+  });
+  expect(code).not.toMatch(/\b(?:let|const)\b|static\s*\{/);
+  expect(runInNewContext(code)).toEqual(['ReferenceError', 'Math', 'function', 9]);
+});
+
+test('name restoration preserves user-defined static names without invoking getters', () => {
+  const source = `
+    var count = 0;
+    class Math {
+      static get ['name']() { count++; return 'custom'; }
+      static { globalThis.before = count; }
+    }
+    globalThis.result = [globalThis.before, Math.name, count, 3 ** 2];
+  `;
+  const code = compile(source, {
+    transforms: { blockScoping: true, exponentiationOperator: true },
+  });
+  expect(runInNewContext(code)).toEqual([0, 'custom', 1, 9]);
+});

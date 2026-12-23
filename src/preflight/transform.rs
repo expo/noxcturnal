@@ -2701,6 +2701,60 @@ struct BindingOrigins {
     lowered_lets: Vec<Address>,
 }
 
+// A class declaration creates both the mutable outer binding and the
+// immutable self binding. Restore its name before static initialization or,
+// for classes without static effects, immediately after the declaration.
+fn restore_class_name<'a>(
+    ast: &AstBuilder<'a>,
+    class: &mut Class<'a>,
+    local: &str,
+    reservations: &mut SourceNameReservations,
+) -> Option<Statement<'a>> {
+    use oxc_ast::ast::ClassElement;
+    let name = class.id.as_ref()?.name;
+    let elements = &mut class.body.body;
+    let has_static_init = elements.iter().any(|element| {
+        element.is_static_block()
+            || (element.r#static() && !matches!(element, ClassElement::MethodDefinition(_)))
+    });
+    let target = if has_static_init { "this" } else { local };
+    // Methods (including computed getters) can override the built-in name.
+    // Inspect the descriptor without calling an authored accessor.
+    let guard = if elements.iter().any(|element| {
+        matches!(element,
+        ClassElement::MethodDefinition(method) if method.r#static &&
+            (method.computed || method.key.static_name().as_deref() == Some("name")))
+    }) {
+        format!("Object.getOwnPropertyDescriptor({target},'name').value==='{local}'&&")
+    } else {
+        String::new()
+    };
+    let call = format!(
+        "{guard}Object.defineProperty({target},'name',{{value:'{name}',configurable:true}})"
+    );
+    // Match the syntax that survived lowering. A private field can run the
+    // restoration on targets where static blocks have already been lowered.
+    let source = if !has_static_init {
+        format!("{call};")
+    } else if elements.iter().any(ClassElement::is_static_block) {
+        format!("class C {{ static {{ {call}; }} }}")
+    } else {
+        let key = reservations.reserve("_className");
+        format!("class C {{ static #{key} = {call}; }}")
+    };
+    let allocator = ast.allocator();
+    let mut parsed =
+        Parser::new(allocator, allocator.alloc_str(&source), SourceType::cjs()).parse();
+    SyntheticSpanZeroer.visit_program(&mut parsed.program);
+    let restore = parsed.program.body.pop().expect("class name restoration");
+    if let Statement::ClassDeclaration(mut shell) = restore {
+        elements.insert(0, shell.body.body.pop().expect("class name initializer"));
+        None
+    } else {
+        Some(restore)
+    }
+}
+
 /// Keep Babel's free globals free when embedding its module bodies in the source
 /// program. Rename only colliding program bindings, preserving reference identity
 /// and public export names. Nested source bindings cannot capture root helpers.
@@ -2832,7 +2886,10 @@ fn protect_helper_globals<'a>(
     // Declarations are hoisted. Restore the configurable name before any
     // authored statement can inspect it, including calls before the definition.
     let mut names = String::new();
-    if renames.keys().any(|id| runtime.functions.contains(id)) {
+    if renames.keys().any(|id| {
+        runtime.functions.contains(id)
+            || (origins.block_scoping && scoping.symbol_flags(*id).is_class())
+    }) {
         if let Some(&id) = bindings.get("Object")
             && runtime.symbols.contains(&id)
         {
@@ -2863,7 +2920,8 @@ fn protect_helper_globals<'a>(
     }
     let mut exports = String::new();
     let ast = AstBuilder::new(allocator);
-    for statement in &mut program.body {
+    let mut after_classes = Vec::new();
+    for (index, statement) in program.body.iter_mut().enumerate() {
         if let Statement::ExportDeclaration(export) = statement {
             let declaration = &export.declaration;
             let mut bindings = Vec::new();
@@ -2902,21 +2960,31 @@ fn protect_helper_globals<'a>(
             if default {
                 let _ = write!(exports, "export {{{local} as default}};");
             }
+            if origins.block_scoping {
+                // Keep a declaration for its TDZ without reintroducing let.
+                // Default exports must continue to follow outer assignments.
+                if let Some(restore) = restore_class_name(&ast, class, local, reservations) {
+                    after_classes.push((index, restore));
+                }
+                if default {
+                    *statement =
+                        Statement::ClassDeclaration(ArenaBox::new_in(class.take_in(&ast), &ast));
+                }
+                continue;
+            }
             class.r#type = ClassType::ClassExpression;
-            let kind = if origins.block_scoping {
-                VariableDeclarationKind::Var
-            } else {
-                VariableDeclarationKind::Let
-            };
             *statement = Statement::VariableDeclaration(super::classes::direct_class_variable(
                 &ast,
                 class.span,
                 local,
-                kind,
+                VariableDeclarationKind::Let,
                 None,
                 Expression::ClassExpression(ArenaBox::new_in(class.take_in(&ast), &ast)),
             ));
         }
+    }
+    for (index, restore) in after_classes.into_iter().rev() {
+        program.body.insert(index + 1, restore);
     }
     struct Renamer<'a, 's> {
         allocator: &'a Allocator,
@@ -2989,7 +3057,8 @@ fn protect_helper_globals<'a>(
     impl<'a> VisitMut<'a> for Renamer<'a, '_> {
         fn visit_class(&mut self, class: &mut Class<'a>) {
             let previous = self.inner_class;
-            if let Some(id) = class.id.as_ref().and_then(|id| id.symbol_id.get())
+            if class.r#type == ClassType::ClassExpression
+                && let Some(id) = class.id.as_ref().and_then(|id| id.symbol_id.get())
                 && self.renames.contains_key(&id)
             {
                 self.inner_class = Some(id);
