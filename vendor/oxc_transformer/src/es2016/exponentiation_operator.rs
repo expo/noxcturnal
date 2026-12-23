@@ -572,9 +572,8 @@ impl<'a> ExponentiationOperator<'a> {
         right: Expression<'a>,
         ctx: &mut TraverseCtx<'a>,
     ) -> Expression<'a> {
-        let math = static_ident!("Math");
-        let math_symbol_id = ctx.scoping().find_binding(ctx.current_scope_id(), math);
-        let object = ctx.create_ident_expr(SPAN, math, math_symbol_id, ReferenceFlags::Read);
+        let object =
+            crate::context::intrinsic(static_ident!("Math"), ctx).create_read_expression(ctx);
         let property = IdentifierName::new(SPAN, "pow", ctx);
         let callee = Expression::new_static_member_expression(span, object, property, false, ctx);
         let arguments = ArenaVec::from_array_in([Argument::from(left), Argument::from(right)], ctx);

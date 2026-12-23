@@ -1285,6 +1285,7 @@ fn transform_with_function_map(
             transformed.scoping = async_pass.scoping;
             #[expect(deprecated)]
             transformed.helpers_used.extend(async_pass.helpers_used);
+            transformed.intrinsic_aliases.extend(async_pass.intrinsic_aliases);
             transformed.external_helper_references.extend(async_pass.external_helper_references);
             transformed.runtime_helper_bindings.extend(async_pass.runtime_helper_bindings);
             transformed.injected_dependency_references.extend(async_pass.injected_dependency_references);
@@ -1506,7 +1507,8 @@ fn transform_with_function_map(
                 .as_ref()
                 .is_some_and(RuntimeHelperPolicy::all_generated_available);
         let injected_requires = !transformed.injected_dependency_references.is_empty();
-        let needs_reservations = !requests.is_empty() || (!oxc_runtime_loader && !contracts.is_empty())
+        let has_intrinsics = !transformed.intrinsic_aliases.is_empty();
+        let needs_reservations = has_intrinsics || !requests.is_empty() || (!oxc_runtime_loader && !contracts.is_empty())
             || (injected_requires && options.injected_dependencies.as_deref() == Some("require"));
         // Hoisting and renaming change the names available to the shared registry.
         // Also exercise this boundary in debug tests with no natural rebuild.
@@ -1522,6 +1524,7 @@ fn transform_with_function_map(
         if needs_reservations {
             reservations = SourceNameReservations::new(source);
             reservations.include(transformed.scoping.symbol_names().map(str::to_owned));
+            reservations.include(transformed.intrinsic_aliases.iter().map(|(_, alias)| alias.clone()));
             reservations.include(requests.scope_names().map(str::to_owned));
         }
         let emission = EmissionOptions {
@@ -1535,6 +1538,7 @@ fn transform_with_function_map(
             Err(reason) => return Ok(fatal(reason, ["missing inline registry for structural helper"])),
         };
         let mut helper_globals = emitted.globals;
+        helper_globals.extend(transformed.intrinsic_aliases.iter().map(|(global, _)| *global));
         let mut helpers_used: Vec<String> = contracts.iter()
             .map(|(spec, _)| spec.oxc_name.to_string())
             .collect();
@@ -1560,7 +1564,7 @@ fn transform_with_function_map(
             }
             transformed.scoping = rebuilt.semantic.into_scoping();
         }
-        let mut inline_prefix = if materializes_helpers || protect_require {
+        let mut inline_prefix = if has_intrinsics || materializes_helpers || protect_require {
             protect_helper_globals(
                 allocator,
                 &mut program,
@@ -1573,6 +1577,9 @@ fn transform_with_function_map(
         } else {
             String::new()
         };
+        for (global, alias) in transformed.intrinsic_aliases {
+            let _ = writeln!(inline_prefix, "var {alias}={global};");
+        }
         if materializes_helpers {
             let insertion = program.body.iter().take_while(|statement| {
                 !input_statements.contains(&statement.address())

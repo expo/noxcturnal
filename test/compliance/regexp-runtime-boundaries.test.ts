@@ -77,11 +77,12 @@ describe('unicode', () => {
     });
   }
 
-  test('sticky constructors resolve the lexical RegExp binding', () => {
+  test('sticky constructors ignore a shadowing RegExp parameter', () => {
     const source = `function read(RegExp) { try { return /a/y.test('a'); } catch (error) { return error.name; } } globalThis.result = read(null);`;
     const code = compile(source, { transforms: { regexpSticky: true } });
     expect(code).not.toMatch(/\/a\/y/);
-    expect(run(code)).toBe('TypeError');
+    expect(run(source)).toBe(true);
+    expect(run(code)).toBe(true);
   });
 
   test('named backreference adjacent to a digit preserves the token boundary', () => {

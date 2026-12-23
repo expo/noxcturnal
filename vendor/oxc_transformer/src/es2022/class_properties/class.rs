@@ -7,7 +7,6 @@ use oxc_span::SPAN;
 use oxc_str::{Ident, static_ident};
 use oxc_syntax::{
     node::NodeId,
-    reference::ReferenceFlags,
     scope::ScopeFlags,
     symbol::{SymbolFlags, SymbolId},
 };
@@ -528,7 +527,7 @@ impl<'a> ClassProperties<'a> {
                     ctx.state.statement_injector.insert_many_before(&stmt_address, stmts);
                 }
             } else {
-                let mut weakmap_symbol_id = None;
+                let mut weakmap_binding = None;
                 let mut has_method = false;
                 let mut stmts = Vec::new();
                 for prop in private_props.values() {
@@ -543,7 +542,7 @@ impl<'a> ClassProperties<'a> {
                         stmts.push(create_variable_declaration(binding, value, ctx));
                     } else {
                         // `var _prop = new WeakMap();`
-                        let value = create_new_weakmap(&mut weakmap_symbol_id, ctx);
+                        let value = create_new_weakmap(&mut weakmap_binding, ctx);
                         stmts.push(create_variable_declaration(&prop.binding, value, ctx));
                     }
                 }
@@ -682,7 +681,7 @@ impl<'a> ClassProperties<'a> {
                     Some(create_assignment(&prop.binding, value, SPAN, ctx))
                 }));
             } else {
-                let mut weakmap_symbol_id = None;
+                let mut weakmap_binding = None;
                 let mut has_method = false;
                 exprs.extend(private_props.values().filter_map(|prop| {
                     if prop.is_accessor {
@@ -709,7 +708,7 @@ impl<'a> ClassProperties<'a> {
                     }
 
                     // `_prop = new WeakMap()`
-                    let value = create_new_weakmap(&mut weakmap_symbol_id, ctx);
+                    let value = create_new_weakmap(&mut weakmap_binding, ctx);
                     Some(create_assignment(&prop.binding, value, SPAN, ctx))
                 }));
             }
@@ -911,32 +910,20 @@ impl<'a> ClassProperties<'a> {
     }
 }
 
-/// Create `new WeakMap()` expression.
-///
-/// Takes an `&mut Option<Option<SymbolId>>` which is updated after looking up the binding for `WeakMap`.
-///
-/// * `None` = Not looked up yet.
-/// * `Some(None)` = Has been looked up, and `WeakMap` is unbound.
-/// * `Some(Some(symbol_id))` = Has been looked up, and `WeakMap` has a local binding.
-///
-/// This is an optimization to avoid looking up the symbol for `WeakMap` over and over when defining
-/// multiple private properties.
-#[expect(clippy::option_option)]
+/// Cache the resolved constructor across the private fields of one class.
 fn create_new_weakmap<'a>(
-    symbol_id: &mut Option<Option<SymbolId>>,
+    binding: &mut Option<oxc_traverse::MaybeBoundIdentifier<'a>>,
     ctx: &mut TraverseCtx<'a>,
 ) -> Expression<'a> {
-    let weak_map = static_ident!("WeakMap");
-    let symbol_id = *symbol_id
-        .get_or_insert_with(|| ctx.scoping().find_binding(ctx.current_scope_id(), weak_map));
-    let ident = ctx.create_ident_expr(SPAN, weak_map, symbol_id, ReferenceFlags::Read);
+    let ident = binding
+        .get_or_insert_with(|| crate::context::intrinsic(static_ident!("WeakMap"), ctx))
+        .create_read_expression(ctx);
     Expression::new_new_expression_with_pure(SPAN, ident, None, [], true, ctx)
 }
 
 /// Create `new WeakSet()` expression.
 fn create_new_weakset<'a>(ctx: &mut TraverseCtx<'a>) -> Expression<'a> {
-    let weak_set = static_ident!("WeakSet");
-    let symbol_id = ctx.scoping().find_binding(ctx.current_scope_id(), weak_set);
-    let ident = ctx.create_ident_expr(SPAN, weak_set, symbol_id, ReferenceFlags::Read);
+    let ident =
+        crate::context::intrinsic(static_ident!("WeakSet"), ctx).create_read_expression(ctx);
     Expression::new_new_expression_with_pure(SPAN, ident, None, [], true, ctx)
 }
