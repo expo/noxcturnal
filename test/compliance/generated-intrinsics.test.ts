@@ -1,5 +1,6 @@
+import { runInNewContext } from 'node:vm';
 import { expect, test } from 'vitest';
-import { execute, executeModule } from './runtime';
+import { compile, execute, executeModule } from './runtime';
 
 test('a hoisted block binding cannot capture generated RegExp', () => {
   const context = execute('{ const RegExp = 0; } globalThis.result = /x/y.test("x");', {
@@ -88,4 +89,31 @@ test('renamed exports keep their public names, live values and assignment keys',
     square: 9,
   });
   expect(module.Math).toBe(3);
+});
+
+test.each([false, true])(
+  'script var redeclarations keep ambient values with block scoping %s',
+  blockScoping => {
+    const source = `
+    var Math, RegExp;
+    globalThis.result = [typeof Math, Math === globalThis.Math, RegExp === globalThis.RegExp, 3 ** 2, /x/y.test('x')];
+  `;
+    const expected = ['object', true, true, 9, true];
+    expect(runInNewContext(source)).toEqual(expected);
+    const code = compile(source, {
+      transforms: { blockScoping, exponentiationOperator: true, regexpSticky: true },
+    });
+    expect(code).not.toMatch(/\*\*|\/x\/y/);
+    expect(runInNewContext(code)).toEqual(expected);
+  },
+);
+
+test('uninitialized lexical and module variables stay undefined', async () => {
+  const transforms = { blockScoping: true, exponentiationOperator: true };
+  const code = compile('let Math; globalThis.result = [Math, 3 ** 2];', { transforms });
+  expect(runInNewContext(code)).toEqual([undefined, 9]);
+  const mod = await executeModule('var Math; export const result = [Math, 3 ** 2];', {
+    transforms,
+  });
+  expect(mod.result).toEqual([undefined, 9]);
 });

@@ -1972,10 +1972,15 @@ pub(super) fn run<'a>(
     program: &mut Program<'a>,
     plan: BlockScopingPlan,
     inline_helpers: bool,
-) -> CustomHelperRequests {
+) -> (CustomHelperRequests, Vec<Address>) {
     let helper_name = plan.read_only_helper.clone();
     let temp_name = plan.read_only_temp.clone();
-    BlockScopingLowerer { allocator, plan }.visit_program(program);
+    let mut lowerer = BlockScopingLowerer {
+        allocator,
+        plan,
+        bare_lets: Vec::new(),
+    };
+    lowerer.visit_program(program);
     let mut requests = CustomHelperRequests::default();
     if let Some(helper_name) = helper_name {
         let temp_name = temp_name.expect("const writes reserve a temporary");
@@ -1987,7 +1992,7 @@ pub(super) fn run<'a>(
             &[("_readOnlyError", &helper_name)],
         );
     }
-    requests
+    (requests, lowerer.bare_lets)
 }
 
 fn wrap_binding<'a>(
@@ -2317,6 +2322,7 @@ impl BlockScopingPlan {
 }
 
 struct BlockScopingLowerer<'a> {
+    bare_lets: Vec<Address>,
     allocator: &'a Allocator,
     plan: BlockScopingPlan,
 }
@@ -2585,6 +2591,10 @@ impl<'a> VisitMut<'a> for BlockScopingLowerer<'a> {
                     let span = declarator.span;
                     declarator.init =
                         Some(super::void_zero(&AstBuilder::new(self.allocator), span));
+                } else if declarator.init.is_none() {
+                    // Helper protection must distinguish a lowered let from
+                    // a script var that redeclares an ambient global.
+                    self.bare_lets.push(declarator.id.address());
                 }
             }
             declaration.kind = VariableDeclarationKind::Var;

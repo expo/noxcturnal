@@ -929,3 +929,16 @@ describe.each([false, true])('dynamic helper collisions, Snackager transforms=%s
     await expect(context.result).resolves.toBe(42);
   });
 });
+
+test('bare script vars retain their value before declaration and after assignment', async () => {
+  const code = compile(
+    `
+    globalThis.before = Promise === globalThis.Promise;
+    Promise = 42;
+    var Promise;
+    globalThis.result = (async () => [globalThis.before, Promise])();
+  `,
+    { transforms: { asyncFunctions: true, blockScoping: true } },
+  );
+  await expect(runInNewContext(code)).resolves.toEqual([true, 42]);
+});
