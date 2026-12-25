@@ -1,3 +1,5 @@
+use super::reserve_generated_name as reserve_name;
+
 use super::arguments::{ArrowNames, CallForwarders};
 use oxc_ast::builder::GetAstBuilder;
 
@@ -1836,10 +1838,6 @@ fn plan_arrow_capture(facts: &ArrowFacts, reserved: &mut FxHashSet<String>) -> A
             in_place: true,
         },
     }
-}
-
-fn reserve_name(base: &str, used: &mut FxHashSet<String>) -> String {
-    super::reserve_generated_name(base, used)
 }
 
 // Patterns require rewriting but still count toward Function.length. Only a

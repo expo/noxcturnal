@@ -1,3 +1,5 @@
+use super::{NameReservations, reserve_generated_name as reserve};
+
 use oxc_allocator::{
     Address, Allocator, Box as ArenaBox, CloneIn, GetAddress, TakeIn, Vec as ArenaVec,
 };
@@ -78,12 +80,6 @@ struct AstAssignmentPlan {
     root: String,
     anchor: Span,
     reservation_checkpoint: usize,
-}
-
-trait NameReservations {
-    fn contains(&self, name: &str) -> bool;
-    fn insert(&mut self, name: String) -> bool;
-    fn len(&self) -> usize;
 }
 
 struct PlanningReservations {
@@ -1675,19 +1671,6 @@ fn assignment_maybe_has_object_rest(
         }
         _ => assignment_has_object_rest(target.to_assignment_target()),
     }
-}
-
-fn reserve(base: &str, reserved: &mut impl NameReservations) -> String {
-    if reserved.insert(base.to_owned()) {
-        return base.to_owned();
-    }
-    for suffix in reserved.len().max(2).. {
-        let candidate = format!("{base}{suffix}");
-        if reserved.insert(candidate.clone()) {
-            return candidate;
-        }
-    }
-    unreachable!()
 }
 
 #[cfg(test)]
