@@ -190,6 +190,7 @@ enum Resolution {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct PlanStamp {
+    owner: u64,
     generation: u64,
     revision: u64,
 }
@@ -198,6 +199,7 @@ pub(crate) struct PlanStamp {
 /// Conversely, a verified edit changes syntax without replacing surviving IDs.
 #[derive(Default)]
 pub(crate) struct Analysis {
+    owner: std::cell::OnceCell<u64>,
     previous: Option<Stats>,
     generation: u64,
     revision: u64,
@@ -218,7 +220,13 @@ impl Analysis {
     }
 
     pub(crate) fn plan_stamp(&self) -> PlanStamp {
+        // Issue an identity only when work is actually deferred. Identical
+        // generations on independently parsed trees are not interchangeable.
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         PlanStamp {
+            owner: *self
+                .owner
+                .get_or_init(|| NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)),
             generation: self.generation,
             revision: self.revision,
         }
@@ -379,6 +387,9 @@ mod tests {
         let mut analysis = Analysis::default();
         drop(analysis.build(Build::BlockScoping, &parsed.program));
         let stamp = analysis.plan_stamp();
+        let mut other = Analysis::default();
+        drop(other.build(Build::BlockScoping, &parsed.program));
+        assert!(!other.accepts(stamp));
         analysis.change(Change::Block, Effect::Updated);
         assert!(!analysis.accepts(stamp));
         assert!(!analysis.needs(Demand::Bindings));
