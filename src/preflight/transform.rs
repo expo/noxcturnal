@@ -2091,6 +2091,9 @@ fn can_keep_language_tree(
         || options.exponentiation_operator == Some(true)
         || options.explicit_resource_management == Some(true)
         || program.body.is_empty()
+        // An appended strict directive shares its origin with the first
+        // authored directive. Only the printed input distinguishes them.
+        || program.directives.len() > 1
         || !program.comments.is_empty()
         || program.hashbang.is_some()
         || program.source_text.contains('\\')
@@ -2118,7 +2121,32 @@ fn can_keep_language_tree(
             }
         }
         fn enter_node(&mut self, kind: AstKind<'a>) {
-            self.0 &= crate::syntax::parsed::simple_language_node(kind);
+            // Imports may have been elided and exports synthesized. Admit
+            // surviving value syntax only after the language pass has run.
+            self.0 &= match kind {
+                AstKind::ExportDeclaration(_)
+                | AstKind::ImportDeclaration(_)
+                | AstKind::ImportSpecifier(_)
+                | AstKind::ImportDefaultSpecifier(_)
+                | AstKind::ImportNamespaceSpecifier(_)
+                | AstKind::ExportSpecifier(_)
+                | AstKind::ArrowFunctionExpression(_)
+                | AstKind::BlockStatement(_)
+                | AstKind::IfStatement(_)
+                | AstKind::ForStatement(_)
+                | AstKind::ForOfStatement(_)
+                | AstKind::ForInStatement(_)
+                | AstKind::WhileStatement(_)
+                | AstKind::DoWhileStatement(_)
+                | AstKind::BreakStatement(_)
+                | AstKind::ContinueStatement(_)
+                | AstKind::UpdateExpression(_)
+                | AstKind::ComputedMemberExpression(_)
+                | AstKind::ArrayExpression(_)
+                | AstKind::ParenthesizedExpression(_) => true,
+                AstKind::AssignmentExpression(a) => !a.operator.is_logical(),
+                _ => crate::syntax::parsed::simple_language_node(kind),
+            };
         }
     }
     let mut simple = Simple(true);
@@ -3930,9 +3958,21 @@ mod tests {
             "function f(a,b=a){return b}",
             "function f(x:number): number;function f(x=1){return x}",
             "const 𐐀: number = 3; use(𐐀)",
+            r#""use asm"; export default function f(){return 123}"#,
+            r#""use client"; export function f(){return 123}"#,
             "export type T = string; const x: number = 1;",
             "import type { T } from 'pkg'; export default function f(x:T){return x}",
             "const f = (x: number) => x;",
+            "export const f = (x: number) => x + 1;",
+            "export function compare(a: number, b: number) { if (a > b) return 1; return 0; }",
+            "import { read, unused } from 'lib'; export const result = read(1);",
+            "export const f = (x = 2) => x;",
+            "export function sum(xs: number[]) { let s = 0; for (const x of xs) s += x; return s; }",
+            "const f = <T,>(x:T) => x; export { f };",
+            "export default function f(v: number) { while(v > 1) { v--; } return v; }",
+            "export default (x: number) => (x + 1) * 2;",
+            "const fn = (x:number) => x?.value;",
+            "export default function f(a = 1){ const x = a; return x; }",
         ] {
             compare(Materialize, source);
         }
@@ -3976,7 +4016,13 @@ mod tests {
             ("function add(x: number) {return x+1}", 0),
             ("function read({x}: Input) {return x}", 1),
             ("function f(x: number = 1){return x}", 1),
-            ("const x = (v: number) => v", 1),
+            ("const x = (v: number) => v", 0),
+            (
+                "export function f(x:number) { if(x) return 1; return 0; }",
+                0,
+            ),
+            ("export const f = (x=1) => x;", 1),
+            ("import {read} from 'lib'; export const x = read(1);", 0),
         ] {
             for compact in [false, true] {
                 let before = crate::syntax::parsed::parse_count();
