@@ -79,11 +79,11 @@ test('same projection keeps fresh phase views and reverse exit delivery', () => 
       }),
     ),
   }));
-  const result = transform('a;b;', 'x.js', defineNativePipeline({ phases }));
+  const result = transform('a;b;'.repeat(20), 'x.js', defineNativePipeline({ phases }));
   expect(result.status).toBe('complete');
   expect(visits).toEqual(
     [0, 1, 2].flatMap(i =>
-      ['a', 'b'].flatMap(n => ['0+', '1+', '1-', '0-'].map(k => i + ':' + k + n)),
+      Array.from('ab'.repeat(20)).flatMap(n => ['0+', '1+', '1-', '0-'].map(k => i + ':' + k + n)),
     ),
   );
 });
@@ -104,8 +104,10 @@ test('an intervening edit invalidates replay', () => {
       }),
     ],
   }));
-  expect(transform('initial;', 'x.js', defineNativePipeline({ phases })).status).toBe('complete');
-  expect(names).toEqual(['initial', 'initial', 'changed']);
+  expect(transform('initial;'.repeat(32), 'x.js', defineNativePipeline({ phases })).status).toBe(
+    'complete',
+  );
+  expect(names).toEqual([...Array(64).fill('initial'), ...Array(32).fill('changed')]);
 });
 
 test('record only predicted repeated projections and replay only completed deliveries', () => {
@@ -118,7 +120,7 @@ test('record only predicted repeated projections and replay only completed deliv
       original(batch, handlers, onEvent);
     });
   try {
-    const run = (count: number, size = 1, withApply = false) => {
+    const run = (count: number, size = 32, withApply = false) => {
       modes.length = 0;
       const phases = Array.from({ length: count }, (_, i) => ({
         name: 'read' + i,
@@ -135,7 +137,8 @@ test('record only predicted repeated projections and replay only completed deliv
     };
     expect(run(1)).toEqual(['packed']);
     expect(run(3)).toEqual(['record', 'replay', 'replay']);
-    expect(run(2, 1, true)).toEqual(['packed', 'packed']);
+    expect(run(2, 31)).toEqual(['packed', 'packed']);
+    expect(run(2, 32, true)).toEqual(['packed', 'packed']);
     expect(run(2, 8193)).toEqual(['packed', 'packed']);
   } finally {
     spy.mockRestore();

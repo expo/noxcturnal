@@ -739,6 +739,8 @@ export function transform(
       // delivery gets a fresh node view. Never retain paths or callbacks.
       if (
         (repeatProjection || batch.replay) &&
+        // Small tapes are cheaper to decode than to snapshot and copy.
+        batch.nodeRecordCount >= 32 &&
         batch.nodeRecordCount <= 8192 &&
         batch.recordBytes <= 512 * 1024 &&
         !batch.includeParent &&

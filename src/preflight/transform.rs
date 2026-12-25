@@ -2064,6 +2064,21 @@ fn can_keep_language_tree(program: &Program<'_>, options: &NativePreflightOption
     }
     struct Simple(bool);
     impl<'a> Visit<'a> for Simple {
+        // Once a statement rules out direct emission the rest of its
+        // siblings cannot change the decision. Stop in nested bodies too.
+        fn visit_statements(&mut self, statements: &oxc_allocator::Vec<'a, Statement<'a>>) {
+            for statement in statements {
+                if !self.0 {
+                    break;
+                }
+                self.visit_statement(statement);
+            }
+        }
+        fn visit_expression(&mut self, expression: &Expression<'a>) {
+            if self.0 {
+                walk::walk_expression(self, expression);
+            }
+        }
         fn enter_node(&mut self, kind: AstKind<'a>) {
             // The eraser can synthesize an empty export to keep module status.
             if matches!(kind,AstKind::ExportNamedDeclaration(d) if d.specifiers.is_empty()) {
