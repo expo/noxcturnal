@@ -43,6 +43,30 @@ const cases = [
   ['array rest', functions('(o){const [a,,...b]=o;return a+b.length}'), { destructuring: true }],
   ['braced loop heads', functions('(xs){for(var {x} of xs){use(x)}}'), { destructuring: true }],
   ['default fallback', functions('(o){const {a=1,b}=o;return a+b}'), { destructuring: true }],
+  ['native block DCE', plain, { ...block, ...optimize }],
+  [
+    'native pattern DCE',
+    functions('(o){const [a,b]=o;return a+b}'),
+    { destructuring: true, ...optimize },
+  ],
+  ['compiler fallback', functions('(o){return o?.x}'), { optionalChaining: true, ...optimize }],
+  ...[1, 2, 4, 8].map(
+    depth =>
+      [
+        `capture depth ${depth}`,
+        functions(
+          '(xs){' +
+            Array.from({ length: depth }, (_, i) => `for(let x${i} of xs){`).join('') +
+            'save(()=>[' +
+            Array.from({ length: depth }, (_, i) => `x${i}`).join(',') +
+            ']);' +
+            '}'.repeat(depth) +
+            '}',
+          10,
+        ),
+        mixed,
+      ] as const,
+  ),
   ['no fold', functions('(a){return a+2}'), optimize],
   ['active fold', functions('(){return 1+2}'), optimize],
 ] as const;
@@ -66,3 +90,24 @@ for (const [name, input, options] of cases) {
     }
   });
 }
+
+describe('semantic reuse / selected inactive planners', () => {
+  const input = functions('(x){var result=x+1;return result}', 400);
+  for (const [label, binding] of bindings) {
+    const compile = () => {
+      const parsed = new binding.NativeParsedSource(input, 'input.cjs');
+      parsed.syntaxFacts();
+      const session = new binding.NativePipelineSession('input.cjs', input);
+      const [result] = session.runNativePhasesFromParsed(
+        [{ blockScoping: true, parameters: true, destructuring: true, forOf: true }],
+        parsed,
+      );
+      if (result?.status !== 'complete') throw new Error('Unexpected selected phase failure');
+      return session.sourceText();
+    };
+    if (compile() !== input) throw new Error('Inactive selected phase changed source');
+    bench(label, () => {
+      compile();
+    });
+  }
+});
