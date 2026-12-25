@@ -1,5 +1,18 @@
 # noxcturnal
 
+## 0.2.5
+
+### Patch Changes
+
+- Preserve function length when lowering destructured parameters, including object rest, so libraries can recognize two-argument comparators. Read these inputs directly from named parameters to avoid unnecessary `arguments` lookups, by [@kitten](https://github.com/kitten) (See [#142](https://github.com/expo/noxcturnal/pull/142))
+- Use the caller's arguments for defaults and rest parameters on arrows that retain lexical `super`, including calls to a parent constructor, by [@kitten](https://github.com/kitten) (See [#142](https://github.com/expo/noxcturnal/pull/142))
+- Reduce repeated parsing and semantic analysis for simple TypeScript output, nested captured loops and flat destructuring. Preserve async iteration inside captured loop bodies, by [@kitten](https://github.com/kitten) (See [#144](https://github.com/expo/noxcturnal/pull/144))
+- Preserve `ReferenceError` when a parameter default reads a later binding before it has been initialized, including when block scoping runs in a separate phase, by [@kitten](https://github.com/kitten) (See [#142](https://github.com/expo/noxcturnal/pull/142))
+- Honor JSX directives and `@refresh reset` across TypeScript and legacy decorator lowering, including when output comments are disabled, by [@kitten](https://github.com/kitten) (See [#140](https://github.com/expo/noxcturnal/pull/140))
+- Reduce memory usage for plugins that query constant values by storing only available constants and formatting numbers on demand, by [@kitten](https://github.com/kitten) (See [#143](https://github.com/expo/noxcturnal/pull/143))
+- Speed up native transforms by reusing semantic analysis across passes and updating bindings incrementally. Skip the compiler when native transforms can handle the entire JavaScript input, by [@kitten](https://github.com/kitten) (See [#143](https://github.com/expo/noxcturnal/pull/143))
+- Reuse nested identifier visitor plans across changing name lists and decode repeated read-only projections once per compatible session, by [@kitten](https://github.com/kitten) (See [#144](https://github.com/expo/noxcturnal/pull/144))
+
 ## 0.2.4
 
 ### Patch Changes
