@@ -1182,9 +1182,10 @@ fn transform_with_function_map(
             .take()
             .filter(|plan| !plan.is_empty())
         {
-            let effect = if plan.preserves_bindings() { Effect::Preserved } else { Effect::Invalidated };
-            let (changed, requests) = {
-                match super::destructuring::run_ast(allocator, &mut program, plan) {
+            let graph = (!late_patterns && !had_block_scoping_syntax && !analysis.needs(Demand::Bindings)
+                && !force_semantic_rebuild()).then_some(&mut scoping);
+            let (changed, requests, effect) = {
+                match super::destructuring::run_with_graph(allocator, &mut program, plan, graph) {
                     Ok(result) => result,
                     Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
                 }
@@ -3531,6 +3532,37 @@ mod tests {
             if source.contains("of x)") || source.contains("in x)") {
                 assert!(result.code.unwrap().contains("_loopHead("));
             }
+        }
+    }
+
+    #[test]
+    fn flat_pattern_edits_avoid_downstream_reanalysis() {
+        use crate::semantic::analysis::TRACE;
+        for (source, refresh) in [
+            ("const {x,y}=o; use(x,y)", false),
+            ("for(var {x} of xs){use(x)}", false),
+            ("const {x=1}=o; use(x)", true),
+            ("for(let {x} of xs){use(x)}", true),
+        ] {
+            TRACE.with_borrow_mut(Vec::clear);
+            let result = transform(
+                source.into(),
+                "input.js".into(),
+                NativePreflightOptions {
+                    destructuring: Some(true),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            assert_eq!(result.status, "complete", "{source}");
+            assert_eq!(
+                TRACE
+                    .take()
+                    .iter()
+                    .any(|event| event.0 == Build::Downstream),
+                refresh,
+                "{source}"
+            );
         }
     }
 

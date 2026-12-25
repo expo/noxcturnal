@@ -127,6 +127,163 @@ pub(crate) fn replace_reads(
     graph.retain_resolved_references_excluding(&excluded);
 }
 
+/// Only for names reserved against all bindings and free uses. No indexed
+/// consumer may inspect the synthetic declaration before the next build.
+pub(crate) fn declare_temp(
+    graph: &mut Scoping,
+    binding: &oxc_ast::ast::BindingIdentifier<'_>,
+    scope: ScopeId,
+    kind: oxc_ast::ast::VariableDeclarationKind,
+) -> SymbolId {
+    use oxc_ast::ast::VariableDeclarationKind as Kind;
+    let (owner, flags) = match kind {
+        Kind::Var => (
+            graph
+                .scope_ancestors(scope)
+                .find(|&id| graph.scope_flags(id).is_var())
+                .unwrap(),
+            SymbolFlags::FunctionScopedVariable,
+        ),
+        Kind::Let => (scope, SymbolFlags::BlockScopedVariable),
+        Kind::Const => (
+            scope,
+            SymbolFlags::BlockScopedVariable | SymbolFlags::ConstVariable,
+        ),
+        _ => unreachable!("resource bindings are not temporary variables"),
+    };
+    debug_assert!(binding.symbol_id.get().is_none());
+    debug_assert!(graph.find_binding(scope, binding.name).is_none());
+    let symbol = graph.create_symbol(binding.span, binding.name, flags, owner, NodeId::DUMMY);
+    graph.add_binding(owner, binding.name, symbol);
+    binding.symbol_id.set(Some(symbol));
+    symbol
+}
+
+/// A generated read is either a known fresh local or an unresolved helper.
+pub(crate) fn read(
+    graph: &mut Scoping,
+    id: &oxc_ast::ast::IdentifierReference<'_>,
+    scope: ScopeId,
+    symbol: Option<SymbolId>,
+) {
+    use oxc_syntax::reference::{Reference, ReferenceFlags};
+    debug_assert_eq!(graph.find_binding(scope, id.name), symbol);
+    debug_assert!(id.reference_id.get().is_none());
+    let mut reference = Reference::new(NodeId::DUMMY, scope, ReferenceFlags::Read);
+    if let Some(symbol) = symbol {
+        reference.set_symbol_id(symbol);
+    }
+    let rid = graph.create_reference(reference);
+    if let Some(symbol) = symbol {
+        graph.add_resolved_reference(symbol, rid);
+    } else {
+        graph.add_root_unresolved_reference(id.name, rid);
+    }
+    id.reference_id.set(Some(rid));
+}
+
+/// Insert a binding-free block between a loop and its existing braced
+/// body. The subtree moves as a unit. All free names continue to resolve.
+pub(crate) fn wrap_block(
+    graph: &mut Scoping,
+    parent: ScopeId,
+    child: ScopeId,
+    block: &oxc_ast::ast::BlockStatement<'_>,
+) -> ScopeId {
+    debug_assert_eq!(graph.scope_parent_id(child), Some(parent));
+    let flags = graph.get_new_scope_flags(ScopeFlags::empty(), parent);
+    let scope = graph.add_scope(Some(parent), NodeId::DUMMY, flags);
+    block.scope_id.set(Some(scope));
+    graph.set_scope_parent_id(child, Some(scope));
+    scope
+}
+
+// Compare independent lexical traversal positions, including the
+// source scope and access mode of each reference. A symbol ID or a
+// reference ID is meaningful only inside its own snapshot.
+#[cfg(test)]
+pub(crate) fn snapshot(program: &oxc_ast::ast::Program<'_>, scoping: &Scoping) -> Vec<String> {
+    use oxc_ast::ast::{BindingIdentifier, IdentifierReference};
+    use oxc_ast_visit::Visit;
+    use oxc_syntax::reference::ReferenceId;
+    #[derive(Default)]
+    struct Occurrences {
+        scopes: FxHashMap<ScopeId, usize>,
+        refs: FxHashMap<ReferenceId, (usize, String)>,
+        declarations: FxHashMap<SymbolId, (usize, String)>,
+    }
+    impl<'a> Visit<'a> for Occurrences {
+        fn enter_scope(&mut self, _: ScopeFlags, id: &std::cell::Cell<Option<ScopeId>>) {
+            let i = self.scopes.len();
+            assert!(self.scopes.insert(id.get().unwrap(), i).is_none());
+        }
+        fn visit_identifier_reference(&mut self, id: &IdentifierReference<'a>) {
+            let occurrence = self.refs.len();
+            assert!(
+                self.refs
+                    .insert(
+                        id.reference_id.get().unwrap(),
+                        (occurrence, id.name.to_string())
+                    )
+                    .is_none()
+            );
+        }
+        fn visit_binding_identifier(&mut self, id: &BindingIdentifier<'a>) {
+            let occurrence = self.declarations.len();
+            self.declarations.insert(
+                id.symbol_id.get().unwrap(),
+                (occurrence, id.name.to_string()),
+            );
+        }
+    }
+    let mut occurrences = Occurrences::default();
+    occurrences.visit_program(program);
+    let scopes = occurrences.scopes;
+    assert_eq!(scopes.len(), scoping.scopes_len());
+    let mut rows = Vec::new();
+    for (&scope, &i) in &scopes {
+        let parent = scoping.scope_parent_id(scope).map(|s| scopes[&s]);
+        rows.push(format!(
+            "scope {i} {parent:?} {:?}",
+            scoping.scope_flags(scope)
+        ));
+    }
+    let mut record = |id: ReferenceId, name: &str, symbol: Option<SymbolId>| {
+        let r = scoping.get_reference(id);
+        let (position, spelling) = occurrences.refs.remove(&id).unwrap();
+        assert_eq!(spelling, name);
+        assert_eq!(r.symbol_id(), symbol);
+        assert_eq!(scoping.find_binding(r.scope_id(), name.into()), symbol);
+        (position, scopes[&r.scope_id()], r.flags())
+    };
+    for symbol in scoping.symbol_ids() {
+        let name = scoping.symbol_name(symbol);
+        let owner = scoping.symbol_scope_id(symbol);
+        assert_eq!(scoping.get_binding(owner, name.into()), Some(symbol));
+        let (pos, spelling) = occurrences.declarations.remove(&symbol).unwrap();
+        assert_eq!(spelling, name);
+        let refs = scoping
+            .get_resolved_reference_ids(symbol)
+            .iter()
+            .map(|&id| record(id, name, Some(symbol)))
+            .collect::<Vec<_>>();
+        rows.push(format!(
+            "binding {pos} {name} {} {:?} {refs:?}",
+            scopes[&owner],
+            scoping.symbol_flags(symbol)
+        ));
+    }
+    for (name, ids) in scoping.root_unresolved_references() {
+        let refs = ids
+            .iter()
+            .map(|&id| record(id, name.as_str(), None))
+            .collect::<Vec<_>>();
+        rows.push(format!("global {name} {refs:?}"));
+    }
+    assert!(occurrences.refs.is_empty() && occurrences.declarations.is_empty());
+    rows.sort();
+    rows
+}
 #[cfg(test)]
 mod tests {
     use super::*;

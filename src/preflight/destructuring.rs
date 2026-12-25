@@ -1,5 +1,6 @@
 use super::{NameReservations, reserve_generated_name as reserve};
 
+use crate::semantic::edit::{self, Effect};
 use oxc_allocator::{
     Address, Allocator, Box as ArenaBox, CloneIn, GetAddress, TakeIn, Vec as ArenaVec,
 };
@@ -18,7 +19,7 @@ use oxc_ast::{
 use oxc_ast_visit::{Visit, VisitMut, walk, walk_mut};
 #[cfg(test)]
 use oxc_parser::Parser;
-use oxc_semantic::Semantic;
+use oxc_semantic::{ScopeId, Scoping, Semantic};
 #[cfg(test)]
 use oxc_span::SourceType;
 use oxc_span::{GetSpan, Span};
@@ -65,6 +66,7 @@ impl AstPlan {
 }
 
 struct AstDeclaratorPlan {
+    scope: Option<ScopeId>,
     root: String,
     anchor: Span,
     reservation_checkpoint: usize,
@@ -304,6 +306,49 @@ impl<'a> Candidates<'a> {
     }
 }
 
+fn editable_declarator(semantic: &Semantic<'_>, kind: AstKind<'_>) -> bool {
+    let nodes = semantic.nodes();
+    let AstKind::VariableDeclarator(d) = kind else {
+        return false;
+    };
+    let BindingPattern::ObjectPattern(pattern) = &d.id else {
+        return false;
+    };
+    if pattern.rest.is_some()
+        || !pattern.properties.iter().all(|prop| {
+            !prop.computed
+                && matches!(prop.key, PropertyKey::StaticIdentifier(_))
+                && prop.value.is_binding_identifier()
+        })
+    {
+        return false;
+    }
+    let id = d.node_id.get();
+    let AstKind::VariableDeclaration(decl) = nodes.parent_kind(id) else {
+        return false;
+    };
+    if decl.kind.is_using() {
+        return false;
+    }
+    if d.init.is_some() {
+        return true;
+    }
+    if !decl.kind.is_var() {
+        return false;
+    }
+    let body = match nodes.parent_kind(nodes.parent_id(id)) {
+        AstKind::ForOfStatement(stmt) => &stmt.body,
+        AstKind::ForInStatement(stmt) => &stmt.body,
+        _ => return false,
+    };
+    let Statement::BlockStatement(block) = body else {
+        return false;
+    };
+    block.scope_id.get().is_some_and(|scope| {
+        semantic.scoping().scope_parent_id(scope) == Some(nodes.get_node(id).scope_id())
+    })
+}
+
 pub(super) fn prepare_ast(
     semantic: &Semantic<'_>,
     inline_helpers: bool,
@@ -320,11 +365,21 @@ pub(super) fn prepare_ast(
             object_rest_loose,
         );
     }
+    // Validate the entire batch before touching a cell. Defaults, rest,
+    // computed keys and lexical loop heads can move references or scopes.
+    let editable = !semantic.has_with_statement()
+        && !semantic.scoping().root_scope_flags().contains_direct_eval()
+        && !semantic.source_type().is_typescript()
+        && candidates
+            .focused
+            .iter()
+            .all(|&(kind, _)| editable_declarator(semantic, kind));
     allocate(
         candidates,
         || super::reserved_names(semantic.scoping()),
         inline_helpers,
         object_rest_loose,
+        editable.then_some(nodes),
     )
 }
 
@@ -417,6 +472,7 @@ pub(super) fn prepare_live<'s>(
         },
         inline,
         loose,
+        None,
     )?;
     Ok((plan, inputs.counts.finish(inputs.nodes)))
 }
@@ -426,6 +482,7 @@ fn allocate(
     names: impl FnOnce() -> FxHashSet<String>,
     inline_helpers: bool,
     object_rest_loose: bool,
+    indexed: Option<&oxc_semantic::AstNodes<'_>>,
 ) -> Result<AstPlan, &'static str> {
     let Candidates {
         focused,
@@ -472,6 +529,8 @@ fn allocate(
                 declarations.insert(
                     declarator.id.address(),
                     AstDeclaratorPlan {
+                        scope: indexed
+                            .map(|nodes| nodes.get_node(declarator.node_id.get()).scope_id()),
                         root,
                         anchor: declarator.span,
                         reservation_checkpoint,
@@ -618,12 +677,33 @@ fn allocate(
     })
 }
 
-pub(super) fn run_ast<'a>(
+#[cfg(test)]
+fn run_ast<'a>(
     allocator: &'a Allocator,
     program: &mut Program<'a>,
     plan: AstPlan,
 ) -> Result<(bool, CustomHelperRequests), &'static str> {
+    run_with_graph(allocator, program, plan, None).map(|(changed, requests, _)| (changed, requests))
+}
+
+pub(super) fn run_with_graph<'a>(
+    allocator: &'a Allocator,
+    program: &mut Program<'a>,
+    plan: AstPlan,
+    graph: Option<&mut Scoping>,
+) -> Result<(bool, CustomHelperRequests, Effect), &'static str> {
+    let graph = graph.filter(|_| {
+        !plan.declarations.is_empty() && plan.declarations.values().all(|plan| plan.scope.is_some())
+    });
+    let effect = if plan.preserves_bindings() {
+        Effect::Preserved
+    } else if graph.is_some() {
+        Effect::Updated
+    } else {
+        Effect::Invalidated
+    };
     let mut pass = DestructuringDeclaratorLowerer {
+        graph,
         allocator,
         declarations: plan.declarations,
         oxc_declarations: plan.oxc_declarations,
@@ -641,10 +721,11 @@ pub(super) fn run_ast<'a>(
     if let Some(error) = pass.error {
         return Err(error);
     }
-    Ok((pass.changed, plan.helper_requests))
+    Ok((pass.changed, plan.helper_requests, effect))
 }
 
-struct DestructuringDeclaratorLowerer<'a> {
+struct DestructuringDeclaratorLowerer<'a, 'g> {
+    graph: Option<&'g mut Scoping>,
     allocator: &'a Allocator,
     declarations: FxHashMap<Address, AstDeclaratorPlan>,
     oxc_declarations: FxHashSet<Address>,
@@ -659,7 +740,47 @@ struct DestructuringDeclaratorLowerer<'a> {
     error: Option<&'static str>,
 }
 
-impl<'a> DestructuringDeclaratorLowerer<'a> {
+/// Flat object patterns emit one temporary, a helper read, and one
+/// temporary read per property. The initializer retains all existing IDs.
+fn register_object(
+    graph: &mut Scoping,
+    scope: ScopeId,
+    kind: VariableDeclarationKind,
+    decls: &[VariableDeclarator<'_>],
+    source: Option<oxc_semantic::SymbolId>,
+) {
+    let (temp, bindings) = decls.split_first().unwrap();
+    let symbol = edit::declare_temp(
+        graph,
+        temp.id.get_binding_identifier().unwrap(),
+        scope,
+        kind,
+    );
+    let Some(Expression::CallExpression(call)) = &temp.init else {
+        unreachable!()
+    };
+    let Expression::Identifier(helper) = &call.callee else {
+        unreachable!()
+    };
+    edit::read(graph, helper, scope, None);
+    if let Some(source) = source {
+        let Argument::Identifier(id) = &call.arguments[0] else {
+            unreachable!()
+        };
+        edit::read(graph, id, scope, Some(source));
+    }
+    for binding in bindings {
+        let Some(Expression::StaticMemberExpression(member)) = &binding.init else {
+            unreachable!()
+        };
+        let Expression::Identifier(id) = &member.object else {
+            unreachable!()
+        };
+        edit::read(graph, id, scope, Some(symbol));
+    }
+}
+
+impl<'a> DestructuringDeclaratorLowerer<'a, '_> {
     fn ast(&self) -> AstBuilder<'a> {
         AstBuilder::new(self.allocator)
     }
@@ -1182,7 +1303,7 @@ impl<'a> DestructuringDeclaratorLowerer<'a> {
     }
 }
 
-impl<'a> DestructuringDeclaratorLowerer<'a> {
+impl<'a> DestructuringDeclaratorLowerer<'a, '_> {
     fn lower_loop_head(
         &mut self,
         node_id: Address,
@@ -1303,11 +1424,37 @@ impl<'a> DestructuringDeclaratorLowerer<'a> {
                 ast.builder(),
             );
         }
+        if let Some(graph) = self.graph.as_deref_mut() {
+            let parent = plan.scope.unwrap();
+            let root = edit::declare_temp(
+                graph,
+                declarator.id.get_binding_identifier().unwrap(),
+                parent,
+                declaration_kind,
+            );
+            let Statement::BlockStatement(wrapper) = body else {
+                unreachable!()
+            };
+            let Statement::BlockStatement(old) = &wrapper.body[1] else {
+                unreachable!()
+            };
+            let scope = edit::wrap_block(graph, parent, old.scope_id.get().unwrap(), wrapper);
+            let Statement::VariableDeclaration(bindings) = &wrapper.body[0] else {
+                unreachable!()
+            };
+            register_object(
+                graph,
+                scope,
+                declaration_kind,
+                &bindings.declarations,
+                Some(root),
+            );
+        }
         self.changed = true;
     }
 }
 
-impl<'a> VisitMut<'a> for DestructuringDeclaratorLowerer<'a> {
+impl<'a> VisitMut<'a> for DestructuringDeclaratorLowerer<'a, '_> {
     fn visit_program(&mut self, program: &mut Program<'a>) {
         if let Some(names) = self.temporary_declarations.remove(&Owner::Program) {
             match parse_var_declaration(self.allocator, &names, program.span) {
@@ -1402,6 +1549,15 @@ impl<'a> VisitMut<'a> for DestructuringDeclaratorLowerer<'a> {
             ) {
                 self.error = Some(error);
                 return;
+            }
+            if let Some(graph) = self.graph.as_deref_mut() {
+                register_object(
+                    graph,
+                    plan.scope.unwrap(),
+                    declaration.kind,
+                    &replacements,
+                    None,
+                );
             }
             let count = replacements.len();
             declaration.declarations.splice(index..=index, replacements);
@@ -2046,5 +2202,59 @@ mod tests {
             .build(&parsed.program);
         let plan = prepare_ast(&semantic.semantic, true, false, false).unwrap();
         assert_eq!(plan.declarations.len(), 128);
+    }
+
+    #[test]
+    fn generated_bindings_and_block_parents_match_reanalysis() {
+        for source in [
+            "const {a,b:c}=input; sink(a,c)",
+            "function f(source){ let _obj; { var {x}=source; const {y}=source; sink(x,y,_obj); } }",
+            "for (var {item} of items) { let local=item; sink(local); }",
+            "function f(o){for(var {x} in o){use(x)}}",
+        ] {
+            let allocator = Allocator::default();
+            let mut parsed = Parser::new(&allocator, source, SourceType::mjs()).parse();
+            let built = SemanticBuilder::new()
+                .with_build_nodes(true)
+                .build(&parsed.program);
+            let plan = prepare_ast(&built.semantic, false, false, false).unwrap();
+            let mut graph = built.semantic.into_scoping();
+            let (_, _, effect) =
+                run_with_graph(&allocator, &mut parsed.program, plan, Some(&mut graph)).unwrap();
+            assert_eq!(effect, Effect::Updated, "{source}");
+            let actual = edit::snapshot(&parsed.program, &graph);
+            let printed = Codegen::new().build(&parsed.program).code;
+            let fresh = Parser::new(&allocator, &printed, SourceType::mjs()).parse();
+            let rebuilt = SemanticBuilder::new().build(&fresh.program);
+            assert_eq!(
+                actual,
+                edit::snapshot(&fresh.program, rebuilt.semantic.scoping()),
+                "{printed}"
+            );
+        }
+    }
+
+    #[test]
+    fn unsupported_patterns_reject_the_whole_graph_edit() {
+        for source in [
+            "for (let {x} of xs) { use(x) }",
+            "for (var {x} of xs) use(x)",
+            "const {a}=o,{b=1}=p;",
+            "var {[key]:x}=o;",
+            "var {x}=o;eval('x');",
+        ] {
+            let allocator = Allocator::default();
+            let mut parsed = Parser::new(&allocator, source, SourceType::mjs()).parse();
+            let built = SemanticBuilder::new()
+                .with_build_nodes(true)
+                .build(&parsed.program);
+            let plan = prepare_ast(&built.semantic, false, false, false).unwrap();
+            let mut graph = built.semantic.into_scoping();
+            let count = graph.symbols_len();
+            let (_, _, effect) =
+                run_with_graph(&allocator, &mut parsed.program, plan, Some(&mut graph)).unwrap();
+            assert_eq!(effect, Effect::Invalidated, "{source}");
+            assert_eq!(graph.symbols_len(), count);
+        }
     }
 }
