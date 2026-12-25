@@ -935,8 +935,7 @@ fn transform_with_function_map(
             if !requires_pipeline_beyond_block_scoping(&options)
                 && !force_semantic_rebuild()
                 && let Some(reads) = plan.direct_reads(&semantic.semantic)
-                && block_scoping::prepare_captured_loop_ast(source, &semantic.semantic)
-                    .is_ok_and(|plan| plan.is_empty())
+                && block_scoping::prepare_captured_loop_ast(&mut analysis, &semantic.semantic).is_none()
             {
                 plan.reserve_helper(&mut structural_custom_helper_requests);
                 delayed_heads = Some((analysis.plan_stamp(), plan, reads));
@@ -968,23 +967,13 @@ fn transform_with_function_map(
         }
         if options.block_scoping == Some(true) && delayed_heads.is_none() {
             loop {
-                let plan =
-                    match block_scoping::prepare_captured_loop_ast(source, &semantic.semantic) {
-                        Ok(plan) => plan,
-                        Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
-                    };
-                if plan.is_empty() {
+                let Some(plan) = block_scoping::prepare_captured_loop_ast(&mut analysis, &semantic.semantic) else {
                     break;
-                }
+                };
                 drop(semantic);
-                match block_scoping::run_captured_loop_ast(allocator, &mut program, plan) {
-                    Ok(true) => {}
-                    Ok(false) => {
-                        return Ok(fatal("captured-loop-ast-target-missing", [] as [String; 0]));
-                    }
-                    Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
+                if let Err(reason) = block_scoping::run_captured_loop_ast(allocator, &mut program, plan, &mut analysis) {
+                    return Ok(fatal(reason, [] as [String; 0]));
                 }
-                analysis.change(Change::Captures, Effect::Invalidated);
                 semantic = rebuild(&mut analysis, Build::Captures, &program);
                 if !semantic.diagnostics.is_empty() {
                     return Ok(fatal(
@@ -1126,6 +1115,7 @@ fn transform_with_function_map(
             && early_destructuring_ast_plan.as_ref().is_none_or(super::destructuring::AstPlan::preserves_bindings)
         {
             match block_scoping::prepare_live(
+                &analysis,
                 &mut semantic.semantic,
                 structural_custom_helper_requests
                     .scope_names()
@@ -1288,10 +1278,10 @@ fn transform_with_function_map(
                 // A delegated initializer wrapper preserves every binding and
                 // reference. Use this index before the wrapper is inserted.
                 if had_block_scoping_syntax
-                    && block_scoping::prepare_captured_loop_ast(source, &semantic.semantic)
-                        .is_ok_and(|plan| plan.is_empty())
+                    && block_scoping::prepare_captured_loop_ast(&mut analysis, &semantic.semantic).is_none()
                 {
                     block_plan = match block_scoping::prepare_live(
+                &analysis,
                         &mut semantic.semantic,
                         structural_custom_helper_requests.scope_names()
                             .chain(classes_custom_helper_requests.scope_names()),
@@ -1363,27 +1353,16 @@ fn transform_with_function_map(
                             semantic.diagnostics,
                         ));
                     }
-                    let captured = match block_scoping::prepare_captured_loop_ast(
-                        source,
-                        &semantic.semantic,
-                    ) {
-                        Ok(plan) => plan,
-                        Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
-                    };
-                    if captured.is_empty() {
+                    let Some(captured) = block_scoping::prepare_captured_loop_ast(&mut analysis, &semantic.semantic) else {
                         break semantic;
-                    }
+                    };
                     drop(semantic);
-                    analysis.change(Change::Captures, Effect::Invalidated);
-                    match block_scoping::run_captured_loop_ast(allocator, &mut program, captured) {
-                        Ok(true) => {}
-                        Ok(false) => {
-                            return Ok(fatal("captured-loop-ast-target-missing", [] as [String; 0]));
-                        }
-                        Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
+                    if let Err(reason) = block_scoping::run_captured_loop_ast(allocator, &mut program, captured, &mut analysis) {
+                        return Ok(fatal(reason, [] as [String; 0]));
                     }
                 };
                 match block_scoping::prepare_live(
+                &analysis,
                     &mut semantic.semantic,
                     structural_custom_helper_requests
                         .scope_names()
@@ -1614,7 +1593,7 @@ fn transform_with_function_map(
                     semantic.diagnostics,
                 ));
             }
-            match block_scoping::prepare_live(&mut semantic.semantic, std::iter::empty(), |_| true) {
+            match block_scoping::prepare_live(&analysis, &mut semantic.semantic, std::iter::empty(), |_| true) {
                 Ok((mut plan, effect)) => {
                     transformed.scoping = semantic.semantic.into_scoping();
                     if plan.prepare_dynamic_bindings(allocator, &mut program, &mut origins.dynamic) {

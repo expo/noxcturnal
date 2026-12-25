@@ -1,4 +1,6 @@
 use super::reserve_generated_name as reserve_name;
+use crate::semantic::analysis::{Analysis, Change, PlanStamp};
+use crate::semantic::edit::Effect;
 
 use oxc_allocator::{Address, GetAddress, GetAllocator};
 use oxc_allocator::{Allocator, Box as ArenaBox, CloneIn, TakeIn, Vec as ArenaVec};
@@ -72,6 +74,7 @@ struct PendingCapturedLoop {
 }
 
 pub(super) struct CapturedLoopAstPlan {
+    stamp: PlanStamp,
     roots: FxHashMap<NodeId, Vec<CapturedLoopMutation>>,
 }
 
@@ -100,20 +103,22 @@ struct CapturedLoopMutation {
     header: Option<header::Plan>,
 }
 
-impl CapturedLoopAstPlan {
-    pub(super) fn is_empty(&self) -> bool {
-        self.roots.is_empty()
-    }
-}
-
 pub(super) fn prepare_captured_loop_ast(
-    source: &str,
+    analysis: &mut Analysis,
     semantic: &Semantic<'_>,
-) -> Result<CapturedLoopAstPlan, &'static str> {
+) -> Option<CapturedLoopAstPlan> {
+    if analysis.captures_clear {
+        return None;
+    }
     #[cfg(feature = "semantic_trace")]
     let _timing = crate::semantic::analysis::Timing::start("capture-plan");
-    Ok(CapturedLoopAstPlan {
-        roots: captured_loop_mutations(source, semantic).unwrap_or_default(),
+    let Some(roots) = captured_loop_mutations(semantic) else {
+        analysis.captures_clear = true;
+        return None;
+    };
+    Some(CapturedLoopAstPlan {
+        stamp: analysis.plan_stamp(),
+        roots,
     })
 }
 
@@ -121,12 +126,13 @@ pub(super) fn run_captured_loop_ast<'a>(
     allocator: &'a Allocator,
     program: &mut Program<'a>,
     plan: CapturedLoopAstPlan,
-) -> Result<bool, &'static str> {
+    analysis: &mut Analysis,
+) -> Result<(), &'static str> {
+    if !analysis.accepts(plan.stamp) {
+        return Err("stale-capture-plan");
+    }
     #[cfg(feature = "semantic_trace")]
     let _timing = crate::semantic::analysis::Timing::start("capture-apply");
-    if plan.roots.is_empty() {
-        return Ok(false);
-    }
     let mut pass = CapturedLoopAstLowerer {
         allocator,
         roots: plan.roots,
@@ -140,7 +146,11 @@ pub(super) fn run_captured_loop_ast<'a>(
     if !pass.roots.is_empty() {
         return Err("captured-loop-ast-target-missing");
     }
-    Ok(pass.changed)
+    if !pass.changed {
+        return Err("captured-loop-ast-target-missing");
+    }
+    analysis.change(Change::Captures, Effect::Invalidated);
+    Ok(())
 }
 
 struct CapturedLoopAstLowerer<'a> {
@@ -1203,7 +1213,6 @@ fn capture_batch_depths(
 }
 
 fn captured_loop_mutations(
-    _source: &str,
     semantic: &Semantic<'_>,
 ) -> Option<FxHashMap<NodeId, Vec<CapturedLoopMutation>>> {
     let nodes = semantic.nodes();
@@ -1845,12 +1854,17 @@ fn prepare(semantic: &Semantic<'_>) -> Result<BlockScopingPlan, &'static str> {
 /// Keep generated IDs local to the analysis that issued them. No caller
 /// can apply an old plan to a newer graph with coincident symbol indices.
 pub(super) fn prepare_live<'a>(
+    analysis: &Analysis,
     semantic: &mut Semantic<'_>,
     reserved: impl IntoIterator<Item = &'a str>,
     downstream: impl FnOnce(&Semantic<'_>) -> bool,
 ) -> Result<(BlockScopingPlan, crate::semantic::edit::Effect), &'static str> {
     use crate::semantic::edit::Effect;
-    let plan = prepare_with_reserved(semantic, reserved)?;
+    let plan = if analysis.captures_clear {
+        plan_lexicals(semantic, reserved)?
+    } else {
+        prepare_with_reserved(semantic, reserved)?
+    };
     let effect = if super::transform::force_semantic_rebuild()
         || plan.has_read_only_writes()
         || (!plan.binding_renames.is_empty() && semantic.has_with_statement())
@@ -1868,10 +1882,17 @@ fn prepare_with_reserved<'a>(
     semantic: &Semantic<'_>,
     reserved_names: impl IntoIterator<Item = &'a str>,
 ) -> Result<BlockScopingPlan, &'static str> {
-    let scoping = semantic.scoping();
     if has_captured_loop_binding(semantic) {
         return Err("captured-loop-block-scoping-postcondition-failed");
     }
+    plan_lexicals(semantic, reserved_names)
+}
+
+fn plan_lexicals<'a>(
+    semantic: &Semantic<'_>,
+    reserved_names: impl IntoIterator<Item = &'a str>,
+) -> Result<BlockScopingPlan, &'static str> {
+    let scoping = semantic.scoping();
     let mut groups: FxHashMap<(ScopeId, &str), Vec<SymbolId>> = FxHashMap::default();
     // Most blocks need no generated name. Test free references in the live
     // graph and build the full reservation set only on the first allocation.
@@ -3197,11 +3218,11 @@ mod tests {
                 if shared {
                     Shared.visit_program(&mut parsed.program);
                 }
-                let semantic = SemanticBuilder::new()
-                    .with_build_nodes(true)
-                    .build(&parsed.program);
+                let mut analysis = Analysis::default();
+                let semantic =
+                    analysis.build(crate::semantic::analysis::Build::Captures, &parsed.program);
                 assert!(semantic.diagnostics.is_empty());
-                let plan = prepare_captured_loop_ast(&source, &semantic.semantic).unwrap();
+                let plan = prepare_captured_loop_ast(&mut analysis, &semantic.semantic).unwrap();
                 let count =
                     if super::super::transform::force_semantic_rebuild() || body.contains("eval") {
                         2
@@ -3211,7 +3232,8 @@ mod tests {
                     };
                 assert_eq!(plan.roots.len(), count, "{body}");
                 drop(semantic);
-                assert!(run_captured_loop_ast(&allocator, &mut parsed.program, plan).unwrap());
+                run_captured_loop_ast(&allocator, &mut parsed.program, plan, &mut analysis)
+                    .unwrap();
                 let code = oxc_codegen::Codegen::new().build(&parsed.program).code;
                 assert_eq!(code.matches("var _loopResult").count(), count, "{code}");
             }
@@ -3230,17 +3252,16 @@ mod tests {
         let allocator = Allocator::default();
         let mut parsed = Parser::new(&allocator, source, SourceType::default()).parse();
         SharedAnchors.visit_program(&mut parsed.program);
-        let semantic = SemanticBuilder::new()
-            .with_build_nodes(true)
-            .build(&parsed.program);
+        let mut analysis = Analysis::default();
+        let semantic = analysis.build(crate::semantic::analysis::Build::Captures, &parsed.program);
         assert!(semantic.diagnostics.is_empty());
-        let plan = prepare_captured_loop_ast(source, &semantic.semantic).unwrap();
+        let plan = prepare_captured_loop_ast(&mut analysis, &semantic.semantic).unwrap();
         let mutation = &plan.roots.values().next().unwrap()[0];
         assert_eq!(mutation.returns.len(), 1);
         assert_eq!(mutation.continues.len(), 1);
         assert!(mutation.breaks.is_empty());
         drop(semantic);
-        assert!(run_captured_loop_ast(&allocator, &mut parsed.program, plan).unwrap());
+        run_captured_loop_ast(&allocator, &mut parsed.program, plan, &mut analysis).unwrap();
         let code = oxc_codegen::Codegen::new().build(&parsed.program).code;
         assert!(code.contains("return 9;"), "{code}");
         assert!(code.contains("break;"), "{code}");

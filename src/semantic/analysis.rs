@@ -200,6 +200,8 @@ pub(crate) struct PlanStamp {
 #[derive(Default)]
 pub(crate) struct Analysis {
     owner: std::cell::OnceCell<u64>,
+    // A negative capture scan is reusable only on this exact revision.
+    pub(crate) captures_clear: bool,
     previous: Option<Stats>,
     generation: u64,
     revision: u64,
@@ -238,6 +240,7 @@ impl Analysis {
 
     pub(crate) fn change(&mut self, reason: Change, effect: super::edit::Effect) {
         use super::edit::Effect;
+        self.captures_clear = false;
         self.revision += 1;
         self.resolution = match effect {
             Effect::Invalidated => Resolution::Missing,
@@ -278,6 +281,7 @@ impl Analysis {
             estimate.nodes = stats.nodes.saturating_add(stats.nodes / 8);
             Capacity::Estimate(estimate)
         });
+        self.captures_clear = false;
         self.generation += 1;
         let result = reason.run(program, capacity);
         self.resolution = if result.diagnostics.is_empty() {
