@@ -265,6 +265,25 @@ test('later runtime and factory directives on an erased type override surviving 
   assert.match(result.code, /last\(Last, null/);
 });
 
+test.each(['ts', 'tsx'])(
+  'preserves Refresh reset across %s erasure without emitting comments',
+  extension => {
+    const { filename, pipeline } = nativePipeline(`fixture.${extension}`, {
+      reactRefresh: { emitFullSignatures: true },
+      comments: false,
+      transforms: { blockScoping: true },
+    });
+    const result = transform(
+      '/** @refresh reset */ type T = string; function App() { useState(0); }',
+      filename,
+      pipeline,
+    );
+    assert.equal(result.status, 'complete');
+    assert.doesNotMatch(result.code, /@refresh reset/);
+    assert.match(result.code, /\(App, "[^"]+", true\)/);
+  },
+);
+
 test('reports invalid JSX runtime directives even when stripping comments', () => {
   const { filename, pipeline } = nativePipeline('fixture.tsx', {
     jsx: 'automatic',

@@ -163,25 +163,20 @@ impl<'a> Transformer<'a> {
         program: &mut Program<'a>,
     ) -> TransformerReturn {
         let allocator = self.allocator;
-        // Compiler output prunes source comments inside rebuilt functions. Capture
-        // Refresh's file directive while the parsed comments still describe input.
-        self.state.refresh_force_reset = self.jsx.refresh.is_some()
-            && program.comments.iter().any(|comment| {
-                comment.span.source_text(program.source_text).contains("@refresh reset")
-            });
-
-        // Capture file-level JSX directives before compiler reconstruction can
-        // discard comments inside rewritten component bodies.
+        // Read file directives before compiler reconstruction can prune comments.
+        let directives = self
+            .jsx_directives
+            .take()
+            .unwrap_or_else(|| JsxDirectives::from_program(program, &self.jsx));
+        self.state.refresh_force_reset =
+            self.jsx.refresh.is_some() && directives.refresh_force_reset;
         let ast_builder = AstBuilder::new(allocator);
 
         self.state.source_type = program.source_type;
         self.state.source_text = program.source_text;
 
         if program.source_type.is_jsx() {
-            self.jsx_directives
-                .take()
-                .unwrap_or_else(|| JsxDirectives::from_program(program))
-                .apply(&mut self.typescript, &mut self.jsx, &mut self.state);
+            directives.apply(&mut self.typescript, &mut self.jsx, &mut self.state);
         }
         if self.jsx.jsx_plugin || self.jsx.development {
             jsx::validate_options(&self.jsx, &ast_builder, &mut self.state);

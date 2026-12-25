@@ -89,7 +89,7 @@ infer index-file display names. Development fragments omit optional receiver
 metadata; source locations use sparse JavaScript/UTF-16 checkpoints. The transform
 result exposes its effective JSX runtime so local classic props completion honors
 runtime directives without implementing a second directive parser.
-`jsx/comments.rs` captures JSX directives from the original parse. The language
+`jsx/comments.rs` captures JSX directives and the Refresh reset flag from the original parse. The language
 prepass and JSX lowering share those values because intermediate printing can
 omit comments or detach them from erased declarations.
 

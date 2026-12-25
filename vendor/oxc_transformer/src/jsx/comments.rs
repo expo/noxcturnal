@@ -9,14 +9,27 @@ pub struct JsxDirectives {
     pragma_frag: Option<String>,
     import_source: Option<String>,
     runtime: Option<String>,
+    pub(crate) refresh_force_reset: bool,
 }
 
 impl JsxDirectives {
     /// Babel recognizes the first complete directive of each kind in each comment.
     /// Later comments override earlier ones, wherever they appear in the program.
-    pub fn from_program(program: &Program<'_>) -> Self {
+    pub fn from_program(program: &Program<'_>, options: &JsxOptions) -> Self {
         let mut directives = Self::default();
+        let jsx = program.source_type.is_jsx();
+        if !jsx && options.refresh.is_none() {
+            return directives;
+        }
         for comment in &program.comments {
+            if options.refresh.is_some()
+                && comment.span.source_text(program.source_text).contains("@refresh reset")
+            {
+                directives.refresh_force_reset = true;
+            }
+            if !jsx {
+                continue;
+            }
             let text = comment.content_span().source_text(program.source_text);
             for (keyword, slot) in [
                 ("@jsxImportSource", &mut directives.import_source),

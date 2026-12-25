@@ -2,4 +2,4 @@
 'noxcturnal': patch
 ---
 
-Honor JSX directives across TypeScript and legacy decorator lowering, including when output comments are disabled.
+Honor JSX directives and `@refresh reset` across TypeScript and legacy decorator lowering, including when output comments are disabled.

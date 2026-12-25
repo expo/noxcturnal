@@ -518,9 +518,10 @@ fn transform_with_function_map(
                     }
                     // Reprinting can drop even enabled comments attached to erased types.
                     // Both passes must see the same directives in original source order.
-                    let directives = active_source_type
-                        .is_jsx()
-                        .then(|| JsxDirectives::from_program(&program));
+                    let directives = Some(JsxDirectives::from_program(
+                        &program,
+                        &transform_options.jsx,
+                    ));
                     let transformed = Transformer::new(
                         &language_allocator,
                         Path::new(&filename),
