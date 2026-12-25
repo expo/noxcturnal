@@ -746,7 +746,7 @@ export function transform(
         !batch.includeTraversal &&
         !prepared.childPrefetch &&
         dispatchRoutes.every(r => r.fast) &&
-        activePlugins.every(p => !p.pre && !p.post && !p.analyze)
+        activePlugins.every(p => !p.pre && !p.post && !p.analyze && !p.apply)
       ) {
         batch.recordReplay = true;
       } else if (batch.replay) {
