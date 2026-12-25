@@ -1017,6 +1017,9 @@ fn transform_with_function_map(
         let mut scoping = semantic.semantic.into_scoping();
         let had_parameters_ast_syntax =
             if let Some(plan) = parameters_ast_plan.filter(|plan| !plan.is_empty()) {
+                structural_custom_helper_requests.prepend(plan.forward_names.materialize(
+                    allocator, &mut program, helper_mode == "inline",
+                ));
                 if let Some(binding) = &plan.tdz_helper {
                     structural_custom_helper_requests.materialize_custom(CustomHelper::ParameterValue, binding);
                 }

@@ -280,3 +280,156 @@ test.each([false, true])(
     ]);
   },
 );
+
+test.each([false, true])(
+  'super arrows use their own call arguments and retain lexical captures (split phases: %s)',
+  split => {
+    const source = `
+      class Parent {
+        read(value) { return this.base + value; }
+      }
+      class Child extends Parent {
+        make() {
+          const read = (first, { x, ...obj }, [y, ...arr], z = super.read(first), ...tail) =>
+            [x, obj, y, arr, z, tail, this.base, arguments[0]];
+          return read;
+        }
+      }
+      const child = new Child();
+      child.base = 10;
+      const read = child.make(90, 91, 92, 93, 94);
+      let constructible = true;
+      try { Reflect.construct(Object, [], read); } catch { constructible = false; }
+      globalThis.result = [
+        read.name, read.length, constructible,
+        read.call({ base: 100 }, 1, { x: 2, k: 3 }, [4, 5], undefined, 6, 7),
+        read(8, { x: 9 }, [10], 11)
+      ];
+    `;
+    const syntax = { parameters: true, destructuring: true };
+    const code = split
+      ? compile(compile(source, { transforms: syntax }), {
+          transforms: {
+            blockScoping: true,
+            classes: true,
+            asyncFunctions: true,
+            asyncGeneratorFunctions: true,
+            objectRestSpread: { loose: true, useBuiltIns: true },
+          },
+        })
+      : compile(source, { transforms: { parameters: true } });
+    expect(runInNewContext(code)).toEqual([
+      'read',
+      3,
+      false,
+      [2, { k: 3 }, 4, [5], 11, [6, 7], 10, 90],
+      [9, {}, 10, [], 11, [], 10, 90],
+    ]);
+  },
+);
+
+test('a forwarding arrow can call super before this is initialized', () => {
+  const source = `
+    class Parent { constructor(...values) { this.values = values; } }
+    class Child extends Parent {
+      constructor() {
+        const init = (x = 3, ...tail) => super(new.target === Child, x, ...tail);
+        init(undefined, 4, 5);
+      }
+    }
+    globalThis.result = new Child(8, 9).values;
+  `;
+  expect(runInNewContext(compile(source, { transforms: { parameters: true } }))).toEqual([
+    true,
+    3,
+    4,
+    5,
+  ]);
+});
+
+test('nested super arrows keep separate calls and one live lexical arguments binding', () => {
+  const source = `
+    const obj = {
+      __proto__: { value: 1 },
+      make() {
+        const outer = (x = super.value, ...a) => (y = super.value, ...b) => [x, a, y, b, arguments[0]];
+        const inner = outer(2, 3);
+        arguments = [9];
+        return inner;
+      },
+    };
+    globalThis.result = obj.make(8)(undefined, 4, 5);
+  `;
+  expect(runInNewContext(compile(source, { transforms: { parameters: true } }))).toEqual([
+    2,
+    [3],
+    1,
+    [4, 5],
+    9,
+  ]);
+});
+
+test.each(['inline', 'runtime'] as const)(
+  'computed super arrow names coerce the key once with %s helpers',
+  mode => {
+    const source = `
+    let calls = 0;
+    const symbol = Symbol('read');
+    const key = { [Symbol.toPrimitive]() { calls++; return symbol; } };
+    const obj = {
+      __proto__: { value: 1 },
+      make() { return { [key]: ({ x, ...obj }, ...tail) => [super.value, x, obj, tail] }; },
+    };
+    const read = obj.make(9)[symbol];
+    globalThis.result = [calls, read.name, read.length, read({ x: 2, y: 3 }, 4)];
+  `;
+    const code = compile(source, {
+      transforms: { objectRestSpread: { loose: true, useBuiltIns: true } },
+      helpers: { mode, version: '7.29.7' },
+    });
+    expect(runInNewContext(code, { require: createRequire(import.meta.url) })).toEqual([
+      1,
+      '[read]',
+      1,
+      [1, 2, { y: 3 }, [4]],
+    ]);
+  },
+);
+
+test.each([false, true])(
+  'async super arrow forwards fulfillment and parameter rejection (async lowering: %s)',
+  async asyncFunctions => {
+    const source = `
+    const obj = {
+      __proto__: { value: 2 },
+      make() {
+        const read = async ({ x }, y = super.value, ...tail) => [await x, y, tail, arguments[0]];
+        return read;
+      },
+    };
+    const read = obj.make(9);
+    globalThis.result = Promise.all([read.name, read.length, read({ x: 1 }, undefined, 3), read(null).catch(e => e.name)]);
+  `;
+    const code = compile(source, { transforms: { parameters: true, asyncFunctions } });
+    await expect(runInNewContext(code)).resolves.toEqual(['read', 1, [1, 2, [3], 9], 'TypeError']);
+  },
+);
+
+test('private field arrows preserve their names and use shared rest copying for each invocation', () => {
+  const fields = Array.from(
+    { length: 10 },
+    (_, i) => `#read${i} = (first, ...tail) => [super.value, first, tail];`,
+  );
+  const source = `
+    'use strict';
+    class Parent { get value() { return 2; } }
+    class Child extends Parent {
+      ${fields.join('\n')}
+      read() { return [this.#read0.name, this.#read0.length, this.#read0(3, 4, 5), this.#read9(6)]; }
+    }
+    globalThis.result = new Child(9).read();
+  `;
+  const code = compile(source, { transforms: { parameters: true } });
+  expect(code).toContain('_restArgs');
+  expect(runInNewContext(code)).toEqual(['#read0', 1, [2, 3, [4, 5]], [2, 6, []]]);
+});

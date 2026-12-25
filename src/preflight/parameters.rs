@@ -1,3 +1,4 @@
+use super::arguments::{ArrowNames, CallForwarders};
 use oxc_ast::builder::GetAstBuilder;
 
 use oxc_allocator::{Allocator, Box as ArenaBox, CloneIn, TakeIn, Vec as ArenaVec};
@@ -25,6 +26,7 @@ use oxc_syntax::operator::{
 use rustc_hash::{FxHashMap, FxHashSet};
 
 pub(super) struct AstPlan {
+    pub(super) forward_names: ArrowNames,
     pub(super) rest_helper: Option<String>,
     pub(super) tdz_helper: Option<String>,
     guards: ParameterGuards,
@@ -63,6 +65,7 @@ struct AstArrowPlan {
     captures: CaptureAliases,
     capture_in_place: bool,
     retain_arrow: bool,
+    call_args: Option<String>,
 }
 
 struct RestNames {
@@ -120,6 +123,7 @@ fn prepare_selected(
         _ => false,
     }) {
         return Ok(AstPlan {
+            forward_names: ArrowNames::default(),
             rest_helper: None,
             tdz_helper: None,
             guards: ParameterGuards::default(),
@@ -268,6 +272,12 @@ fn prepare_selected(
                 // function. Retain the arrow while moving its parameter work into
                 // the body; this also preserves lexical `this` and `new.target`.
                 let retain_arrow = facts.has_super;
+                // Only a default or rest needs the actual call arguments. Patterns
+                // before that boundary already receive their own named inputs.
+                let length = function_length(&arrow.params);
+                let call_args = (retain_arrow
+                    && (arrow.params.rest.is_some() || length < arrow.params.items.len()))
+                .then(|| reserve_name("_callArgs", &mut reserved));
                 let capture = if retain_arrow {
                     ArrowCapturePlan {
                         aliases: CaptureAliases::default(),
@@ -313,7 +323,7 @@ fn prepare_selected(
                         anchor: arrow.span,
                         boundary,
                         // Arrows retain the simple prefix as real formals.
-                        inputs: (boundary..function_length(&arrow.params))
+                        inputs: (boundary..length)
                             .map(|_| ParameterInput {
                                 formal: reserve_name("_arg", &mut reserved),
                                 snapshot: None,
@@ -325,6 +335,7 @@ fn prepare_selected(
                         captures: capture.aliases,
                         capture_in_place: capture.in_place,
                         retain_arrow,
+                        call_args,
                     },
                 );
             }
@@ -338,7 +349,15 @@ fn prepare_selected(
         .filter(|rest| rest.can_share)
         .count();
     let rest_helper = (rest_count >= 10).then(|| reserve_name("_restArgs", &mut reserved));
+    let forward_names = ArrowNames::prepare(
+        semantic,
+        arrows
+            .iter()
+            .filter_map(|(&id, plan)| plan.call_args.is_some().then_some(id)),
+        &mut reserved,
+    );
     Ok(AstPlan {
+        forward_names,
         tdz_helper: (!guards.reads.is_empty())
             .then(|| reserve_name("_parameterValue", &mut reserved)),
         guards,
@@ -355,6 +374,8 @@ pub(super) fn run_ast<'a>(
     plan: AstPlan,
 ) -> Result<bool, &'static str> {
     let mut pass = OrdinaryParameterLowerer {
+        forward_names: plan.forward_names,
+        forwarders: CallForwarders::default(),
         rest_helper: plan.rest_helper,
         guards: plan.guards,
         tdz_helper: plan.tdz_helper,
@@ -373,6 +394,8 @@ pub(super) fn run_ast<'a>(
 }
 
 struct OrdinaryParameterLowerer<'a> {
+    forwarders: CallForwarders<'a>,
+    forward_names: ArrowNames,
     guards: ParameterGuards,
     tdz_helper: Option<String>,
     rest_helper: Option<String>,
@@ -407,11 +430,11 @@ impl<'a> OrdinaryParameterLowerer<'a> {
         )
     }
 
-    fn arguments_at(&self, span: Span, index: Expression<'a>) -> Expression<'a> {
+    fn arguments_at(&self, args: &str, span: Span, index: Expression<'a>) -> Expression<'a> {
         Expression::from(
             oxc_ast::ast::MemberExpression::new_computed_member_expression(
                 span,
-                self.id(span, "arguments"),
+                self.id(span, args),
                 index,
                 false,
                 self.ast().builder(),
@@ -419,12 +442,12 @@ impl<'a> OrdinaryParameterLowerer<'a> {
         )
     }
 
-    fn arguments_length(&self, span: Span) -> Expression<'a> {
+    fn arguments_length(&self, args: &str, span: Span) -> Expression<'a> {
         let ast = self.ast();
         Expression::from(
             oxc_ast::ast::MemberExpression::new_static_member_expression(
                 span,
-                self.id(span, "arguments"),
+                self.id(span, args),
                 oxc_ast::ast::IdentifierName::new(span, "length", ast.builder()),
                 false,
                 ast.builder(),
@@ -438,6 +461,7 @@ impl<'a> OrdinaryParameterLowerer<'a> {
 
     fn parameter_value(
         &self,
+        args: &str,
         input: Option<&ParameterInput>,
         initializer: Option<Expression<'a>>,
         index: usize,
@@ -452,13 +476,13 @@ impl<'a> OrdinaryParameterLowerer<'a> {
         } else {
             let present = oxc_ast::ast::Expression::new_binary_expression(
                 anchor,
-                self.arguments_length(anchor),
+                self.arguments_length(args, anchor),
                 BinaryOperator::GreaterThan,
                 self.number(anchor, index),
                 ast.builder(),
             );
             (
-                self.arguments_at(anchor, self.number(anchor, index)),
+                self.arguments_at(args, anchor, self.number(anchor, index)),
                 Some(present),
             )
         };
@@ -531,6 +555,7 @@ impl<'a> OrdinaryParameterLowerer<'a> {
 
     fn rest_statement(
         &self,
+        args: &str,
         rest: FormalParameterRest<'a>,
         index: usize,
         names: RestNames,
@@ -558,7 +583,7 @@ impl<'a> OrdinaryParameterLowerer<'a> {
                 None::<ArenaBox<'a, TSTypeParameterInstantiation<'a>>>,
                 ArenaVec::from_array_in(
                     [
-                        Argument::from(self.id(anchor, "arguments")),
+                        Argument::from(self.id(anchor, args)),
                         Argument::from(self.number(anchor, index)),
                     ],
                     &ast,
@@ -611,7 +636,7 @@ impl<'a> OrdinaryParameterLowerer<'a> {
                 ast.builder(),
             ),
             None::<ArenaBox<'a, TSTypeAnnotation<'a>>>,
-            Some(self.arguments_length(anchor)),
+            Some(self.arguments_length(args, anchor)),
             false,
             ast.builder(),
         ));
@@ -680,7 +705,7 @@ impl<'a> OrdinaryParameterLowerer<'a> {
             false,
             ast.builder(),
         );
-        let value = self.arguments_at(anchor, key);
+        let value = self.arguments_at(args, anchor, key);
         let assignment = oxc_ast::ast::Expression::new_assignment_expression(
             anchor,
             AssignmentOperator::Assign,
@@ -723,6 +748,7 @@ impl<'a> OrdinaryParameterLowerer<'a> {
 
     fn lower_parameters(
         &self,
+        args: &str,
         params: &mut FormalParameters<'a>,
         boundary: usize,
         inputs: &[ParameterInput],
@@ -776,6 +802,7 @@ impl<'a> OrdinaryParameterLowerer<'a> {
         }
         for (offset, parameter) in params.items.drain(boundary..).enumerate() {
             let value = self.parameter_value(
+                args,
                 inputs.get(offset),
                 parameter.initializer.map(ArenaBox::unbox),
                 boundary + offset,
@@ -795,13 +822,13 @@ impl<'a> OrdinaryParameterLowerer<'a> {
         }
         if let Some(rest) = params.rest.take().map(ArenaBox::unbox) {
             let names = rest_names.ok_or("parameters-rest-names-missing")?;
-            statements.extend(self.rest_statement(rest, total, names, anchor));
+            statements.extend(self.rest_statement(args, rest, total, names, anchor));
         }
         Ok(statements)
     }
 
     fn lower_arrow_direct(
-        &self,
+        &mut self,
         mut arrow: ArrowFunctionExpression<'a>,
         plan: AstArrowPlan,
     ) -> Result<Expression<'a>, &'static str> {
@@ -816,6 +843,7 @@ impl<'a> OrdinaryParameterLowerer<'a> {
         let mut params = arrow.params.unbox();
         params.kind = FormalParameterKind::FormalParameter;
         let mut prologue = self.lower_parameters(
+            plan.call_args.as_deref().unwrap_or("arguments"),
             &mut params,
             plan.boundary,
             &plan.inputs,
@@ -867,7 +895,13 @@ impl<'a> OrdinaryParameterLowerer<'a> {
         }
         if plan.retain_arrow {
             params.kind = FormalParameterKind::ArrowFormalParameters;
-            return Ok(oxc_ast::ast::Expression::new_arrow_function_expression(
+            let arity = params.items.len();
+            if let Some(name) = &plan.call_args {
+                params
+                    .items
+                    .insert(0, named_parameter(self.allocator, plan.anchor, name));
+            }
+            let invoke = Expression::new_arrow_function_expression(
                 plan.anchor,
                 arrow.r#async,
                 arrow.type_parameters,
@@ -886,7 +920,19 @@ impl<'a> OrdinaryParameterLowerer<'a> {
                     ast.builder(),
                 )),
                 ast.builder(),
-            ));
+            );
+            if plan.call_args.is_none() {
+                return Ok(invoke);
+            }
+            let key = self
+                .forward_names
+                .take(self.allocator, arrow.node_id.get(), plan.anchor)
+                .unwrap_or_else(|| {
+                    Expression::new_string_literal(plan.anchor, "", None, ast.builder())
+                });
+            return Ok(self
+                .forwarders
+                .wrap(self.allocator, plan.anchor, invoke, key, arity));
         }
         let function = oxc_ast::ast::Expression::new_function_expression(
             plan.anchor,
@@ -1170,6 +1216,7 @@ impl<'a> VisitMut<'a> for OrdinaryParameterLowerer<'a> {
     }
 
     fn visit_object_property(&mut self, property: &mut oxc_ast::ast::ObjectProperty<'a>) {
+        self.forward_names.capture_key(self.allocator, property);
         walk_mut::walk_object_property(self, property);
         if property.shorthand && !matches!(property.value, Expression::Identifier(_)) {
             property.shorthand = false;
@@ -1238,6 +1285,7 @@ impl<'a> VisitMut<'a> for OrdinaryParameterLowerer<'a> {
                 return;
             };
             let mut prologue = match self.lower_parameters(
+                "arguments",
                 &mut function.params,
                 0,
                 &plan.inputs,

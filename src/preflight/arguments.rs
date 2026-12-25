@@ -257,9 +257,10 @@ impl ArrowNames {
                 AstKind::AssignmentTargetPropertyIdentifier(property) => {
                     Some(property.binding.name.to_string())
                 }
-                AstKind::PropertyDefinition(property) => {
-                    property.key.static_name().map(|name| name.into_owned())
-                }
+                AstKind::PropertyDefinition(property) => match &property.key {
+                    PropertyKey::PrivateIdentifier(id) => Some(format!("#{}", id.name)),
+                    key => key.static_name().map(|name| name.into_owned()),
+                },
                 AstKind::ExportDefaultDeclaration(_) => Some("default".into()),
 
                 _ => None,
@@ -374,6 +375,53 @@ pub(super) fn run<'a>(
     }
     .visit_program(program);
     requests
+}
+
+#[derive(Default)]
+pub(super) struct CallForwarders<'a> {
+    templates: FxHashMap<usize, Expression<'a>>,
+}
+
+impl<'a> CallForwarders<'a> {
+    /// A concise method supplies its own arguments without making the result
+    /// constructible. Keep the original arrow outside the method so super, this,
+    /// new.target and authored arguments still resolve in the enclosing scope.
+    /// Returning directly also forwards an async arrow's original promise.
+    pub(super) fn wrap(
+        &mut self,
+        allocator: &'a Allocator,
+        span: Span,
+        invoke: Expression<'a>,
+        key: Expression<'a>,
+        arity: usize,
+    ) -> Expression<'a> {
+        let template = self.templates.entry(arity).or_insert_with(|| {
+            let params = (0..arity)
+                .map(|index| format!("a{index}"))
+                .collect::<Vec<_>>()
+                .join(",");
+            let comma = if arity == 0 { "" } else { "," };
+            let source = allocator.alloc_str(&format!(
+                "((invoke,key)=>({{[key]({params}){{return invoke(arguments{comma}{params})}}}})[key])"
+            ));
+            Parser::new(allocator, source, SourceType::cjs())
+                .parse_expression()
+                .expect("generated parameter forwarder must parse")
+        });
+        // Only the generated factory is cloned. Keep user nodes in their
+        // original semantic snapshot for subsequent nested arrow lowering.
+        let mut factory = template.clone_in(allocator);
+        Anchors(Span::new(span.start, span.start)).visit_expression(&mut factory);
+        let ast = AstBuilder::new(allocator);
+        Expression::new_call_expression(
+            span,
+            factory,
+            None::<oxc_allocator::Box<'a, TSTypeParameterInstantiation<'a>>>,
+            [Argument::from(invoke), Argument::from(key)],
+            false,
+            &ast,
+        )
+    }
 }
 
 struct Anchors(Span);

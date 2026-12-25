@@ -523,10 +523,15 @@ expect(t()).toBe(3);`,
     filename: 'input.js',
     output: `class Bar extends Foo {
   constructor() {
-    let f = () => {
-      let x = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : super();
+    let f = ((invoke, key) =>
+      ({
+        [key]() {
+          return invoke(arguments);
+        },
+      })[key])(_callArgs => {
+      let x = _callArgs.length > 0 && _callArgs[0] !== void 0 ? _callArgs[0] : super();
       return x;
-    };
+    }, 'f');
     f();
   }
 }`,
@@ -553,12 +558,17 @@ expect(t()).toBe(3);`,
     filename: 'input.js',
     output: `class Bar extends Foo {
   constructor() {
-    let f = () => {
-      for (var _len = arguments.length, args = [], _key = 0; _key < _len; _key++) {
-        args[_key - 0] = arguments[_key];
+    let f = ((invoke, key) =>
+      ({
+        [key]() {
+          return invoke(arguments);
+        },
+      })[key])(_callArgs => {
+      for (var _len = _callArgs.length, args = [], _key = 0; _key < _len; _key++) {
+        args[_key - 0] = _callArgs[_key];
       }
       return super(...args);
-    };
+    }, 'f');
     f();
   }
 }`,
@@ -3161,10 +3171,15 @@ function d() {
 `,
     filename: 'input.js',
     output: `class A extends B {
-  handle = (() => {
-    let x = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : 0;
+  handle = ((invoke, key) =>
+    ({
+      [key]() {
+        return invoke(arguments);
+      },
+    })[key])(_callArgs => {
+    let x = _callArgs.length > 0 && _callArgs[0] !== void 0 ? _callArgs[0] : 0;
     console.log(x, this, new.target, super.y);
-  })(() => {
+  }, '')(() => {
     let y = 0;
     var _this = this;
     return function () {
@@ -3199,10 +3214,15 @@ function d() {
 `,
     filename: 'input.js',
     output: `class A extends B {
-  #handle = (() => {
-    let x = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : 0;
+  #handle = ((invoke, key) =>
+    ({
+      [key]() {
+        return invoke(arguments);
+      },
+    })[key])(_callArgs => {
+    let x = _callArgs.length > 0 && _callArgs[0] !== void 0 ? _callArgs[0] : 0;
     console.log(x, this, new.target, super.y);
-  })(() => {
+  }, '')(() => {
     let y = 0;
     var _this = this;
     return function () {
