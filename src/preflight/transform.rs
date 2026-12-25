@@ -834,7 +834,7 @@ fn transform_with_function_map(
                     .is_ok_and(|plan| plan.is_empty())
             {
                 plan.reserve_helper(&mut structural_custom_helper_requests);
-                delayed_heads = Some((analysis.generation(), plan, reads));
+                delayed_heads = Some((analysis.plan_stamp(), plan, reads));
                 semantic
             } else {
                 drop(semantic);
@@ -1034,8 +1034,8 @@ fn transform_with_function_map(
             None
         };
         let mut scoping = semantic.semantic.into_scoping();
-        if let Some((generation, plan, reads)) = delayed_heads {
-            assert!(analysis.accepts(generation), "loop guards outlived their planning graph");
+        if let Some((stamp, plan, reads)) = delayed_heads {
+            assert!(analysis.accepts(stamp), "loop guards outlived their planning graph");
             plan.apply_direct(allocator, &mut program, &mut scoping, reads);
             analysis.change(Change::Guards, Effect::Updated);
         }
@@ -1279,7 +1279,7 @@ fn transform_with_function_map(
             origins.lowered_lets = bare_lets;
             structural_custom_helper_requests.prepend(requests);
         }
-        if analysis.needs(Demand::Bindings) {
+        if analysis.needs(Demand::Transformer) {
             #[cfg(test)]
             FUSED_REFRESHES.with(|count| count.set(count.get() + 1));
             // Structural changes such as ForOf's new try/catch scope need

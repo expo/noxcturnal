@@ -137,6 +137,8 @@ impl Build {
 /// needs IDs attached to surviving syntax. No edit preserves an AstNodes index.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Demand {
+    // The terminal block planner may prove that Oxc has no graph work.
+    Transformer,
     Bindings,
     Surviving,
 }
@@ -168,7 +170,10 @@ enum Resolution {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Generation(u64);
+pub(crate) struct PlanStamp {
+    generation: u64,
+    revision: u64,
+}
 
 /// One owner per program. A rebuild can replace IDs without changing syntax.
 /// Conversely, a verified edit changes syntax without replacing surviving IDs.
@@ -193,12 +198,15 @@ impl Analysis {
         }
     }
 
-    pub(crate) fn generation(&self) -> Generation {
-        Generation(self.generation)
+    pub(crate) fn plan_stamp(&self) -> PlanStamp {
+        PlanStamp {
+            generation: self.generation,
+            revision: self.revision,
+        }
     }
 
-    pub(crate) fn accepts(&self, generation: Generation) -> bool {
-        self.generation() == generation && self.resolution == Resolution::Current
+    pub(crate) fn accepts(&self, stamp: PlanStamp) -> bool {
+        self.plan_stamp() == stamp && self.resolution == Resolution::Current
     }
 
     pub(crate) fn change(&mut self, reason: Change, effect: super::edit::Effect) {
@@ -223,9 +231,9 @@ impl Analysis {
     pub(crate) fn needs(&self, demand: Demand) -> bool {
         match self.resolution {
             Resolution::Current => false,
-            Resolution::Surviving => demand == Demand::Bindings,
+            Resolution::Surviving => demand != Demand::Surviving,
             Resolution::Missing => true,
-            Resolution::Unused => false,
+            Resolution::Unused => demand != Demand::Transformer,
         }
     }
 
@@ -351,9 +359,17 @@ mod tests {
         let parsed = Parser::new(&allocator, "let value = source", SourceType::mjs()).parse();
         let mut analysis = Analysis::default();
         drop(analysis.build(Build::BlockScoping, &parsed.program));
-        let stamp = analysis.generation();
+        let stamp = analysis.plan_stamp();
         analysis.change(Change::Block, Effect::Updated);
-        assert!(analysis.accepts(stamp));
+        assert!(!analysis.accepts(stamp));
+        assert!(!analysis.needs(Demand::Bindings));
+        let stamp = analysis.plan_stamp();
+        drop(analysis.build(Build::BlockScoping, &parsed.program));
+        assert!(!analysis.accepts(stamp));
+        analysis.change(Change::Block, Effect::Unused);
+        assert!(!analysis.needs(Demand::Transformer));
+        assert!(analysis.needs(Demand::Bindings));
+        assert!(analysis.needs(Demand::Surviving));
         analysis.change(Change::Iteration, Effect::Invalidated);
         analysis.change(Change::Patterns, Effect::Preserved);
         assert!(analysis.needs(Demand::Bindings));

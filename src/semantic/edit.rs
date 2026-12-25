@@ -225,7 +225,8 @@ pub(crate) fn snapshot(program: &oxc_ast::ast::Program<'_>, scoping: &Scoping) -
     struct Occurrences {
         scopes: FxHashMap<ScopeId, usize>,
         refs: FxHashMap<ReferenceId, (usize, String)>,
-        declarations: FxHashMap<SymbolId, (usize, String)>,
+        declarations: FxHashMap<SymbolId, Vec<(usize, String)>>,
+        next_declaration: usize,
     }
     impl<'a> Visit<'a> for Occurrences {
         fn enter_scope(&mut self, _: ScopeFlags, id: &std::cell::Cell<Option<ScopeId>>) {
@@ -244,11 +245,11 @@ pub(crate) fn snapshot(program: &oxc_ast::ast::Program<'_>, scoping: &Scoping) -
             );
         }
         fn visit_binding_identifier(&mut self, id: &BindingIdentifier<'a>) {
-            let occurrence = self.declarations.len();
-            self.declarations.insert(
-                id.symbol_id.get().unwrap(),
-                (occurrence, id.name.to_string()),
-            );
+            self.declarations
+                .entry(id.symbol_id.get().unwrap())
+                .or_default()
+                .push((self.next_declaration, id.name.to_string()));
+            self.next_declaration += 1;
         }
     }
     let mut occurrences = Occurrences::default();
@@ -275,15 +276,15 @@ pub(crate) fn snapshot(program: &oxc_ast::ast::Program<'_>, scoping: &Scoping) -
         let name = scoping.symbol_name(symbol);
         let owner = scoping.symbol_scope_id(symbol);
         assert_eq!(scoping.get_binding(owner, name.into()), Some(symbol));
-        let (pos, spelling) = occurrences.declarations.remove(&symbol).unwrap();
-        assert_eq!(spelling, name);
+        let declarations = occurrences.declarations.remove(&symbol).unwrap();
+        assert!(declarations.iter().all(|(_, spelling)| spelling == name));
         let refs = scoping
             .get_resolved_reference_ids(symbol)
             .iter()
             .map(|&id| record(id, name, Some(symbol)))
             .collect::<Vec<_>>();
         rows.push(format!(
-            "binding {pos} {name} {} {:?} {refs:?}",
+            "binding {declarations:?} {name} {} {:?} {refs:?}",
             scopes[&owner],
             scoping.symbol_flags(symbol)
         ));
@@ -306,6 +307,69 @@ mod tests {
     use oxc_parser::Parser;
     use oxc_semantic::SemanticBuilder;
     use oxc_span::SourceType;
+
+    #[test]
+    fn oracle_tracks_redeclarations_and_rejects_corrupt_graphs() {
+        use oxc_ast::AstKind;
+        use oxc_syntax::reference::ReferenceFlags;
+        let check = |fault: &str| {
+            let allocator = Allocator::default();
+            let parsed = Parser::new(
+                &allocator,
+                "var x; var x; let y; { let x; { sink(x); } } sink(y);",
+                SourceType::mjs(),
+            )
+            .parse();
+            let built = SemanticBuilder::new()
+                .with_build_nodes(true)
+                .build(&parsed.program);
+            let mut graph = built.semantic;
+            let root = graph.scoping().root_scope_id();
+            let y = graph.scoping().get_root_binding("y".into()).unwrap();
+            let rid = graph.scoping().get_resolved_reference_ids(y)[0];
+            match fault {
+                "parent" => {
+                    let child = graph
+                        .scoping()
+                        .scope_descendants_from_root()
+                        .last()
+                        .unwrap();
+                    graph.scoping_mut().set_scope_parent_id(child, Some(root));
+                }
+                "edge" => graph.scoping_mut().delete_resolved_reference(y, rid),
+                "flags" => {
+                    *graph.scoping_mut().get_reference_mut(rid).flags_mut() = ReferenceFlags::Write
+                }
+                "cell" => {
+                    let first = graph
+                        .nodes()
+                        .iter()
+                        .find_map(|n| match n.kind() {
+                            AstKind::BindingIdentifier(id) => Some(id),
+                            _ => None,
+                        })
+                        .unwrap();
+                    first.symbol_id.set(Some(y));
+                }
+                _ => {}
+            }
+            snapshot(&parsed.program, graph.scoping())
+        };
+        let expected = check("");
+        assert_eq!(expected, check(""));
+        assert!(
+            expected
+                .iter()
+                .any(|row| row.contains(r#"[(0, "x"), (1, "x")]"#))
+        );
+        assert_ne!(expected, check("flags"));
+        for fault in ["parent", "edge", "cell"] {
+            assert!(
+                std::panic::catch_unwind(|| check(fault)).is_err(),
+                "{fault}"
+            );
+        }
+    }
 
     #[test]
     fn rejected_batch_is_atomic_and_cannot_be_replayed() {
