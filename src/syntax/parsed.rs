@@ -4,7 +4,18 @@ use oxc_parser::{ParseOptions, Parser};
 use oxc_span::SourceType;
 use self_cell::self_cell;
 
+/// Negative facts are valid only on the exact parse visited by selection.
+/// Direct parses have no summary and follow normal preflight planning.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct StructuralSyntax {
+    pub(crate) lexical: bool,
+    pub(crate) parameters: bool,
+    pub(crate) iteration: bool,
+    pub(crate) patterns: bool,
+}
+
 pub(crate) struct ParseOwner {
+    pub(crate) structural: std::cell::Cell<Option<StructuralSyntax>>,
     pub(crate) allocator: Allocator,
     pub(crate) counts: std::cell::Cell<Option<oxc_semantic::Stats>>,
     pub(crate) source: String,
@@ -42,6 +53,7 @@ pub(crate) fn parse_owned(
         ParseOwner {
             allocator: Allocator::default(),
             counts: std::cell::Cell::new(None),
+            structural: std::cell::Cell::new(None),
             source,
             source_type,
             parse_regular_expression,

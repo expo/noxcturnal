@@ -660,7 +660,29 @@ fn transform_with_function_map(
         detector.visit_program(&final_program.borrow_dependent().program);
         !detector.0
     };
-    let generic_pipeline = requires_generic_pipeline(&options) && !conditional_jsx_without_work;
+    // The compatible owner is still pristine here. Do not use selection facts
+    // after a pass that may introduce patterns, lexical declarations or loops.
+    let inactive = final_program
+        .borrow_owner()
+        .structural
+        .get()
+        .is_some_and(|syntax| {
+            !active_source_type.is_typescript()
+                && !active_source_type.is_jsx()
+                && !requires_compiler_pass(&options)
+                && !(syntax.lexical && options.block_scoping == Some(true))
+                && !(syntax.parameters && options.parameters == Some(true))
+                && !(syntax.iteration && options.for_of == Some(true))
+                && !(syntax.patterns && options.destructuring == Some(true))
+                && !input_is_module
+                && !strip_comments
+                && options.compact != Some(true)
+                && options.constant_folding != Some(true)
+                && options.dead_code_elimination != Some(true)
+                && !force_semantic_rebuild()
+        });
+    let generic_pipeline =
+        requires_generic_pipeline(&options) && !conditional_jsx_without_work && !inactive;
     let counts = final_program.borrow_owner().counts.get();
     if !generic_pipeline {
         let inserted_strictness = final_program.with_dependent_mut(|owner, parsed| {
@@ -1968,6 +1990,14 @@ fn requires_generic_pipeline(options: &NativePreflightOptions) -> bool {
 }
 
 fn requires_pipeline_beyond_block_scoping(options: &NativePreflightOptions) -> bool {
+    options.destructuring == Some(true)
+        || options.parameters == Some(true)
+        || options.for_of == Some(true)
+        || requires_compiler_pass(options)
+}
+
+// These options can invoke compiler work beyond our four native planners.
+fn requires_compiler_pass(options: &NativePreflightOptions) -> bool {
     options.react_compiler == Some(true)
         || options.react_refresh == Some(true)
         || options.typescript.is_some()
@@ -1975,9 +2005,6 @@ fn requires_pipeline_beyond_block_scoping(options: &NativePreflightOptions) -> b
         || [
             options.classes,
             options.legacy_decorators,
-            options.destructuring,
-            options.parameters,
-            options.for_of,
             options.explicit_resource_management,
             options.class_static_block,
             options.class_properties,

@@ -1,6 +1,6 @@
 use std::cell::Cell;
 
-use crate::syntax::parsed::{OwnedProgram, parse_owned};
+use crate::syntax::parsed::{OwnedProgram, StructuralSyntax, parse_owned};
 use napi::{
     Error, Result, Status,
     bindgen_prelude::{Buffer, Either},
@@ -8,6 +8,7 @@ use napi::{
 use napi_derive::napi;
 use oxc_ast::{AstKind, ast::TSEnumMemberName};
 use oxc_ast_visit::{Visit, walk};
+use oxc_ecmascript::IsSimpleParameterList;
 use oxc_semantic::Stats;
 use oxc_syntax::scope::{ScopeFlags, ScopeId};
 
@@ -20,6 +21,7 @@ use super::{NativeCompiledManifest, collect::materialize_program, session::Nativ
 struct SyntaxFacts {
     // Protocol node IDs are one-based; reserve slot zero as well.
     types: [bool; NODE_TYPE_COUNT + 1],
+    structural: StructuralSyntax,
     async_function: bool,
     generator_function: bool,
     stats: crate::semantic::analysis::Counts,
@@ -32,6 +34,17 @@ impl<'a> Visit<'a> for SyntaxFacts {
         self.nodes += 1;
         self.stats.node(kind);
         match kind {
+            AstKind::VariableDeclaration(decl) => {
+                self.structural.lexical |= decl.kind.is_lexical();
+            }
+            AstKind::FormalParameters(params) => {
+                self.structural.parameters |= !params.is_simple_parameter_list();
+            }
+            AstKind::ForOfStatement(stmt) => self.structural.iteration |= !stmt.r#await,
+            AstKind::ObjectPattern(_)
+            | AstKind::ArrayPattern(_)
+            | AstKind::ObjectAssignmentTarget(_)
+            | AstKind::ArrayAssignmentTarget(_) => self.structural.patterns = true,
             AstKind::Function(function) => {
                 self.async_function |= function.r#async;
                 self.generator_function |= function.generator;
@@ -114,6 +127,7 @@ impl NativeParsedSource {
         let parsed = self.parsed.as_ref().ok_or_else(consumed)?;
         let mut facts = SyntaxFacts {
             types: [false; NODE_TYPE_COUNT + 1],
+            structural: StructuralSyntax::default(),
             async_function: false,
             generator_function: false,
             stats: Default::default(),
@@ -124,6 +138,7 @@ impl NativeParsedSource {
             .borrow_owner()
             .counts
             .set(Some(facts.stats.finish(facts.nodes)));
+        parsed.borrow_owner().structural.set(Some(facts.structural));
         let mut names = facts
             .types
             .iter()
@@ -260,6 +275,59 @@ mod tests {
             .unwrap()
             .syntax_facts()
             .unwrap()
+    }
+
+    #[test]
+    fn selected_native_plans_skip_only_proven_absent_work() {
+        use crate::preflight::{NativePreflightOptions, transform::transform_resident};
+        use crate::semantic::analysis::{Build, TRACE};
+        for (source, active) in [
+            ("function f(x){var y=x;return y}", false),
+            ("function f(x=1){return x}", true),
+            ("var f=(...xs)=>xs", true),
+            ("const value=source", true),
+            ("var {a}=o", true),
+            ("var a; [a]=xs", true),
+            ("for(var x of xs) use(x)", true),
+            ("let x;let x", true),
+        ] {
+            let run = |selected| {
+                let mut parsed =
+                    NativeParsedSource::new(source.into(), "input.cjs".into(), None).unwrap();
+                if selected {
+                    parsed.syntax_facts().unwrap();
+                }
+                TRACE.with_borrow_mut(Vec::clear);
+                let result = transform_resident(
+                    source.into(),
+                    "input.cjs".into(),
+                    NativePreflightOptions {
+                        parameters: Some(true),
+                        block_scoping: Some(true),
+                        destructuring: Some(true),
+                        for_of: Some(true),
+                        ..Default::default()
+                    },
+                    false,
+                    None,
+                    Some(parsed.take_program().unwrap()),
+                );
+                let events = TRACE.take();
+                assert_eq!(
+                    events[0].0,
+                    if active || !selected {
+                        Build::Input { indexed: true }
+                    } else {
+                        Build::Validation
+                    },
+                    "{source}"
+                );
+                result
+                    .map(|r| (r.status, r.code, r.helpers_used, r.reason))
+                    .map_err(|e| e.to_string())
+            };
+            assert_eq!(run(true), run(false), "{source}");
+        }
     }
 
     #[test]
