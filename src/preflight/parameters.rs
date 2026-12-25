@@ -37,8 +37,13 @@ impl AstPlan {
     }
 }
 
+struct ParameterInput {
+    formal: String,
+    snapshot: Option<String>,
+}
+
 struct AstFunctionPlan {
-    length_placeholders: Vec<String>,
+    inputs: Vec<ParameterInput>,
     anchor: Span,
     wrapper: bool,
     wrapper_arguments: Vec<String>,
@@ -49,7 +54,7 @@ struct AstFunctionPlan {
 struct AstArrowPlan {
     anchor: Span,
     boundary: usize,
-    length_placeholders: Vec<String>,
+    inputs: Vec<ParameterInput>,
     wrapper: bool,
     wrapper_arguments: Vec<String>,
     rest_names: Option<RestNames>,
@@ -179,8 +184,9 @@ fn prepare_selected(
                     .get()
                     .is_some_and(|scope_id| scoping.scope_flags(scope_id).is_set_accessor());
                 let param_bindings = parameter_binding_names(&function.params);
+                let references = ParameterReferenceCollector::collect(&function.params);
                 let (wrapper, wrapper_arguments) =
-                    body_scope_wrapper_plan(source, &function.params, body, &param_bindings);
+                    body_scope_wrapper_plan(&references, body, &param_bindings);
                 // Oxc can lower a single flat rest parameter without moving
                 // initializers across parameter/body environments. Keep scope
                 // collisions, eval, generators, and ordered parameter lists here.
@@ -216,18 +222,24 @@ fn prepare_selected(
                     }
                 });
                 // Setters must retain exactly one formal parameter after lowering.
-                let placeholder_count = if is_accessor {
+                let input_count = if is_accessor {
                     1
                 } else {
                     function_length(&function.params)
                 };
-                let length_placeholders = (0..placeholder_count)
-                    .map(|_| reserve_name("_arg", &mut reserved))
+                // A simple signature can alias arguments in sloppy code. Save later
+                // inputs before a pattern can write through that alias.
+                let inputs = (0..input_count)
+                    .map(|index| ParameterInput {
+                        formal: reserve_name("_arg", &mut reserved),
+                        snapshot: (index >= references.snapshot_from)
+                            .then(|| reserve_name("_input", &mut reserved)),
+                    })
                     .collect();
                 functions.insert(
                     node_id,
                     AstFunctionPlan {
-                        length_placeholders,
+                        inputs,
                         anchor: body.span,
                         wrapper,
                         wrapper_arguments,
@@ -261,8 +273,7 @@ fn prepare_selected(
                     || (false, Vec::new()),
                     |body| {
                         body_scope_wrapper_plan(
-                            source,
-                            &arrow.params,
+                            &ParameterReferenceCollector::collect(&arrow.params),
                             body,
                             &parameter_binding_names(&arrow.params),
                         )
@@ -291,8 +302,11 @@ fn prepare_selected(
                         anchor: arrow.span,
                         boundary,
                         // Arrows retain the simple prefix as real formals.
-                        length_placeholders: (boundary..function_length(&arrow.params))
-                            .map(|_| reserve_name("_arg", &mut reserved))
+                        inputs: (boundary..function_length(&arrow.params))
+                            .map(|_| ParameterInput {
+                                formal: reserve_name("_arg", &mut reserved),
+                                snapshot: None,
+                            })
                             .collect(),
                         wrapper,
                         wrapper_arguments,
@@ -404,23 +418,33 @@ impl<'a> OrdinaryParameterLowerer<'a> {
         super::void_zero(&self.ast(), span)
     }
 
-    fn parameter_statement(
+    fn parameter_value(
         &self,
-        parameter: FormalParameter<'a>,
+        input: Option<&ParameterInput>,
+        initializer: Option<Expression<'a>>,
         index: usize,
         anchor: Span,
-    ) -> Statement<'a> {
+    ) -> Expression<'a> {
         let ast = self.ast();
-        let index_expression = self.number(anchor, index);
-        let present = oxc_ast::ast::Expression::new_binary_expression(
-            anchor,
-            self.arguments_length(anchor),
-            BinaryOperator::GreaterThan,
-            self.number(anchor, index),
-            ast.builder(),
-        );
-        let argument = self.arguments_at(anchor, index_expression);
-        let value = if let Some(initializer) = parameter.initializer.map(ArenaBox::unbox) {
+        let (argument, present) = if let Some(input) = input {
+            (
+                self.id(anchor, input.snapshot.as_deref().unwrap_or(&input.formal)),
+                None,
+            )
+        } else {
+            let present = oxc_ast::ast::Expression::new_binary_expression(
+                anchor,
+                self.arguments_length(anchor),
+                BinaryOperator::GreaterThan,
+                self.number(anchor, index),
+                ast.builder(),
+            );
+            (
+                self.arguments_at(anchor, self.number(anchor, index)),
+                Some(present),
+            )
+        };
+        if let Some(initializer) = initializer {
             let defined = oxc_ast::ast::Expression::new_binary_expression(
                 anchor,
                 argument.clone_in(self.allocator),
@@ -428,13 +452,18 @@ impl<'a> OrdinaryParameterLowerer<'a> {
                 self.undefined(anchor),
                 ast.builder(),
             );
-            let test = oxc_ast::ast::Expression::new_logical_expression(
-                anchor,
-                present,
-                LogicalOperator::And,
-                defined,
-                ast.builder(),
-            );
+            let test = if let Some(present) = present {
+                Expression::new_logical_expression(
+                    anchor,
+                    present,
+                    LogicalOperator::And,
+                    defined,
+                    ast.builder(),
+                )
+            } else {
+                // A setter retains its one formal even with a top-level default.
+                defined
+            };
             oxc_ast::ast::Expression::new_conditional_expression(
                 anchor,
                 test,
@@ -442,18 +471,29 @@ impl<'a> OrdinaryParameterLowerer<'a> {
                 initializer,
                 ast.builder(),
             )
-        } else {
-            oxc_ast::ast::Expression::new_conditional_expression(
+        } else if let Some(present) = present {
+            Expression::new_conditional_expression(
                 anchor,
                 present,
                 argument,
                 self.undefined(anchor),
                 ast.builder(),
             )
-        };
+        } else {
+            argument
+        }
+    }
+
+    fn parameter_statement(
+        &self,
+        pattern: BindingPattern<'a>,
+        value: Expression<'a>,
+        anchor: Span,
+    ) -> Statement<'a> {
+        let ast = self.ast();
         let declarator = oxc_ast::ast::VariableDeclarator::new(
             anchor,
-            parameter.pattern,
+            pattern,
             None::<ArenaBox<'a, TSTypeAnnotation<'a>>>,
             Some(value),
             false,
@@ -673,21 +713,46 @@ impl<'a> OrdinaryParameterLowerer<'a> {
         statements
     }
 
-    fn parameter_prologue(
+    fn lower_parameters(
         &self,
-        parameters: ArenaVec<'a, FormalParameter<'a>>,
-        rest: Option<FormalParameterRest<'a>>,
+        params: &mut FormalParameters<'a>,
         boundary: usize,
+        inputs: &[ParameterInput],
         rest_names: Option<RestNames>,
         anchor: Span,
     ) -> Result<ArenaVec<'a, Statement<'a>>, &'static str> {
         let ast = self.ast();
-        let total = boundary + parameters.len();
+        let total = params.items.len();
         let mut statements = ArenaVec::new_in(&ast);
-        for (offset, parameter) in parameters.into_iter().enumerate() {
-            statements.push(self.parameter_statement(parameter, boundary + offset, anchor));
+        for input in inputs {
+            if let Some(name) = &input.snapshot {
+                let pattern = BindingPattern::new_binding_identifier(
+                    anchor,
+                    self.allocator.alloc_str(name),
+                    ast.builder(),
+                );
+                statements.push(self.parameter_statement(
+                    pattern,
+                    self.id(anchor, &input.formal),
+                    anchor,
+                ));
+            }
         }
-        if let Some(rest) = rest {
+        for (offset, parameter) in params.items.drain(boundary..).enumerate() {
+            let value = self.parameter_value(
+                inputs.get(offset),
+                parameter.initializer.map(ArenaBox::unbox),
+                boundary + offset,
+                anchor,
+            );
+            statements.push(self.parameter_statement(parameter.pattern, value, anchor));
+        }
+        for input in inputs {
+            params
+                .items
+                .push(named_parameter(self.allocator, anchor, &input.formal));
+        }
+        if let Some(rest) = params.rest.take().map(ArenaBox::unbox) {
             let names = rest_names.ok_or("parameters-rest-names-missing")?;
             statements.extend(self.rest_statement(rest, total, names, anchor));
         }
@@ -708,17 +773,14 @@ impl<'a> OrdinaryParameterLowerer<'a> {
         capture_rewriter.visit_arrow_function_body(&mut arrow.body);
         let expression_body = arrow.is_expression();
         let mut params = arrow.params.unbox();
-        let mut removed = ArenaVec::new_in(&ast);
-        removed.extend(params.items.drain(plan.boundary..));
-        for name in &plan.length_placeholders {
-            params
-                .items
-                .push(named_parameter(self.allocator, plan.anchor, name));
-        }
-        let rest = params.rest.take().map(ArenaBox::unbox);
         params.kind = FormalParameterKind::FormalParameter;
-        let mut prologue =
-            self.parameter_prologue(removed, rest, plan.boundary, plan.rest_names, plan.anchor)?;
+        let mut prologue = self.lower_parameters(
+            &mut params,
+            plan.boundary,
+            &plan.inputs,
+            plan.rest_names,
+            plan.anchor,
+        )?;
         let mut body = match arrow.body {
             oxc_ast::ast::ArrowFunctionBody::FunctionBody(body) => body.unbox(),
             body => oxc_ast::ast::FunctionBody::new(
@@ -1102,23 +1164,19 @@ impl<'a> VisitMut<'a> for OrdinaryParameterLowerer<'a> {
                 self.error = Some("parameters-body-missing");
                 return;
             };
-            let mut parameters = ArenaVec::new_in(&self.allocator);
-            parameters.extend(function.params.items.drain(..));
-            for name in &plan.length_placeholders {
-                function
-                    .params
-                    .items
-                    .push(named_parameter(self.allocator, plan.anchor, name));
-            }
-            let rest = function.params.rest.take().map(ArenaBox::unbox);
-            let mut prologue =
-                match self.parameter_prologue(parameters, rest, 0, plan.rest_names, plan.anchor) {
-                    Ok(statements) => statements,
-                    Err(error) => {
-                        self.error = Some(error);
-                        return;
-                    }
-                };
+            let mut prologue = match self.lower_parameters(
+                &mut function.params,
+                0,
+                &plan.inputs,
+                plan.rest_names,
+                plan.anchor,
+            ) {
+                Ok(statements) => statements,
+                Err(error) => {
+                    self.error = Some(error);
+                    return;
+                }
+            };
             if plan.wrapper {
                 if !plan.captures.is_empty() {
                     let mut capture_rewriter = CaptureRewriter {
@@ -1641,8 +1699,7 @@ fn parameter_binding_names(params: &FormalParameters<'_>) -> FxHashSet<String> {
 }
 
 fn body_scope_wrapper_plan(
-    source: &str,
-    params: &FormalParameters<'_>,
+    references: &ParameterReferenceCollector<'_>,
     body: &FunctionBody<'_>,
     param_bindings: &FxHashSet<String>,
 ) -> (bool, Vec<String>) {
@@ -1661,9 +1718,6 @@ fn body_scope_wrapper_plan(
         .cloned()
         .collect::<Vec<_>>();
     wrapper_arguments.sort_unstable();
-    let _ = source;
-    let mut references = ParameterReferenceCollector::default();
-    references.visit_formal_parameters(params);
     let initializer_uses_body_name = references.has_eval
         || references
             .names
@@ -1681,7 +1735,28 @@ fn body_scope_wrapper_plan(
 struct ParameterReferenceCollector<'a> {
     names: FxHashSet<&'a str>,
     has_eval: bool,
+    snapshot_from: usize,
 }
+
+impl<'a> ParameterReferenceCollector<'a> {
+    fn collect(params: &FormalParameters<'a>) -> Self {
+        let mut references = Self {
+            snapshot_from: params.items.len(),
+            ..Self::default()
+        };
+        for (index, param) in params.items.iter().enumerate() {
+            references.visit_formal_parameter(param);
+            if references.has_eval || references.names.contains("arguments") {
+                references.snapshot_from = references.snapshot_from.min(index + 1);
+            }
+        }
+        if let Some(rest) = &params.rest {
+            references.visit_formal_parameter_rest(rest);
+        }
+        references
+    }
+}
+
 impl<'a> Visit<'a> for ParameterReferenceCollector<'a> {
     fn visit_identifier_reference(&mut self, reference: &oxc_ast::ast::IdentifierReference<'a>) {
         self.names.insert(reference.name.as_str());
@@ -1783,7 +1858,7 @@ mod tests {
         assert!(run_ast(&allocator, &mut program, plan).unwrap());
         let code = Codegen::new().build(&program).code;
         assert!(code.starts_with("function collect(_arg)"), "{code}");
-        assert!(code.contains("let head = arguments.length"), "{code}");
+        assert!(code.contains("let head = _arg;"), "{code}");
         assert!(code.contains("tail = []"), "{code}");
         assert!(code.contains("tail[_key - 1] = arguments[_key]"), "{code}");
     }

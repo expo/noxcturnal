@@ -77,7 +77,7 @@ export function transformFileSync(
     output: `// @flow
 'use strict';
 export function transformFileSync(_arg) {
-  let filename = arguments.length > 0 ? arguments[0] : void 0;
+  let filename = _arg;
   let opts = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : {};
 }`,
     modes: [
@@ -99,7 +99,7 @@ expect(f(3)).toBe(3);
 `,
     filename: 'exec.js',
     output: `function f(_arg) {
-  let a = arguments.length > 0 ? arguments[0] : void 0;
+  let a = _arg;
   let b = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : a;
   let c = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : b;
   return c;
@@ -233,7 +233,7 @@ var a = function (e, f = 5) {
   return e + ' bar ' + f;
 };
 var a = function (_arg) {
-  let e = arguments.length > 0 ? arguments[0] : void 0;
+  let e = _arg;
   let f = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : 5;
   return e + ' bar ' + f;
 };`,
@@ -312,7 +312,7 @@ expect(sum({ arr: [1, 2] })).toBe(3);`,
 `,
     filename: 'input.js',
     output: `function fn(_arg) {
-  let a1 = arguments.length > 0 ? arguments[0] : void 0;
+  let a1 = _arg;
   let a2 = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : 4;
   let { a3, a4 } = arguments.length > 2 ? arguments[2] : void 0;
   let a5 = arguments.length > 3 ? arguments[3] : void 0;
@@ -488,7 +488,7 @@ expect(t()).toBe(3);`,
 `,
     filename: 'input.js',
     output: `function fn(_arg) {
-  let a = arguments.length > 0 ? arguments[0] : void 0;
+  let a = _arg;
   let b = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : c();
   return b;
 }`,
@@ -575,7 +575,7 @@ expect(() => {
 `,
     filename: 'exec.js',
     output: `function f(_arg) {
-  let [] = arguments.length > 0 ? arguments[0] : void 0;
+  let [] = _arg;
   return async function* () {}.call(this);
 }
 expect(() => {
@@ -602,7 +602,7 @@ expect(() => {
 `,
     filename: 'input.js',
     output: `function f(_arg) {
-  let [] = arguments.length > 0 ? arguments[0] : void 0;
+  let [] = _arg;
   return async function* () {}.call(this);
 }
 expect(() => {
@@ -701,7 +701,7 @@ expect(3).toBe(f(3));
 `,
     filename: 'exec.js',
     output: `function f(_arg) {
-  let a = arguments.length > 0 ? arguments[0] : void 0;
+  let a = _arg;
   let b = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : a;
   let c = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : b;
   return c;
@@ -914,7 +914,7 @@ expect(obj.num).toBe(defaultValue);
     output: `const defaultValue = 1;
 const obj = {
   set field(_arg) {
-    let num = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : defaultValue;
+    let num = _arg !== void 0 ? _arg : defaultValue;
     this.num = num;
   },
 };
@@ -942,7 +942,7 @@ expect(obj.num).toBe(defaultValue);`,
     filename: 'input.js',
     output: `const obj = {
   set field(_arg) {
-    let num = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : 1;
+    let num = _arg !== void 0 ? _arg : 1;
     this.num = num;
   },
 };`,
@@ -967,8 +967,8 @@ function foo (this : number, x : number, y : string, ...z : any) {
     filename: 'input.js',
     output: `// @flow
 function foo(_arg, _arg7) {
-  let x = arguments.length > 0 ? arguments[0] : void 0;
-  let y = arguments.length > 1 ? arguments[1] : void 0;
+  let x = _arg;
+  let y = _arg7;
   for (var _len = arguments.length, z = [], _key = 2; _key < _len; _key++) {
     z[_key - 2] = arguments[_key];
   }
@@ -1023,8 +1023,8 @@ function foo(_arg, _arg7) {
     filename: 'input.ts',
     output: `function fn(_arg, _arg6) {
   var _arguments = typeof arguments === 'undefined' ? void 0 : arguments;
-  let a = arguments.length > 0 ? arguments[0] : void 0;
-  let [] = arguments.length > 1 ? arguments[1] : void 0;
+  let a = _arg;
+  let [] = _arg6;
   let b = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : 2;
   return function* () {
     yield a;
@@ -1179,7 +1179,7 @@ function valueWithDefault({ x, y }: Point = {}) {
 `,
     filename: 'input.ts',
     output: `function value(_arg) {
-  let { x, y } = arguments.length > 0 ? arguments[0] : void 0;
+  let { x, y } = _arg;
   return x * y;
 }
 function valueWithDefault() {
@@ -1299,7 +1299,7 @@ expect(f2(1, 2)).toBeUndefined();
 `,
     filename: 'exec.js',
     output: `function f1(_arg) {
-  let a = arguments.length > 0 ? arguments[0] : void 0;
+  let a = _arg;
   for (var _len = arguments.length, rest = [], _key = 1; _key < _len; _key++) {
     rest[_key - 1] = arguments[_key];
   }
@@ -1310,7 +1310,7 @@ expect(f2(1, 2)).toBeUndefined();
 }
 expect(f1(1, 2)).toEqual([1, undefined, undefined, 2]);
 function f2(_arg14) {
-  let a = arguments.length > 0 ? arguments[0] : void 0;
+  let a = _arg14;
   for (var _len12 = arguments.length, rest = [], _key13 = 1; _key13 < _len12; _key13++) {
     rest[_key13 - 1] = arguments[_key13];
   }
@@ -1343,7 +1343,7 @@ function f(a, ...rest) {
 `,
     filename: 'input.js',
     output: `function f(_arg) {
-  let a = arguments.length > 0 ? arguments[0] : void 0;
+  let a = _arg;
   for (var _len = arguments.length, rest = [], _key = 1; _key < _len; _key++) {
     rest[_key - 1] = arguments[_key];
   }
@@ -1353,7 +1353,7 @@ function f(a, ...rest) {
   return [a, b, c, d];
 }
 function f(_arg11) {
-  let a = arguments.length > 0 ? arguments[0] : void 0;
+  let a = _arg11;
   for (var _len9 = arguments.length, rest = [], _key10 = 1; _key10 < _len9; _key10++) {
     rest[_key10 - 1] = arguments[_key10];
   }
@@ -1379,8 +1379,8 @@ function f(_arg11) {
 expect(func('a', 'b', 1, 2, 3)).toStrictEqual(['a', 'b', [1, 2, 3]])`,
     filename: 'exec.js',
     output: `function func(_arg, _arg8) {
-  let a = arguments.length > 0 ? arguments[0] : void 0;
-  let b = arguments.length > 1 ? arguments[1] : void 0;
+  let a = _arg;
+  let b = _arg8;
   for (var _len = arguments.length, arguments = [], _key = 2; _key < _len; _key++) {
     arguments[_key - 2] = arguments[_key];
   }
@@ -1407,8 +1407,8 @@ expect(func('a', 'b', 1, 2, 3)).toStrictEqual(['a', 'b', [1, 2, 3]]);`,
 func('a', 'b', 1, 2, 3)`,
     filename: 'input.js',
     output: `function func(_arg, _arg7) {
-  let a = arguments.length > 0 ? arguments[0] : void 0;
-  let b = arguments.length > 1 ? arguments[1] : void 0;
+  let a = _arg;
+  let b = _arg7;
   for (var _len = arguments.length, arguments = [], _key = 2; _key < _len; _key++) {
     arguments[_key - 2] = arguments[_key];
   }
@@ -1762,7 +1762,7 @@ function a() {
 }
 // loop
 function runQueue(_arg) {
-  let queue = arguments.length > 0 ? arguments[0] : void 0;
+  let queue = _arg;
   for (var _len25 = arguments.length, args = [], _key26 = 1; _key26 < _len25; _key26++) {
     args[_key26 - 1] = arguments[_key26];
   }
@@ -1772,7 +1772,7 @@ function runQueue(_arg) {
 }
 // nested loop
 function runQueue(_arg30) {
-  let queue = arguments.length > 0 ? arguments[0] : void 0;
+  let queue = _arg30;
   for (var _len28 = arguments.length, args = [], _key29 = 1; _key29 < _len28; _key29++) {
     args[_key29 - 1] = arguments[_key29];
   }
@@ -1814,8 +1814,8 @@ expect(length(1, 2, 3)).toBe(1);
 `,
     filename: 'exec.js',
     output: `var length = function (_arg, _arg8) {
-  let a = arguments.length > 0 ? arguments[0] : void 0;
-  let b = arguments.length > 1 ? arguments[1] : void 0;
+  let a = _arg;
+  let b = _arg8;
   for (var _len = arguments.length, items = [], _key = 2; _key < _len; _key++) {
     items[_key - 2] = arguments[_key];
   }
@@ -1851,7 +1851,7 @@ function t(f, ...items) {
 `,
     filename: 'input.js',
     output: `var t = function (_arg) {
-  let f = arguments.length > 0 ? arguments[0] : void 0;
+  let f = _arg;
   for (var _len = arguments.length, items = [], _key = 1; _key < _len; _key++) {
     items[_key - 1] = arguments[_key];
   }
@@ -1859,7 +1859,7 @@ function t(f, ...items) {
   items[items.length - 1];
 };
 function t(_arg8) {
-  let f = arguments.length > 0 ? arguments[0] : void 0;
+  let f = _arg8;
   for (var _len6 = arguments.length, items = [], _key7 = 1; _key7 < _len6; _key7++) {
     items[_key7 - 1] = arguments[_key7];
   }
@@ -1982,39 +1982,39 @@ function postfixDecrement (...rest) {
   return result;
 }
 var x = function (_arg) {
-  let foo = arguments.length > 0 ? arguments[0] : void 0;
+  let foo = _arg;
   var bar = _restArgs(arguments, 1);
   console.log(bar);
 };
 var y = function (_arg28) {
-  let foo = arguments.length > 0 ? arguments[0] : void 0;
+  let foo = _arg28;
   var bar = _restArgs(arguments, 1);
   var x = function z(bar) {
     bar[1] = 5;
   };
 };
 var b = function (_arg31, _arg32) {
-  let x = arguments.length > 0 ? arguments[0] : void 0;
-  let y = arguments.length > 1 ? arguments[1] : void 0;
+  let x = _arg31;
+  let y = _arg32;
   var args = _restArgs(arguments, 2);
   console.log(args[0]);
   args.pop();
   console.log(args[1]);
 };
 var z = function (_arg35) {
-  let foo = arguments.length > 0 ? arguments[0] : void 0;
+  let foo = _arg35;
   var bar = _restArgs(arguments, 1);
   var x = function () {
     bar[1] = 5;
   };
 };
 var a = function (_arg38) {
-  let foo = arguments.length > 0 ? arguments[0] : void 0;
+  let foo = _arg38;
   var bar = _restArgs(arguments, 1);
   return bar.join(',');
 };
 var b = function (_arg41) {
-  let foo = arguments.length > 0 ? arguments[0] : void 0;
+  let foo = _arg41;
   var bar = _restArgs(arguments, 1);
   var join = 'join';
   return bar[join];
@@ -2024,13 +2024,13 @@ var b = function () {
   return bar.len;
 };
 var b = function (_arg46) {
-  let foo = arguments.length > 0 ? arguments[0] : void 0;
+  let foo = _arg46;
   var bar = _restArgs(arguments, 1);
   return bar.length * 2;
 };
 var b = function (_arg49, _arg50) {
-  let foo = arguments.length > 0 ? arguments[0] : void 0;
-  let baz = arguments.length > 1 ? arguments[1] : void 0;
+  let foo = _arg49;
+  let baz = _arg50;
   var bar = _restArgs(arguments, 2);
   return bar.length;
 };
@@ -2193,7 +2193,7 @@ function u(f, g, ...items) {
 `,
     filename: 'input.js',
     output: `var t = function (_arg) {
-  let f = arguments.length > 0 ? arguments[0] : void 0;
+  let f = _arg;
   for (var _len = arguments.length, items = [], _key = 1; _key < _len; _key++) {
     items[_key - 1] = arguments[_key];
   }
@@ -2202,7 +2202,7 @@ function u(f, g, ...items) {
   x = items[1];
 };
 function t(_arg13) {
-  let f = arguments.length > 0 ? arguments[0] : void 0;
+  let f = _arg13;
   for (var _len11 = arguments.length, items = [], _key12 = 1; _key12 < _len11; _key12++) {
     items[_key12 - 1] = arguments[_key12];
   }
@@ -2211,8 +2211,8 @@ function t(_arg13) {
   x = items[1];
 }
 function u(_arg16, _arg17) {
-  let f = arguments.length > 0 ? arguments[0] : void 0;
-  let g = arguments.length > 1 ? arguments[1] : void 0;
+  let f = _arg16;
+  let g = _arg17;
   for (var _len14 = arguments.length, items = [], _key15 = 2; _key15 < _len14; _key15++) {
     items[_key15 - 2] = arguments[_key15];
   }
@@ -2296,7 +2296,7 @@ function c() {
   foo([]);
 }
 function d(_arg) {
-  let thing = arguments.length > 0 ? arguments[0] : void 0;
+  let thing = _arg;
   for (var _len21 = arguments.length, args = [], _key22 = 1; _key22 < _len21; _key22++) {
     args[_key22 - 1] = arguments[_key22];
   }
@@ -2335,7 +2335,7 @@ function d(_arg) {
 `,
     filename: 'input.js',
     output: `function broken(_arg) {
-  let x = arguments.length > 0 ? arguments[0] : void 0;
+  let x = _arg;
   for (var _len = arguments.length, foo = [], _key = 1; _key < _len; _key++) {
     foo[_key - 1] = arguments[_key];
   }
@@ -2438,7 +2438,7 @@ function foo() {
 }
 // deoptimisation
 function foo(_arg) {
-  let a = arguments.length > 0 ? arguments[0] : void 0;
+  let a = _arg;
   for (var _len7 = arguments.length, b = [], _key8 = 1; _key8 < _len7; _key8++) {
     b[_key8 - 1] = arguments[_key8];
   }
@@ -2486,7 +2486,7 @@ function v(this: Foo, event: string, ...args: any[]) {
   items[0];
 }
 function v(_arg) {
-  let event = arguments.length > 0 ? arguments[0] : void 0;
+  let event = _arg;
   for (var _len7 = arguments.length, args = [], _key8 = 1; _key8 < _len7; _key8++) {
     args[_key8 - 1] = arguments[_key8];
   }
@@ -2687,7 +2687,7 @@ foo();`,
 `,
     filename: 'input.js',
     output: `function foo(_arg) {
-  let { a, b } = arguments.length > 0 ? arguments[0] : void 0;
+  let { a, b } = _arg;
   return (a => {
     var a = 3;
     var c = 2;
@@ -2715,7 +2715,7 @@ foo();`,
 `,
     filename: 'input.js',
     output: `function foo(_arg) {
-  let [a, b] = arguments.length > 0 ? arguments[0] : void 0;
+  let [a, b] = _arg;
   return (a => {
     var a = 3;
     var c = 2;
@@ -2747,7 +2747,7 @@ expect(x).toBe(1);
     filename: 'exec.js',
     output: `var x = 1;
 function foo(_arg) {
-  let x = arguments.length > 0 ? arguments[0] : void 0;
+  let x = _arg;
   let y =
     arguments.length > 1 && arguments[1] !== void 0
       ? arguments[1]
@@ -3023,7 +3023,7 @@ expect(test(2)).toBe(3);
 `,
     filename: 'exec.js',
     output: `function test(_arg) {
-  let a = arguments.length > 0 ? arguments[0] : void 0;
+  let a = _arg;
   let b = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : 1;
   return (a => {
     var a = a + b;
@@ -3051,7 +3051,7 @@ expect(test(2)).toBe(3);`,
 `,
     filename: 'input.js',
     output: `function test(_arg) {
-  let a = arguments.length > 0 ? arguments[0] : void 0;
+  let a = _arg;
   let b = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : 1;
   return (a => {
     var a = a + b;

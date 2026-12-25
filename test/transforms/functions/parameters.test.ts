@@ -39,3 +39,16 @@ test('captures reassigned arguments when a concise arrow creates a lowered arrow
   expect(new Function(`${source}; return f('before');`)()).toBe('later');
   expect(new Function(`${output}; return f('before');`)()).toBe('later');
 });
+
+test('destructures comparator inputs directly from named formals', async () => {
+  const output = await transformSource('const compare = ([a], [b]) => a - b;', 'input.js', {
+    transforms: { parameters: true },
+  });
+  expect(output).toMatchInlineSnapshot(`
+    "const compare = function (_arg, _arg4) {
+      let [a] = _arg;
+      let [b] = _arg4;
+      return a - b;
+    };"
+  `);
+});

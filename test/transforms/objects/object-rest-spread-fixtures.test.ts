@@ -27,14 +27,14 @@ export const fixtureCases = [
         output: `var _objectDestructuringEmpty = require('@babel/runtime/helpers/objectDestructuringEmpty');
 var _extends = require('@babel/runtime/helpers/extends');
 (function (_arg) {
-  let _ref = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref = (0, _arg),
     R = _extends({}, (_objectDestructuringEmpty(_ref), _ref));
   let a = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : R;
 });
 (function (_arg7, _arg8) {
-  let _ref2 = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref2 = (0, _arg7),
     R = _extends({}, (_objectDestructuringEmpty(_ref2), _ref2));
-  let e = arguments.length > 1 ? arguments[1] : void 0;
+  let e = _arg8;
   let c = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : 2;
   let a = arguments.length > 3 && arguments[3] !== void 0 ? arguments[3] : R;
   let f = arguments.length > 4 && arguments[4] !== void 0 ? arguments[4] : q;
@@ -43,7 +43,7 @@ var _extends = require('@babel/runtime/helpers/extends');
   })();
 });
 (function (_arg9) {
-  let _ref3 = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref3 = (0, _arg9),
     R = _extends({}, (_objectDestructuringEmpty(_ref3), _ref3));
   let a = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : f(R);
 });`,
@@ -66,14 +66,14 @@ var _extends = require('@babel/runtime/helpers/extends');
         output: `var _objectDestructuringEmpty = require('@babel/runtime/helpers/objectDestructuringEmpty');
 var _extends = require('@babel/runtime/helpers/extends');
 (function (_arg) {
-  let _ref = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref = (0, _arg),
     R = _extends({}, (_objectDestructuringEmpty(_ref), _ref));
   let a = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : R;
 });
 (function (_arg7, _arg8) {
-  let _ref2 = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref2 = (0, _arg7),
     R = _extends({}, (_objectDestructuringEmpty(_ref2), _ref2));
-  let e = arguments.length > 1 ? arguments[1] : void 0;
+  let e = _arg8;
   let c = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : 2;
   let a = arguments.length > 3 && arguments[3] !== void 0 ? arguments[3] : R;
   let f = arguments.length > 4 && arguments[4] !== void 0 ? arguments[4] : q;
@@ -82,7 +82,7 @@ var _extends = require('@babel/runtime/helpers/extends');
   })();
 });
 (function (_arg9) {
-  let _ref3 = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref3 = (0, _arg9),
     R = _extends({}, (_objectDestructuringEmpty(_ref3), _ref3));
   let a = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : f(R);
 });`,
@@ -110,14 +110,14 @@ function _objectDestructuringEmpty(t) {
 }
 var _extends = require('@babel/runtime/helpers/extends');
 (function (_arg) {
-  let _obj = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj = _objectDestructuringEmpty(_arg),
     R = _extends({}, _obj);
   let a = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : R;
 });
 (function (_arg7, _arg8) {
-  let _obj19 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj19 = _objectDestructuringEmpty(_arg7),
     R = _extends({}, _obj19);
-  let e = arguments.length > 1 ? arguments[1] : void 0;
+  let e = _arg8;
   let c = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : 2;
   let a = arguments.length > 3 && arguments[3] !== void 0 ? arguments[3] : R;
   let f = arguments.length > 4 && arguments[4] !== void 0 ? arguments[4] : q;
@@ -126,7 +126,7 @@ var _extends = require('@babel/runtime/helpers/extends');
   })();
 });
 (function (_arg9) {
-  let _obj21 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj21 = _objectDestructuringEmpty(_arg9),
     R = _extends({}, _obj21);
   let a = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : f(R);
 });`,
@@ -154,14 +154,14 @@ function _objectDestructuringEmpty(t) {
 }
 var _extends = require('@babel/runtime/helpers/extends');
 (function (_arg) {
-  let _obj = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj = _objectDestructuringEmpty(_arg),
     R = _extends({}, _obj);
   let a = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : R;
 });
 (function (_arg7, _arg8) {
-  let _obj19 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj19 = _objectDestructuringEmpty(_arg7),
     R = _extends({}, _obj19);
-  let e = arguments.length > 1 ? arguments[1] : void 0;
+  let e = _arg8;
   let c = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : 2;
   let a = arguments.length > 3 && arguments[3] !== void 0 ? arguments[3] : R;
   let f = arguments.length > 4 && arguments[4] !== void 0 ? arguments[4] : q;
@@ -170,7 +170,7 @@ var _extends = require('@babel/runtime/helpers/extends');
   })();
 });
 (function (_arg9) {
-  let _obj21 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj21 = _objectDestructuringEmpty(_arg9),
     R = _extends({}, _obj21);
   let a = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : f(R);
 });`,
@@ -1040,19 +1040,19 @@ var _ref, _obj;
   (b2 = _objectWithoutProperties(_obj, ['a2'])),
   _ref);
 function render() {
-  const _obj25 = _objectDestructuringEmpty(this.props),
-    excluded = _obj25.excluded,
-    excludedRenamed = _obj25.excluded2,
-    used = _obj25.used,
-    usedRenamed = _obj25.used2,
-    props = _objectWithoutProperties(_obj25, ['excluded', 'excluded2', 'used', 'used2']);
+  const _obj24 = _objectDestructuringEmpty(this.props),
+    excluded = _obj24.excluded,
+    excludedRenamed = _obj24.excluded2,
+    used = _obj24.used,
+    usedRenamed = _obj24.used2,
+    props = _objectWithoutProperties(_obj24, ['excluded', 'excluded2', 'used', 'used2']);
   console.log(used, usedRenamed);
   return React.createElement('input', props);
 }
 function smth(_arg) {
-  let _obj27 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
-    unused = _obj27.unused,
-    rest = _objectWithoutProperties(_obj27, ['unused']);
+  let _obj26 = _objectDestructuringEmpty(_arg),
+    unused = _obj26.unused,
+    rest = _objectWithoutProperties(_obj26, ['unused']);
   call(rest);
 }`,
       },
@@ -1086,19 +1086,19 @@ var _ref, _obj;
   (b2 = _objectWithoutProperties(_obj, ['a2'])),
   _ref);
 function render() {
-  const _obj25 = _objectDestructuringEmpty(this.props),
-    excluded = _obj25.excluded,
-    excludedRenamed = _obj25.excluded2,
-    used = _obj25.used,
-    usedRenamed = _obj25.used2,
-    props = _objectWithoutProperties(_obj25, ['excluded', 'excluded2', 'used', 'used2']);
+  const _obj24 = _objectDestructuringEmpty(this.props),
+    excluded = _obj24.excluded,
+    excludedRenamed = _obj24.excluded2,
+    used = _obj24.used,
+    usedRenamed = _obj24.used2,
+    props = _objectWithoutProperties(_obj24, ['excluded', 'excluded2', 'used', 'used2']);
   console.log(used, usedRenamed);
   return React.createElement('input', props);
 }
 function smth(_arg) {
-  let _obj27 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
-    unused = _obj27.unused,
-    rest = _objectWithoutProperties(_obj27, ['unused']);
+  let _obj26 = _objectDestructuringEmpty(_arg),
+    unused = _obj26.unused,
+    rest = _objectWithoutProperties(_obj26, ['unused']);
   call(rest);
 }`,
       },
@@ -6320,7 +6320,7 @@ var _extends = require('@babel/runtime/helpers/extends');
 var _ref3;
 const {
   [function (_arg) {
-    let _ref = arguments.length > 0 ? arguments[0] : void 0,
+    let _ref = (0, _arg),
       rest = _extends({}, (_objectDestructuringEmpty(_ref), _ref));
     let _ref2 = {},
       b = _extends({}, (_objectDestructuringEmpty(_ref2), _ref2));
@@ -6351,7 +6351,7 @@ var _extends = require('@babel/runtime/helpers/extends');
 var _ref3;
 const {
   [function (_arg) {
-    let _ref = arguments.length > 0 ? arguments[0] : void 0,
+    let _ref = (0, _arg),
       rest = _extends({}, (_objectDestructuringEmpty(_ref), _ref));
     let _ref2 = {},
       b = _extends({}, (_objectDestructuringEmpty(_ref2), _ref2));
@@ -6384,18 +6384,18 @@ function _objectDestructuringEmpty(t) {
   return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
 }
 var _extends = require('@babel/runtime/helpers/extends');
-var _ref16, _obj17;
+var _ref15, _obj16;
 const {
   [function (_arg) {
-    let _obj = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+    let _obj = _objectDestructuringEmpty(_arg),
       rest = _extends({}, _obj);
-    let _obj15 = _objectDestructuringEmpty({}),
-      b = _extends({}, _obj15);
+    let _obj14 = _objectDestructuringEmpty({}),
+      b = _extends({}, _obj14);
   }]: a,
-  [((_ref16 = {}),
-  (_obj17 = _objectDestructuringEmpty(_ref16)),
-  (d = _extends({}, _obj17)),
-  _ref16)]: c,
+  [((_ref15 = {}),
+  (_obj16 = _objectDestructuringEmpty(_ref15)),
+  (d = _extends({}, _obj16)),
+  _ref15)]: c,
 } = {};`,
       },
       {
@@ -6420,18 +6420,18 @@ function _objectDestructuringEmpty(t) {
   return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
 }
 var _extends = require('@babel/runtime/helpers/extends');
-var _ref16, _obj17;
+var _ref15, _obj16;
 const {
   [function (_arg) {
-    let _obj = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+    let _obj = _objectDestructuringEmpty(_arg),
       rest = _extends({}, _obj);
-    let _obj15 = _objectDestructuringEmpty({}),
-      b = _extends({}, _obj15);
+    let _obj14 = _objectDestructuringEmpty({}),
+      b = _extends({}, _obj14);
   }]: a,
-  [((_ref16 = {}),
-  (_obj17 = _objectDestructuringEmpty(_ref16)),
-  (d = _extends({}, _obj17)),
-  _ref16)]: c,
+  [((_ref15 = {}),
+  (_obj16 = _objectDestructuringEmpty(_ref15)),
+  (d = _extends({}, _obj16)),
+  _ref15)]: c,
 } = {};`,
       },
     ],
@@ -6466,7 +6466,7 @@ var _extends = require('@babel/runtime/helpers/extends');
 var _ref3;
 const {
   a = function (_arg) {
-    let _ref = arguments.length > 0 ? arguments[0] : void 0,
+    let _ref = (0, _arg),
       rest = _extends({}, (_objectDestructuringEmpty(_ref), _ref));
     let _ref2 = {},
       b = _extends({}, (_objectDestructuringEmpty(_ref2), _ref2));
@@ -6497,7 +6497,7 @@ var _extends = require('@babel/runtime/helpers/extends');
 var _ref3;
 const {
   a = function (_arg) {
-    let _ref = arguments.length > 0 ? arguments[0] : void 0,
+    let _ref = (0, _arg),
       rest = _extends({}, (_objectDestructuringEmpty(_ref), _ref));
     let _ref2 = {},
       b = _extends({}, (_objectDestructuringEmpty(_ref2), _ref2));
@@ -6530,18 +6530,18 @@ function _objectDestructuringEmpty(t) {
   return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
 }
 var _extends = require('@babel/runtime/helpers/extends');
-var _ref16, _obj17;
+var _ref15, _obj16;
 const {
   a = function (_arg) {
-    let _obj = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+    let _obj = _objectDestructuringEmpty(_arg),
       rest = _extends({}, _obj);
-    let _obj15 = _objectDestructuringEmpty({}),
-      b = _extends({}, _obj15);
+    let _obj14 = _objectDestructuringEmpty({}),
+      b = _extends({}, _obj14);
   },
-  c = ((_ref16 = {}),
-  (_obj17 = _objectDestructuringEmpty(_ref16)),
-  (d = _extends({}, _obj17)),
-  _ref16),
+  c = ((_ref15 = {}),
+  (_obj16 = _objectDestructuringEmpty(_ref15)),
+  (d = _extends({}, _obj16)),
+  _ref15),
 } = {};`,
       },
       {
@@ -6566,18 +6566,18 @@ function _objectDestructuringEmpty(t) {
   return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
 }
 var _extends = require('@babel/runtime/helpers/extends');
-var _ref16, _obj17;
+var _ref15, _obj16;
 const {
   a = function (_arg) {
-    let _obj = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+    let _obj = _objectDestructuringEmpty(_arg),
       rest = _extends({}, _obj);
-    let _obj15 = _objectDestructuringEmpty({}),
-      b = _extends({}, _obj15);
+    let _obj14 = _objectDestructuringEmpty({}),
+      b = _extends({}, _obj14);
   },
-  c = ((_ref16 = {}),
-  (_obj17 = _objectDestructuringEmpty(_ref16)),
-  (d = _extends({}, _obj17)),
-  _ref16),
+  c = ((_ref15 = {}),
+  (_obj16 = _objectDestructuringEmpty(_ref15)),
+  (d = _extends({}, _obj16)),
+  _ref15),
 } = {};`,
       },
     ],
@@ -8954,15 +8954,15 @@ var _objectDestructuringEmpty = require('@babel/runtime/helpers/objectDestructur
 var _extends = require('@babel/runtime/helpers/extends');
 var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProperties');
 (function (_arg) {
-  let _ref = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref = (0, _arg),
     R = _extends({}, (_objectDestructuringEmpty(_ref), _ref));
   let a = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : R;
 });
 (function (_arg9, _arg10) {
-  let _ref2 = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref2 = (0, _arg9),
     { X: Y } = _ref2,
     R = _objectWithoutProperties(_ref2, _excluded);
-  let { a = { Y } } = arguments.length > 1 ? arguments[1] : void 0;
+  let { a = { Y } } = _arg10;
 });
 (function () {
   let a = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : R;
@@ -8970,9 +8970,9 @@ var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProp
     R = _extends({}, (_objectDestructuringEmpty(_ref3), _ref3));
 });
 (function (_arg11, _arg12) {
-  let _ref4 = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref4 = (0, _arg11),
     R = _extends({}, (_objectDestructuringEmpty(_ref4), _ref4));
-  let e = arguments.length > 1 ? arguments[1] : void 0;
+  let e = _arg12;
   let c = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : 2;
   let a = arguments.length > 3 && arguments[3] !== void 0 ? arguments[3] : R;
   let f = arguments.length > 4 && arguments[4] !== void 0 ? arguments[4] : q;
@@ -8981,22 +8981,22 @@ var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProp
   })();
 });
 (function (_arg13) {
-  let _ref5 = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref5 = (0, _arg13),
     R = _extends({}, (_objectDestructuringEmpty(_ref5), _ref5));
   let a = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : f(R);
 });
 (function (_arg14, _arg15) {
-  let _ref6 = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref6 = (0, _arg14),
     R = _extends({}, (_objectDestructuringEmpty(_ref6), _ref6));
-  let { [R.key]: a = 42 } = arguments.length > 1 ? arguments[1] : void 0;
+  let { [R.key]: a = 42 } = _arg15;
 });
 (function (_arg16, _arg17) {
-  let _ref7 = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref7 = (0, _arg16),
     R = _extends({}, (_objectDestructuringEmpty(_ref7), _ref7));
-  let { a = { R: b } } = arguments.length > 1 ? arguments[1] : void 0;
+  let { a = { R: b } } = _arg17;
 });
 (function (_arg18) {
-  let _ref8 = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref8 = (0, _arg18),
     R = _extends({}, (_objectDestructuringEmpty(_ref8), _ref8));
   let { a = R => R } =
     arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : { b: R => R };
@@ -9022,15 +9022,15 @@ var _objectDestructuringEmpty = require('@babel/runtime/helpers/objectDestructur
 var _extends = require('@babel/runtime/helpers/extends');
 var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProperties');
 (function (_arg) {
-  let _ref = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref = (0, _arg),
     R = _extends({}, (_objectDestructuringEmpty(_ref), _ref));
   let a = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : R;
 });
 (function (_arg9, _arg10) {
-  let _ref2 = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref2 = (0, _arg9),
     { X: Y } = _ref2,
     R = _objectWithoutProperties(_ref2, _excluded);
-  let { a = { Y } } = arguments.length > 1 ? arguments[1] : void 0;
+  let { a = { Y } } = _arg10;
 });
 (function () {
   let a = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : R;
@@ -9038,9 +9038,9 @@ var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProp
     R = _extends({}, (_objectDestructuringEmpty(_ref3), _ref3));
 });
 (function (_arg11, _arg12) {
-  let _ref4 = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref4 = (0, _arg11),
     R = _extends({}, (_objectDestructuringEmpty(_ref4), _ref4));
-  let e = arguments.length > 1 ? arguments[1] : void 0;
+  let e = _arg12;
   let c = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : 2;
   let a = arguments.length > 3 && arguments[3] !== void 0 ? arguments[3] : R;
   let f = arguments.length > 4 && arguments[4] !== void 0 ? arguments[4] : q;
@@ -9049,22 +9049,22 @@ var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProp
   })();
 });
 (function (_arg13) {
-  let _ref5 = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref5 = (0, _arg13),
     R = _extends({}, (_objectDestructuringEmpty(_ref5), _ref5));
   let a = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : f(R);
 });
 (function (_arg14, _arg15) {
-  let _ref6 = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref6 = (0, _arg14),
     R = _extends({}, (_objectDestructuringEmpty(_ref6), _ref6));
-  let { [R.key]: a = 42 } = arguments.length > 1 ? arguments[1] : void 0;
+  let { [R.key]: a = 42 } = _arg15;
 });
 (function (_arg16, _arg17) {
-  let _ref7 = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref7 = (0, _arg16),
     R = _extends({}, (_objectDestructuringEmpty(_ref7), _ref7));
-  let { a = { R: b } } = arguments.length > 1 ? arguments[1] : void 0;
+  let { a = { R: b } } = _arg17;
 });
 (function (_arg18) {
-  let _ref8 = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref8 = (0, _arg18),
     R = _extends({}, (_objectDestructuringEmpty(_ref8), _ref8));
   let { a = R => R } =
     arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : { b: R => R };
@@ -9094,15 +9094,15 @@ function _objectDestructuringEmpty(t) {
 var _extends = require('@babel/runtime/helpers/extends');
 var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutPropertiesLoose');
 (function (_arg) {
-  let _obj = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj = _objectDestructuringEmpty(_arg),
     R = _extends({}, _obj);
   let a = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : R;
 });
 (function (_arg9, _arg10) {
-  let _obj28 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj28 = _objectDestructuringEmpty(_arg9),
     Y = _obj28.X,
     R = _objectWithoutProperties(_obj28, ['X']);
-  let { a = { Y } } = arguments.length > 1 ? arguments[1] : void 0;
+  let { a = { Y } } = _arg10;
 });
 (function () {
   let a = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : R;
@@ -9110,9 +9110,9 @@ var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProp
     R = _extends({}, _obj30);
 });
 (function (_arg11, _arg12) {
-  let _obj32 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj32 = _objectDestructuringEmpty(_arg11),
     R = _extends({}, _obj32);
-  let e = arguments.length > 1 ? arguments[1] : void 0;
+  let e = _arg12;
   let c = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : 2;
   let a = arguments.length > 3 && arguments[3] !== void 0 ? arguments[3] : R;
   let f = arguments.length > 4 && arguments[4] !== void 0 ? arguments[4] : q;
@@ -9121,22 +9121,22 @@ var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProp
   })();
 });
 (function (_arg13) {
-  let _obj34 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj34 = _objectDestructuringEmpty(_arg13),
     R = _extends({}, _obj34);
   let a = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : f(R);
 });
 (function (_arg14, _arg15) {
-  let _obj36 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj36 = _objectDestructuringEmpty(_arg14),
     R = _extends({}, _obj36);
-  let { [R.key]: a = 42 } = arguments.length > 1 ? arguments[1] : void 0;
+  let { [R.key]: a = 42 } = _arg15;
 });
 (function (_arg16, _arg17) {
-  let _obj38 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj38 = _objectDestructuringEmpty(_arg16),
     R = _extends({}, _obj38);
-  let { a = { R: b } } = arguments.length > 1 ? arguments[1] : void 0;
+  let { a = { R: b } } = _arg17;
 });
 (function (_arg18) {
-  let _obj40 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj40 = _objectDestructuringEmpty(_arg18),
     R = _extends({}, _obj40);
   let { a = R => R } =
     arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : { b: R => R };
@@ -9166,15 +9166,15 @@ function _objectDestructuringEmpty(t) {
 var _extends = require('@babel/runtime/helpers/extends');
 var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutPropertiesLoose');
 (function (_arg) {
-  let _obj = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj = _objectDestructuringEmpty(_arg),
     R = _extends({}, _obj);
   let a = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : R;
 });
 (function (_arg9, _arg10) {
-  let _obj28 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj28 = _objectDestructuringEmpty(_arg9),
     Y = _obj28.X,
     R = _objectWithoutProperties(_obj28, ['X']);
-  let { a = { Y } } = arguments.length > 1 ? arguments[1] : void 0;
+  let { a = { Y } } = _arg10;
 });
 (function () {
   let a = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : R;
@@ -9182,9 +9182,9 @@ var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProp
     R = _extends({}, _obj30);
 });
 (function (_arg11, _arg12) {
-  let _obj32 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj32 = _objectDestructuringEmpty(_arg11),
     R = _extends({}, _obj32);
-  let e = arguments.length > 1 ? arguments[1] : void 0;
+  let e = _arg12;
   let c = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : 2;
   let a = arguments.length > 3 && arguments[3] !== void 0 ? arguments[3] : R;
   let f = arguments.length > 4 && arguments[4] !== void 0 ? arguments[4] : q;
@@ -9193,22 +9193,22 @@ var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProp
   })();
 });
 (function (_arg13) {
-  let _obj34 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj34 = _objectDestructuringEmpty(_arg13),
     R = _extends({}, _obj34);
   let a = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : f(R);
 });
 (function (_arg14, _arg15) {
-  let _obj36 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj36 = _objectDestructuringEmpty(_arg14),
     R = _extends({}, _obj36);
-  let { [R.key]: a = 42 } = arguments.length > 1 ? arguments[1] : void 0;
+  let { [R.key]: a = 42 } = _arg15;
 });
 (function (_arg16, _arg17) {
-  let _obj38 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj38 = _objectDestructuringEmpty(_arg16),
     R = _extends({}, _obj38);
-  let { a = { R: b } } = arguments.length > 1 ? arguments[1] : void 0;
+  let { a = { R: b } } = _arg17;
 });
 (function (_arg18) {
-  let _obj40 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj40 = _objectDestructuringEmpty(_arg18),
     R = _extends({}, _obj40);
   let { a = R => R } =
     arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : { b: R => R };
@@ -9278,15 +9278,15 @@ function a3(_ref3) {
     c2 = _objectWithoutProperties2(_ref3, _excluded2);
 }
 function a4(_arg, _arg22) {
-  let _ref4 = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref4 = (0, _arg),
     { a3 } = _ref4,
     c3 = _objectWithoutProperties2(_ref4, _excluded3);
-  let _ref5 = arguments.length > 1 ? arguments[1] : void 0,
+  let _ref5 = (0, _arg22),
     { a5 } = _ref5,
     c5 = _objectWithoutProperties2(_ref5, _excluded4);
 }
 function a5(_arg23) {
-  let _obj = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj = _objectDestructuringEmpty(_arg23),
     a3 = _obj.a3,
     _obj36 = _objectDestructuringEmpty(_obj.b2),
     ba1 = _obj36.ba1,
@@ -9294,7 +9294,7 @@ function a5(_arg23) {
     c3 = _objectWithoutProperties(_obj, ['a3', 'b2']);
 }
 function a6(_arg24) {
-  let _obj38 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj38 = _objectDestructuringEmpty(_arg24),
     a3 = _obj38.a3,
     _obj39 = _objectDestructuringEmpty(_obj38.b2),
     ba1 = _obj39.ba1,
@@ -9309,18 +9309,18 @@ function a7() {
     b1 = _objectWithoutProperties(_obj41, ['a1']);
 }
 function a8(_arg25) {
-  let _arr = _toArray(arguments.length > 0 ? arguments[0] : void 0, 1),
+  let _arr = _toArray(_arg25, 1),
     _obj45 = _objectDestructuringEmpty(_arr[0]),
     a1 = _extends({}, _obj45);
 }
 function a9(_arg26) {
-  let _arr47 = _toArray(arguments.length > 0 ? arguments[0] : void 0, 1),
+  let _arr47 = _toArray(_arg26, 1),
     _obj48 = _objectDestructuringEmpty(_arr47[0]),
     a1 = _obj48.a1,
     a2 = _objectWithoutProperties(_obj48, ['a1']);
 }
 function a10(_arg27) {
-  let _arr50 = _toArray(arguments.length > 0 ? arguments[0] : void 0, 2),
+  let _arr50 = _toArray(_arg27, 2),
     a1 = _arr50[0],
     _obj51 = _objectDestructuringEmpty(_arr50[1]),
     a2 = _extends({}, _obj51);
@@ -9373,15 +9373,15 @@ function a3(_ref3) {
     c2 = _objectWithoutProperties2(_ref3, _excluded2);
 }
 function a4(_arg, _arg22) {
-  let _ref4 = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref4 = (0, _arg),
     { a3 } = _ref4,
     c3 = _objectWithoutProperties2(_ref4, _excluded3);
-  let _ref5 = arguments.length > 1 ? arguments[1] : void 0,
+  let _ref5 = (0, _arg22),
     { a5 } = _ref5,
     c5 = _objectWithoutProperties2(_ref5, _excluded4);
 }
 function a5(_arg23) {
-  let _obj = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj = _objectDestructuringEmpty(_arg23),
     a3 = _obj.a3,
     _obj36 = _objectDestructuringEmpty(_obj.b2),
     ba1 = _obj36.ba1,
@@ -9389,7 +9389,7 @@ function a5(_arg23) {
     c3 = _objectWithoutProperties(_obj, ['a3', 'b2']);
 }
 function a6(_arg24) {
-  let _obj38 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj38 = _objectDestructuringEmpty(_arg24),
     a3 = _obj38.a3,
     _obj39 = _objectDestructuringEmpty(_obj38.b2),
     ba1 = _obj39.ba1,
@@ -9404,18 +9404,18 @@ function a7() {
     b1 = _objectWithoutProperties(_obj41, ['a1']);
 }
 function a8(_arg25) {
-  let _arr = _toArray(arguments.length > 0 ? arguments[0] : void 0, 1),
+  let _arr = _toArray(_arg25, 1),
     _obj45 = _objectDestructuringEmpty(_arr[0]),
     a1 = _extends({}, _obj45);
 }
 function a9(_arg26) {
-  let _arr47 = _toArray(arguments.length > 0 ? arguments[0] : void 0, 1),
+  let _arr47 = _toArray(_arg26, 1),
     _obj48 = _objectDestructuringEmpty(_arr47[0]),
     a1 = _obj48.a1,
     a2 = _objectWithoutProperties(_obj48, ['a1']);
 }
 function a10(_arg27) {
-  let _arr50 = _toArray(arguments.length > 0 ? arguments[0] : void 0, 2),
+  let _arr50 = _toArray(_arg27, 2),
     a1 = _arr50[0],
     _obj51 = _objectDestructuringEmpty(_arr50[1]),
     a2 = _extends({}, _obj51);
@@ -9450,30 +9450,30 @@ function _objectDestructuringEmpty(t) {
 var _extends = require('@babel/runtime/helpers/extends');
 var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutPropertiesLoose');
 function a(_arg) {
-  let _obj = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj = _objectDestructuringEmpty(_arg),
     a34 = _extends({}, _obj);
 }
 function a2(_arg22) {
-  let _obj40 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj40 = _objectDestructuringEmpty(_arg22),
     a1 = _obj40.a1,
     b1 = _objectWithoutProperties(_obj40, ['a1']);
 }
 function a3(_arg23) {
-  let _obj42 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj42 = _objectDestructuringEmpty(_arg23),
     a2 = _obj42.a2,
     b2 = _obj42.b2,
     c2 = _objectWithoutProperties(_obj42, ['a2', 'b2']);
 }
 function a4(_arg24, _arg25) {
-  let _obj44 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj44 = _objectDestructuringEmpty(_arg24),
     a3 = _obj44.a3,
     c3 = _objectWithoutProperties(_obj44, ['a3']);
-  let _obj46 = _objectDestructuringEmpty(arguments.length > 1 ? arguments[1] : void 0),
+  let _obj46 = _objectDestructuringEmpty(_arg25),
     a5 = _obj46.a5,
     c5 = _objectWithoutProperties(_obj46, ['a5']);
 }
 function a5(_arg26) {
-  let _obj48 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj48 = _objectDestructuringEmpty(_arg26),
     a3 = _obj48.a3,
     _obj49 = _objectDestructuringEmpty(_obj48.b2),
     ba1 = _obj49.ba1,
@@ -9481,7 +9481,7 @@ function a5(_arg26) {
     c3 = _objectWithoutProperties(_obj48, ['a3', 'b2']);
 }
 function a6(_arg27) {
-  let _obj51 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj51 = _objectDestructuringEmpty(_arg27),
     a3 = _obj51.a3,
     _obj52 = _objectDestructuringEmpty(_obj51.b2),
     ba1 = _obj52.ba1,
@@ -9496,18 +9496,18 @@ function a7() {
     b1 = _objectWithoutProperties(_obj54, ['a1']);
 }
 function a8(_arg28) {
-  let _arr = _toArray(arguments.length > 0 ? arguments[0] : void 0, 1),
+  let _arr = _toArray(_arg28, 1),
     _obj58 = _objectDestructuringEmpty(_arr[0]),
     a1 = _extends({}, _obj58);
 }
 function a9(_arg29) {
-  let _arr60 = _toArray(arguments.length > 0 ? arguments[0] : void 0, 1),
+  let _arr60 = _toArray(_arg29, 1),
     _obj61 = _objectDestructuringEmpty(_arr60[0]),
     a1 = _obj61.a1,
     a2 = _objectWithoutProperties(_obj61, ['a1']);
 }
 function a10(_arg30) {
-  let _arr63 = _toArray(arguments.length > 0 ? arguments[0] : void 0, 2),
+  let _arr63 = _toArray(_arg30, 2),
     a1 = _arr63[0],
     _obj64 = _objectDestructuringEmpty(_arr63[1]),
     a2 = _extends({}, _obj64);
@@ -9542,30 +9542,30 @@ function _objectDestructuringEmpty(t) {
 var _extends = require('@babel/runtime/helpers/extends');
 var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutPropertiesLoose');
 function a(_arg) {
-  let _obj = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj = _objectDestructuringEmpty(_arg),
     a34 = _extends({}, _obj);
 }
 function a2(_arg22) {
-  let _obj40 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj40 = _objectDestructuringEmpty(_arg22),
     a1 = _obj40.a1,
     b1 = _objectWithoutProperties(_obj40, ['a1']);
 }
 function a3(_arg23) {
-  let _obj42 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj42 = _objectDestructuringEmpty(_arg23),
     a2 = _obj42.a2,
     b2 = _obj42.b2,
     c2 = _objectWithoutProperties(_obj42, ['a2', 'b2']);
 }
 function a4(_arg24, _arg25) {
-  let _obj44 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj44 = _objectDestructuringEmpty(_arg24),
     a3 = _obj44.a3,
     c3 = _objectWithoutProperties(_obj44, ['a3']);
-  let _obj46 = _objectDestructuringEmpty(arguments.length > 1 ? arguments[1] : void 0),
+  let _obj46 = _objectDestructuringEmpty(_arg25),
     a5 = _obj46.a5,
     c5 = _objectWithoutProperties(_obj46, ['a5']);
 }
 function a5(_arg26) {
-  let _obj48 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj48 = _objectDestructuringEmpty(_arg26),
     a3 = _obj48.a3,
     _obj49 = _objectDestructuringEmpty(_obj48.b2),
     ba1 = _obj49.ba1,
@@ -9573,7 +9573,7 @@ function a5(_arg26) {
     c3 = _objectWithoutProperties(_obj48, ['a3', 'b2']);
 }
 function a6(_arg27) {
-  let _obj51 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj51 = _objectDestructuringEmpty(_arg27),
     a3 = _obj51.a3,
     _obj52 = _objectDestructuringEmpty(_obj51.b2),
     ba1 = _obj52.ba1,
@@ -9588,18 +9588,18 @@ function a7() {
     b1 = _objectWithoutProperties(_obj54, ['a1']);
 }
 function a8(_arg28) {
-  let _arr = _toArray(arguments.length > 0 ? arguments[0] : void 0, 1),
+  let _arr = _toArray(_arg28, 1),
     _obj58 = _objectDestructuringEmpty(_arr[0]),
     a1 = _extends({}, _obj58);
 }
 function a9(_arg29) {
-  let _arr60 = _toArray(arguments.length > 0 ? arguments[0] : void 0, 1),
+  let _arr60 = _toArray(_arg29, 1),
     _obj61 = _objectDestructuringEmpty(_arr60[0]),
     a1 = _obj61.a1,
     a2 = _objectWithoutProperties(_obj61, ['a1']);
 }
 function a10(_arg30) {
-  let _arr63 = _toArray(arguments.length > 0 ? arguments[0] : void 0, 2),
+  let _arr63 = _toArray(_arg30, 2),
     a1 = _arr63[0],
     _obj64 = _objectDestructuringEmpty(_arr63[1]),
     a2 = _extends({}, _obj64);
@@ -9741,20 +9741,20 @@ var _ref, _obj;
   _ref);
 class Comp extends React.Component {
   render() {
-    const _obj25 = _objectDestructuringEmpty(this.props),
-      excluded = _obj25.excluded,
-      excludedRenamed = _obj25.excluded2,
-      used = _obj25.used,
-      usedRenamed = _obj25.used2,
-      props = _objectWithoutProperties(_obj25, ['excluded', 'excluded2', 'used', 'used2']);
+    const _obj24 = _objectDestructuringEmpty(this.props),
+      excluded = _obj24.excluded,
+      excludedRenamed = _obj24.excluded2,
+      used = _obj24.used,
+      usedRenamed = _obj24.used2,
+      props = _objectWithoutProperties(_obj24, ['excluded', 'excluded2', 'used', 'used2']);
     console.log(used, usedRenamed);
     return React.createElement('input', props);
   }
 }
 function smth(_arg) {
-  let _obj27 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
-    unused = _obj27.unused,
-    rest = _objectWithoutProperties(_obj27, ['unused']);
+  let _obj26 = _objectDestructuringEmpty(_arg),
+    unused = _obj26.unused,
+    rest = _objectWithoutProperties(_obj26, ['unused']);
   call(rest);
 }`,
       },
@@ -9789,20 +9789,20 @@ var _ref, _obj;
   _ref);
 class Comp extends React.Component {
   render() {
-    const _obj25 = _objectDestructuringEmpty(this.props),
-      excluded = _obj25.excluded,
-      excludedRenamed = _obj25.excluded2,
-      used = _obj25.used,
-      usedRenamed = _obj25.used2,
-      props = _objectWithoutProperties(_obj25, ['excluded', 'excluded2', 'used', 'used2']);
+    const _obj24 = _objectDestructuringEmpty(this.props),
+      excluded = _obj24.excluded,
+      excludedRenamed = _obj24.excluded2,
+      used = _obj24.used,
+      usedRenamed = _obj24.used2,
+      props = _objectWithoutProperties(_obj24, ['excluded', 'excluded2', 'used', 'used2']);
     console.log(used, usedRenamed);
     return React.createElement('input', props);
   }
 }
 function smth(_arg) {
-  let _obj27 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
-    unused = _obj27.unused,
-    rest = _objectWithoutProperties(_obj27, ['unused']);
+  let _obj26 = _objectDestructuringEmpty(_arg),
+    unused = _obj26.unused,
+    rest = _objectWithoutProperties(_obj26, ['unused']);
   call(rest);
 }`,
       },
@@ -13116,12 +13116,12 @@ const _foo = foo(),
   { s } = _foo,
   t = _objectWithoutProperties2(_foo, ['s']);
 const _obj = _objectDestructuringEmpty(bar()),
-  _obj20 = _objectDestructuringEmpty(_obj.s),
-  q1 = _obj20.q1,
-  q2 = _objectWithoutProperties(_obj20, ['q1']),
+  _obj19 = _objectDestructuringEmpty(_obj.s),
+  q1 = _obj19.q1,
+  q2 = _objectWithoutProperties(_obj19, ['q1']),
   q3 = _objectWithoutProperties(_obj, ['s']);
 const { a } = foo(function (_arg) {
-  let _ref = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref = (0, _arg),
     { b } = _ref,
     c = _objectWithoutProperties2(_ref, _excluded);
   console.log(b, c);
@@ -13155,12 +13155,12 @@ const _foo = foo(),
   { s } = _foo,
   t = _objectWithoutProperties2(_foo, ['s']);
 const _obj = _objectDestructuringEmpty(bar()),
-  _obj20 = _objectDestructuringEmpty(_obj.s),
-  q1 = _obj20.q1,
-  q2 = _objectWithoutProperties(_obj20, ['q1']),
+  _obj19 = _objectDestructuringEmpty(_obj.s),
+  q1 = _obj19.q1,
+  q2 = _objectWithoutProperties(_obj19, ['q1']),
   q3 = _objectWithoutProperties(_obj, ['s']);
 const { a } = foo(function (_arg) {
-  let _ref = arguments.length > 0 ? arguments[0] : void 0,
+  let _ref = (0, _arg),
     { b } = _ref,
     c = _objectWithoutProperties2(_ref, _excluded);
   console.log(b, c);
@@ -13191,15 +13191,15 @@ var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProp
 const _obj = _objectDestructuringEmpty(foo()),
   s = _obj.s,
   t = _objectWithoutProperties(_obj, ['s']);
-const _obj21 = _objectDestructuringEmpty(bar()),
-  _obj22 = _objectDestructuringEmpty(_obj21.s),
-  q1 = _obj22.q1,
-  q2 = _objectWithoutProperties(_obj22, ['q1']),
-  q3 = _objectWithoutProperties(_obj21, ['s']);
+const _obj20 = _objectDestructuringEmpty(bar()),
+  _obj21 = _objectDestructuringEmpty(_obj20.s),
+  q1 = _obj21.q1,
+  q2 = _objectWithoutProperties(_obj21, ['q1']),
+  q3 = _objectWithoutProperties(_obj20, ['s']);
 const { a } = foo(function (_arg) {
-  let _obj24 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
-    b = _obj24.b,
-    c = _objectWithoutProperties(_obj24, ['b']);
+  let _obj23 = _objectDestructuringEmpty(_arg),
+    b = _obj23.b,
+    c = _objectWithoutProperties(_obj23, ['b']);
   console.log(b, c);
 });`,
       },
@@ -13228,15 +13228,15 @@ var _objectWithoutProperties = require('@babel/runtime/helpers/objectWithoutProp
 const _obj = _objectDestructuringEmpty(foo()),
   s = _obj.s,
   t = _objectWithoutProperties(_obj, ['s']);
-const _obj21 = _objectDestructuringEmpty(bar()),
-  _obj22 = _objectDestructuringEmpty(_obj21.s),
-  q1 = _obj22.q1,
-  q2 = _objectWithoutProperties(_obj22, ['q1']),
-  q3 = _objectWithoutProperties(_obj21, ['s']);
+const _obj20 = _objectDestructuringEmpty(bar()),
+  _obj21 = _objectDestructuringEmpty(_obj20.s),
+  q1 = _obj21.q1,
+  q2 = _objectWithoutProperties(_obj21, ['q1']),
+  q3 = _objectWithoutProperties(_obj20, ['s']);
 const { a } = foo(function (_arg) {
-  let _obj24 = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
-    b = _obj24.b,
-    c = _objectWithoutProperties(_obj24, ['b']);
+  let _obj23 = _objectDestructuringEmpty(_arg),
+    b = _obj23.b,
+    c = _objectWithoutProperties(_obj23, ['b']);
   console.log(b, c);
 });`,
       },
@@ -13612,7 +13612,7 @@ const get = () => {
   return 3;
 };
 const f = function (_arg) {
-  let _obj = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj = _objectDestructuringEmpty(_arg),
     _value = _obj.a,
     a = _value === void 0 ? get() : _value,
     b = _obj.b,
@@ -13648,7 +13648,7 @@ const get = () => {
   return 3;
 };
 const f = function (_arg) {
-  let _obj = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj = _objectDestructuringEmpty(_arg),
     _value = _obj.a,
     a = _value === void 0 ? get() : _value,
     b = _obj.b,
@@ -13684,7 +13684,7 @@ const get = () => {
   return 3;
 };
 const f = function (_arg) {
-  let _obj = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj = _objectDestructuringEmpty(_arg),
     _value = _obj.a,
     a = _value === void 0 ? get() : _value,
     b = _obj.b,
@@ -13720,7 +13720,7 @@ const get = () => {
   return 3;
 };
 const f = function (_arg) {
-  let _obj = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+  let _obj = _objectDestructuringEmpty(_arg),
     _value = _obj.a,
     a = _value === void 0 ? get() : _value,
     b = _obj.b,

@@ -800,6 +800,19 @@ test('destructured formals count through nested defaults and stop at a top-level
   });
 });
 
+test('a nested default can mutate arguments without replacing a later input', () => {
+  const { result } = execute(
+    `
+      function read({ x = (arguments[1] = [9]) }, [y]) {
+        return [x[0], y, arguments[1][0]];
+      }
+      globalThis.result = read({}, [2]);
+    `,
+    { transforms: { parameters: true } },
+  );
+  expect(result).toEqual([9, 2, 9]);
+});
+
 test('loose object rest alone preserves parameter counts', () => {
   const { result } = execute(
     `

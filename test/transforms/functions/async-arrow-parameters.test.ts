@@ -38,7 +38,7 @@ test('lowers every non-simple async-arrow parameter shape', async () => {
         "output": "var _asyncToGenerator = require('@babel/runtime/helpers/asyncToGenerator');
     const read = /* @__PURE__ */ (function () {
       var _ref = _asyncToGenerator(function* (_arg) {
-        let { value } = arguments.length > 0 ? arguments[0] : void 0;
+        let { value } = _arg;
         return yield value;
       });
       return function read(_x) {
@@ -51,7 +51,7 @@ test('lowers every non-simple async-arrow parameter shape', async () => {
         "output": "var _asyncToGenerator = require('@babel/runtime/helpers/asyncToGenerator');
     const read = /* @__PURE__ */ (function () {
       var _ref = _asyncToGenerator(function* (_arg) {
-        let { value: result = fallback() } = arguments.length > 0 ? arguments[0] : void 0;
+        let { value: result = fallback() } = _arg;
         return result;
       });
       return function read(_x) {
@@ -64,7 +64,7 @@ test('lowers every non-simple async-arrow parameter shape', async () => {
         "output": "var _asyncToGenerator = require('@babel/runtime/helpers/asyncToGenerator');
     const read = /* @__PURE__ */ (function () {
       var _ref = _asyncToGenerator(function* (_arg) {
-        let [first, second] = arguments.length > 0 ? arguments[0] : void 0;
+        let [first, second] = _arg;
         return first + second;
       });
       return function read(_x) {
@@ -77,7 +77,7 @@ test('lowers every non-simple async-arrow parameter shape', async () => {
         "output": "var _asyncToGenerator = require('@babel/runtime/helpers/asyncToGenerator');
     const read = /* @__PURE__ */ (function () {
       var _ref = _asyncToGenerator(function* (_arg) {
-        let [first, ...rest] = arguments.length > 0 ? arguments[0] : void 0;
+        let [first, ...rest] = _arg;
         return [first, rest];
       });
       return function read(_x) {
@@ -108,7 +108,7 @@ test('lowers every non-simple async-arrow parameter shape', async () => {
         "output": "var _asyncToGenerator = require('@babel/runtime/helpers/asyncToGenerator');
     const read = /* @__PURE__ */ (function () {
       var _ref = _asyncToGenerator(function* (first, _arg) {
-        let { second } = arguments.length > 1 ? arguments[1] : void 0;
+        let { second } = _arg;
         let third = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : 3;
         for (var _len = arguments.length, rest = [], _key = 3; _key < _len; _key++) {
           rest[_key - 3] = arguments[_key];
@@ -125,7 +125,7 @@ test('lowers every non-simple async-arrow parameter shape', async () => {
         "output": "var _asyncToGenerator = require('@babel/runtime/helpers/asyncToGenerator');
     const read = /* @__PURE__ */ (function () {
       var _ref = _asyncToGenerator(function* (_arg) {
-        let { value } = arguments.length > 0 ? arguments[0] : void 0;
+        let { value } = _arg;
         const next = value + 1;
         return next;
       });
@@ -250,7 +250,7 @@ test('handles controls outside non-simple async arrows', async () => {
       {
         "name": "synchronous arrow",
         "output": "const read = function (_arg) {
-      let { value } = arguments.length > 0 ? arguments[0] : void 0;
+      let { value } = _arg;
       return value;
     };",
       },
@@ -262,7 +262,7 @@ test('handles controls outside non-simple async arrows', async () => {
     }
     function _read() {
       _read = _asyncToGenerator(function* (_arg) {
-        let { value } = arguments.length > 0 ? arguments[0] : void 0;
+        let { value } = _arg;
         return value;
       });
       return _read.apply(this, arguments);
@@ -273,7 +273,7 @@ test('handles controls outside non-simple async arrows', async () => {
         "output": "var _asyncToGenerator = require('@babel/runtime/helpers/asyncToGenerator');
     const read = /* @__PURE__ */ (function () {
       var _ref = _asyncToGenerator(function* (_arg) {
-        let { value } = arguments.length > 0 ? arguments[0] : void 0;
+        let { value } = _arg;
         return value;
       });
       return function read(_x) {
@@ -286,9 +286,8 @@ test('handles controls outside non-simple async arrows', async () => {
         "output": "var _asyncToGenerator = require('@babel/runtime/helpers/asyncToGenerator');
     class Reader {
       read(_arg) {
-        var _arguments = arguments;
         return _asyncToGenerator(function* () {
-          let { value } = _arguments.length > 0 ? _arguments[0] : void 0;
+          let { value } = _arg;
           return value;
         })();
       }
@@ -299,9 +298,8 @@ test('handles controls outside non-simple async arrows', async () => {
         "output": "var _asyncToGenerator = require('@babel/runtime/helpers/asyncToGenerator');
     const reader = {
       read(_arg) {
-        var _arguments = arguments;
         return _asyncToGenerator(function* () {
-          let { value } = _arguments.length > 0 ? _arguments[0] : void 0;
+          let { value } = _arg;
           return value;
         })();
       },
@@ -340,7 +338,7 @@ test('lowers TypeScript and Flow annotations around async-arrow parameters', asy
         "output": "var _asyncToGenerator = require('@babel/runtime/helpers/asyncToGenerator');
     const read = /* @__PURE__ */ (function () {
       var _ref = _asyncToGenerator(function* (_arg) {
-        let { value } = arguments.length > 0 ? arguments[0] : void 0;
+        let { value } = _arg;
         return yield value;
       });
       return function read(_x) {
@@ -354,7 +352,7 @@ test('lowers TypeScript and Flow annotations around async-arrow parameters', asy
     // @flow
     const read = /* @__PURE__ */ (function () {
       var _ref = _asyncToGenerator(function* (_arg) {
-        let { value } = arguments.length > 0 ? arguments[0] : void 0;
+        let { value } = _arg;
         return yield value;
       });
       return function read(_x) {
