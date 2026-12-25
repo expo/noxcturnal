@@ -168,3 +168,57 @@ test('rebinding ordered visitor slots preserves alias intersections and evicts o
   compileNestedVisitor([references(['other'], [])], owner);
   expect(compileNestedVisitor(group(['again']), owner).capabilities).not.toBe(first.capabilities);
 });
+
+test('alternating predicates in one session agree with independently packed deliveries', () => {
+  const dispatch = events.dispatchRoutedEvents;
+  const run = (packed: boolean) => {
+    const visits: string[] = [];
+    const modes: string[] = [];
+    const spy = vi
+      .spyOn(events, 'dispatchRoutedEvents')
+      .mockImplementation((batch, handlers, onEvent) => {
+        if (packed) {
+          batch.replay = undefined;
+          batch.recordReplay = false;
+          batch.staticProjection = false;
+        }
+        modes.push(batch.replay ? 'replay' : batch.recordReplay ? 'record' : 'packed');
+        dispatch(batch, handlers, onEvent);
+      });
+    try {
+      const phases = ['a', 'a', 'b', 'b', 'a', 'a'].map((name, i) => ({
+        name: 'read' + i,
+        plugins: [
+          defineNativePlugin({
+            name: 'plugin' + i,
+            visitors: [
+              defineVisitor(
+                { route: 'Identifier', where: { name: { oneOf: [name] } } },
+                { fields: ['name', 'read'] },
+                {
+                  enter(p) {
+                    visits.push(i + '+' + p.node.name + ':' + p.node.read);
+                  },
+                  exit(p) {
+                    visits.push(i + '-' + p.node.name);
+                  },
+                },
+              ),
+            ],
+          }),
+        ],
+      }));
+      const result = transform('a;b;'.repeat(40), 'input.js', defineNativePipeline({ phases }));
+      expect(result.status).toBe('complete');
+      expect(visits).toHaveLength(480);
+      return { result, visits, modes };
+    } finally {
+      spy.mockRestore();
+    }
+  };
+  const packed = run(true);
+  const replay = run(false);
+  expect(replay.modes).toContain('replay');
+  expect(replay.result).toEqual(packed.result);
+  expect(replay.visits).toEqual(packed.visits);
+});
