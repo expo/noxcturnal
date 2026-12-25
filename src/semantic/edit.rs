@@ -220,6 +220,122 @@ pub(crate) fn read(
     id.reference_id.set(Some(rid));
 }
 
+/// A braced, synchronous for-of body becomes a sibling arrow. Its child
+/// scopes and all uses except the captured header keep their original IDs.
+/// The generated dispatch block is the only additional lexical environment.
+pub(crate) fn move_capture(
+    graph: &mut Scoping,
+    old_body: ScopeId,
+    statement: &oxc_ast::ast::Statement<'_>,
+    helpers: &[oxc_ast::ast::Statement<'_>],
+) {
+    use oxc_ast::ast::{
+        ArrowFunctionBody, AssignmentTarget, Expression, ForStatementLeft, IdentifierReference,
+        Statement, VariableDeclarationKind,
+    };
+    use oxc_ast_visit::Visit;
+    use oxc_syntax::reference::{Reference, ReferenceFlags};
+    let Statement::ForOfStatement(loop_) = statement else {
+        unreachable!()
+    };
+    let ForStatementLeft::VariableDeclaration(header) = &loop_.left else {
+        unreachable!()
+    };
+    let symbol = header.declarations[0]
+        .id
+        .get_binding_identifier()
+        .unwrap()
+        .symbol_id
+        .get()
+        .unwrap();
+    let loop_scope = loop_.scope_id.get().unwrap();
+    let parent = graph.scope_parent_id(loop_scope).unwrap();
+    let [
+        Statement::VariableDeclaration(result),
+        Statement::VariableDeclaration(helper),
+    ] = helpers
+    else {
+        unreachable!()
+    };
+    for decl in [result, helper] {
+        declare_temp(
+            graph,
+            decl.declarations[0].id.get_binding_identifier().unwrap(),
+            parent,
+            VariableDeclarationKind::Var,
+        );
+    }
+    let Some(Expression::ArrowFunctionExpression(arrow)) = &helper.declarations[0].init else {
+        unreachable!()
+    };
+    let flags = graph.get_new_scope_flags(ScopeFlags::Function | ScopeFlags::Arrow, parent);
+    graph.set_scope_parent_id(old_body, Some(parent));
+    *graph.scope_flags_mut(old_body) = flags;
+    arrow.scope_id.set(Some(old_body));
+    let param = arrow.params.items[0]
+        .pattern
+        .get_binding_identifier()
+        .unwrap();
+    let shadow = graph.create_symbol(
+        param.span,
+        param.name,
+        SymbolFlags::FunctionScopedVariable,
+        old_body,
+        NodeId::DUMMY,
+    );
+    graph.add_binding(old_body, param.name, shadow);
+    param.symbol_id.set(Some(shadow));
+    // All old uses belong to the extracted body. Remove the first edge so
+    // removal is linear, then restore the original reverse-edge order.
+    let refs = graph.get_resolved_reference_ids(symbol).to_vec();
+    while let Some(&id) = graph.get_resolved_reference_ids(symbol).first() {
+        graph.delete_resolved_reference(symbol, id);
+    }
+    for id in refs {
+        graph.get_reference_mut(id).set_symbol_id(shadow);
+        graph.add_resolved_reference(shadow, id);
+    }
+    struct Generated<'g> {
+        graph: &'g mut Scoping,
+        scope: ScopeId,
+    }
+    impl<'a> Visit<'a> for Generated<'_> {
+        fn visit_identifier_reference(&mut self, id: &IdentifierReference<'a>) {
+            let sym = self.graph.find_binding(self.scope, id.name).unwrap();
+            read(self.graph, id, self.scope, Some(sym));
+        }
+        fn visit_assignment_target(&mut self, target: &AssignmentTarget<'a>) {
+            let AssignmentTarget::AssignmentTargetIdentifier(id) = target else {
+                unreachable!()
+            };
+            let sym = self.graph.find_binding(self.scope, id.name).unwrap();
+            let mut reference = Reference::new(NodeId::DUMMY, self.scope, ReferenceFlags::Write);
+            reference.set_symbol_id(sym);
+            let rid = self.graph.create_reference(reference);
+            self.graph.add_resolved_reference(sym, rid);
+            id.reference_id.set(Some(rid));
+        }
+    }
+    let ArrowFunctionBody::FunctionBody(body) = &arrow.body else {
+        unreachable!()
+    };
+    Generated {
+        graph,
+        scope: old_body,
+    }
+    .visit_statement(body.statements.last().unwrap());
+    let Statement::BlockStatement(dispatch) = &loop_.body else {
+        unreachable!()
+    };
+    let scope = graph.add_scope(
+        Some(loop_scope),
+        NodeId::DUMMY,
+        graph.get_new_scope_flags(ScopeFlags::empty(), loop_scope),
+    );
+    dispatch.scope_id.set(Some(scope));
+    Generated { graph, scope }.visit_statements(&dispatch.body);
+}
+
 /// Insert a binding-free block between a loop and its existing braced
 /// body. The subtree moves as a unit. All free names continue to resolve.
 pub(crate) fn wrap_block(

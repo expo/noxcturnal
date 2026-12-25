@@ -122,18 +122,102 @@ pub(super) fn prepare_captured_loop_ast(
     })
 }
 
+impl CapturedLoopAstPlan {
+    /// With no later indexed consumers we can plan lexical hoisting on
+    /// the old tree if only the loop headers are lexical and no names move.
+    pub(super) fn flat_headers(&self, semantic: &Semantic<'_>) -> Option<BlockScopingPlan> {
+        use oxc_ast::ast::ForStatementLeft;
+        let graph = semantic.scoping();
+        let nodes = semantic.nodes();
+        if semantic.has_with_statement()
+            || graph.root_scope_flags().contains_direct_eval()
+            || semantic.source_type().is_typescript()
+        {
+            return None;
+        }
+        for (&id, items) in &self.roots {
+            let [item] = items.as_slice() else {
+                return None;
+            };
+            if id != item.loop_id
+                || item.nested_capture
+                || item.has_await
+                || item.has_yield
+                || item.header.is_some()
+                || item.bindings.len() != 1
+                || item.bindings[0].protect_writes
+                || !matches!(
+                    nodes.parent_kind(id),
+                    AstKind::Program(_) | AstKind::FunctionBody(_)
+                )
+            {
+                return None;
+            }
+            let AstKind::ForOfStatement(stmt) = nodes.kind(id) else {
+                return None;
+            };
+            let ForStatementLeft::VariableDeclaration(decl) = &stmt.left else {
+                return None;
+            };
+            let Statement::BlockStatement(body) = &stmt.body else {
+                return None;
+            };
+            if stmt.r#await
+                || !matches!(
+                    decl.kind,
+                    VariableDeclarationKind::Let | VariableDeclarationKind::Const
+                )
+                || !body
+                    .body
+                    .iter()
+                    .all(|s| matches!(s, Statement::ExpressionStatement(_)))
+            {
+                return None;
+            }
+            let binding = decl
+                .declarations
+                .first()?
+                .id
+                .get_binding_identifier()?
+                .symbol_id
+                .get()?;
+            let scope = body.scope_id.get()?;
+            if graph.scope_parent_id(scope) != stmt.scope_id.get()
+                || !graph.get_bindings(scope).is_empty()
+                || graph.get_resolved_references(binding).any(|r| {
+                    r.scope_id() != scope && !graph.scope_is_descendant_of(r.scope_id(), scope)
+                })
+            {
+                return None;
+            }
+        }
+        let plan = plan_lexicals(semantic, std::iter::empty()).ok()?;
+        (plan.lexical_bindings.len() == self.roots.len()
+            && plan.binding_renames.is_empty()
+            && !plan.has_read_only_writes())
+        .then_some(plan)
+    }
+}
+
 pub(super) fn run_captured_loop_ast<'a>(
     allocator: &'a Allocator,
     program: &mut Program<'a>,
     plan: CapturedLoopAstPlan,
     analysis: &mut Analysis,
+    graph: Option<&mut Scoping>,
 ) -> Result<(), &'static str> {
     if !analysis.accepts(plan.stamp) {
         return Err("stale-capture-plan");
     }
     #[cfg(feature = "semantic_trace")]
     let _timing = crate::semantic::analysis::Timing::start("capture-apply");
+    let effect = if graph.is_some() {
+        Effect::Updated
+    } else {
+        Effect::Invalidated
+    };
     let mut pass = CapturedLoopAstLowerer {
+        graph,
         allocator,
         roots: plan.roots,
         changed: false,
@@ -149,26 +233,39 @@ pub(super) fn run_captured_loop_ast<'a>(
     if !pass.changed {
         return Err("captured-loop-ast-target-missing");
     }
-    analysis.change(Change::Captures, Effect::Invalidated);
+    analysis.change(Change::Captures, effect);
     Ok(())
 }
 
-struct CapturedLoopAstLowerer<'a> {
+struct CapturedLoopAstLowerer<'a, 'g> {
+    graph: Option<&'g mut Scoping>,
     allocator: &'a Allocator,
     roots: FxHashMap<NodeId, Vec<CapturedLoopMutation>>,
     changed: bool,
     error: Option<&'static str>,
 }
 
-impl<'a> CapturedLoopAstLowerer<'a> {
+impl<'a> CapturedLoopAstLowerer<'a, '_> {
     fn lower_root(&mut self, root: &mut Statement<'a>) -> Option<ArenaVec<'a, Statement<'a>>> {
         let mut mutations = self.roots.remove(&root.node_id())?;
         mutations.sort_unstable_by_key(|mutation| std::cmp::Reverse(mutation.loop_id.index()));
         let mut helpers = ArenaVec::new_in(&self.allocator);
         for mutation in mutations {
+            let old_body = self.graph.as_ref().map(|_| {
+                let Statement::ForOfStatement(stmt) = root else {
+                    unreachable!()
+                };
+                let Statement::BlockStatement(body) = &stmt.body else {
+                    unreachable!()
+                };
+                body.scope_id.get().unwrap()
+            });
             let nested = mutation.nested_capture;
             match mutate_captured_loop(self.allocator, root, mutation) {
                 Ok(mut generated) => {
+                    if let (Some(graph), Some(body)) = (self.graph.as_deref_mut(), old_body) {
+                        crate::semantic::edit::move_capture(graph, body, root, &generated);
+                    }
                     // Descend only after moving the original body. Otherwise the
                     // outer extraction would hoist the inner helper declarations.
                     if nested {
@@ -187,7 +284,7 @@ impl<'a> CapturedLoopAstLowerer<'a> {
     }
 }
 
-impl<'a> VisitMut<'a> for CapturedLoopAstLowerer<'a> {
+impl<'a> VisitMut<'a> for CapturedLoopAstLowerer<'a, '_> {
     fn visit_statements(&mut self, statements: &mut ArenaVec<'a, Statement<'a>>) {
         let mut index = 0;
         while index < statements.len() {
@@ -2606,7 +2703,7 @@ impl BlockScopingPlan {
         !self.const_write_expressions.is_empty()
     }
 
-    fn update_scoping(&self, graph: &mut Scoping) -> crate::semantic::edit::Effect {
+    pub(super) fn update_scoping(&self, graph: &mut Scoping) -> crate::semantic::edit::Effect {
         use crate::semantic::edit::{Effect, lower_lexicals};
         if self.lexical_bindings.is_empty() && self.binding_renames.is_empty() {
             return Effect::Preserved;
@@ -3192,6 +3289,70 @@ mod tests {
     }
 
     #[test]
+    fn captured_headers_match_fresh_resolution() {
+        use crate::semantic::{analysis::Build, edit::snapshot};
+        for source in [
+            "for(let x of xs){save(()=>x); x++; use(x)}",
+            "function f(xs){for(const x of xs){save(()=>x)}}",
+            "function f(xs){for(let x of xs){save(()=>x,()=>x)} for(let y of xs){save(()=>y)}}",
+            "for(let x of xs){save(()=>x, (x)=>x, ()=>external)}",
+        ] {
+            let allocator = Allocator::default();
+            let mut parsed = Parser::new(&allocator, source, SourceType::mjs()).parse();
+            let mut analysis = Analysis::default();
+            let built = analysis.build(Build::Captures, &parsed.program);
+            let plan = prepare_captured_loop_ast(&mut analysis, &built.semantic).unwrap();
+            let block = plan.flat_headers(&built.semantic).expect(source);
+            let mut graph = built.semantic.into_scoping();
+            run_captured_loop_ast(
+                &allocator,
+                &mut parsed.program,
+                plan,
+                &mut analysis,
+                Some(&mut graph),
+            )
+            .unwrap();
+            assert_eq!(block.update_scoping(&mut graph), Effect::Updated);
+            run(&allocator, &mut parsed.program, block, true);
+            let actual = snapshot(&parsed.program, &graph);
+            let rebuilt = SemanticBuilder::new()
+                .with_build_nodes(true)
+                .build(&parsed.program);
+            assert!(rebuilt.diagnostics.is_empty());
+            assert_eq!(
+                actual,
+                snapshot(&parsed.program, rebuilt.semantic.scoping()),
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn stale_capture_plans_are_rejected_before_moving_a_body() {
+        use crate::semantic::analysis::Build;
+        let allocator = Allocator::default();
+        let mut parsed = Parser::new(
+            &allocator,
+            "for(let x of xs){save(()=>x)}",
+            SourceType::mjs(),
+        )
+        .parse();
+        let mut analysis = Analysis::default();
+        let built = analysis.build(Build::Captures, &parsed.program);
+        let plan = prepare_captured_loop_ast(&mut analysis, &built.semantic).unwrap();
+        drop(built);
+        drop(analysis.build(Build::Captures, &parsed.program));
+        assert_eq!(
+            run_captured_loop_ast(&allocator, &mut parsed.program, plan, &mut analysis, None),
+            Err("stale-capture-plan")
+        );
+        assert!(matches!(
+            parsed.program.body.as_slice(),
+            [Statement::ForOfStatement(_)]
+        ));
+    }
+
+    #[test]
     fn nested_capture_plans_respect_movement_and_reject_dependent_bodies() {
         for (body, expected) in [
             ("save(()=>[x,y])", 2),
@@ -3232,7 +3393,7 @@ mod tests {
                     };
                 assert_eq!(plan.roots.len(), count, "{body}");
                 drop(semantic);
-                run_captured_loop_ast(&allocator, &mut parsed.program, plan, &mut analysis)
+                run_captured_loop_ast(&allocator, &mut parsed.program, plan, &mut analysis, None)
                     .unwrap();
                 let code = oxc_codegen::Codegen::new().build(&parsed.program).code;
                 assert_eq!(code.matches("var _loopResult").count(), count, "{code}");
@@ -3261,7 +3422,7 @@ mod tests {
         assert_eq!(mutation.continues.len(), 1);
         assert!(mutation.breaks.is_empty());
         drop(semantic);
-        run_captured_loop_ast(&allocator, &mut parsed.program, plan, &mut analysis).unwrap();
+        run_captured_loop_ast(&allocator, &mut parsed.program, plan, &mut analysis, None).unwrap();
         let code = oxc_codegen::Codegen::new().build(&parsed.program).code;
         assert!(code.contains("return 9;"), "{code}");
         assert!(code.contains("break;"), "{code}");

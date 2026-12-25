@@ -965,13 +965,22 @@ fn transform_with_function_map(
         if !semantic.diagnostics.is_empty() {
             return Ok(fatal("arguments-capture-semantic-error", semantic.diagnostics));
         }
+        let mut flat_captures = None;
         if options.block_scoping == Some(true) && delayed_heads.is_none() {
             loop {
                 let Some(plan) = block_scoping::prepare_captured_loop_ast(&mut analysis, &semantic.semantic) else {
                     break;
                 };
+                if !requires_pipeline_beyond_block_scoping(&options)
+                    && !ReferencePath::RebuildBindings.selected()
+                    && structural_custom_helper_requests.is_empty()
+                    && let Some(block) = plan.flat_headers(&semantic.semantic)
+                {
+                    flat_captures = Some((plan,block));
+                    break;
+                }
                 drop(semantic);
-                if let Err(reason) = block_scoping::run_captured_loop_ast(allocator, &mut program, plan, &mut analysis) {
+                if let Err(reason) = block_scoping::run_captured_loop_ast(allocator, &mut program, plan, &mut analysis, None) {
                     return Ok(fatal(reason, [] as [String; 0]));
                 }
                 semantic = rebuild(&mut analysis, Build::Captures, &program);
@@ -1108,7 +1117,7 @@ fn transform_with_function_map(
         } else {
             None
         };
-        let mut block_plan = if had_block_scoping_syntax
+        let mut block_plan = if flat_captures.is_none() && had_block_scoping_syntax
             && !had_classes_ast_syntax
             && !parameters_pending
             && !loops_pending
@@ -1136,6 +1145,15 @@ fn transform_with_function_map(
             && !ReferencePath::RebuildBindings.selected()
             && parameters_ast_plan.as_ref().is_some_and(|plan| plan.editable(&semantic.semantic));
         let mut scoping = semantic.semantic.into_scoping();
+        if let Some((plan, block)) = flat_captures {
+            if let Err(reason) = block_scoping::run_captured_loop_ast(
+                allocator, &mut program, plan, &mut analysis, Some(&mut scoping),
+            ) {
+                return Ok(fatal(reason, [] as [String; 0]));
+            }
+            let effect = block.update_scoping(&mut scoping);
+            block_plan = Some((block,effect));
+        }
         if let Some((stamp, plan, reads)) = delayed_heads {
             assert!(analysis.accepts(stamp), "loop guards outlived their planning graph");
             plan.apply_direct(allocator, &mut program, &mut scoping, reads);
@@ -1357,7 +1375,7 @@ fn transform_with_function_map(
                         break semantic;
                     };
                     drop(semantic);
-                    if let Err(reason) = block_scoping::run_captured_loop_ast(allocator, &mut program, captured, &mut analysis) {
+                    if let Err(reason) = block_scoping::run_captured_loop_ast(allocator, &mut program, captured, &mut analysis, None) {
                         return Ok(fatal(reason, [] as [String; 0]));
                     }
                 };
@@ -4041,6 +4059,44 @@ mod tests {
                 refresh,
                 "{source}"
             );
+        }
+    }
+
+    #[test]
+    fn capture_helpers_preserve_bindings_until_indexed_work_is_required() {
+        use crate::semantic::analysis::{EDITS, TRACE};
+        for (source, rebuild) in [
+            ("for(let x of xs){save(()=>x)}", false),
+            ("for(const x of xs){save(()=>x)}", false),
+            ("for(let x of xs)save(()=>x)", true),
+            ("for(let x of xs){save(()=>x);break}", true),
+            ("for(let x of xs){save(()=>x);eval('x')}", true),
+            ("let x=1;for(let x of xs){save(()=>x)}", true),
+        ] {
+            TRACE.with_borrow_mut(Vec::clear);
+            EDITS.with_borrow_mut(Vec::clear);
+            let result = transform(
+                source.into(),
+                "input.js".into(),
+                NativePreflightOptions {
+                    block_scoping: Some(true),
+                    dead_code_elimination: Some(true),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            assert_eq!(result.status, "complete", "{source}");
+            let expected = rebuild || force_semantic_rebuild();
+            let builds = TRACE.take();
+            assert_eq!(
+                builds.iter().any(|e| e.0 == Build::Captures),
+                expected,
+                "{source} {builds:?}"
+            );
+            if !expected {
+                assert!(EDITS.take().contains(&(Change::Captures, Effect::Updated)));
+                assert!(!builds.iter().any(|e| e.0 == Build::Dce));
+            }
         }
     }
 
