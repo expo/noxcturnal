@@ -1,6 +1,5 @@
 use oxc_allocator::{Address, GetAddress, GetAllocator};
 use oxc_ast::builder::GetAstBuilder;
-use oxc_ecmascript::IsSimpleParameterList;
 use std::collections::VecDeque;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -575,15 +574,33 @@ fn transform_with_function_map(
                 ));
                 #[cfg(feature = "semantic_trace")]
                 let stage = crate::semantic::analysis::Timing::start("language-transform");
-                let transformed =
+                // Selection already visited this exact tree. Even when erasure is
+                // unnecessary, keep validation, strictness and both mapping boundaries.
+                let plain = !has_decorators
+                    && !ReferencePath::Materialize.selected()
+                    && owner
+                        .structural
+                        .get()
+                        .is_some_and(|facts| facts.plain_language);
+                #[cfg(feature = "semantic_trace")]
+                eprintln!("language selection_plain={plain}");
+                let scoping = built.semantic.into_scoping();
+                let transformed = (!plain).then(|| {
                     Transformer::new(language_allocator, Path::new(&filename), &language_options)
                         .with_jsx_directives(directives.clone())
-                        .build_with_scoping(built.semantic.into_scoping(), &mut program);
+                        .build_with_scoping(scoping, &mut program)
+                });
                 #[cfg(feature = "semantic_trace")]
                 drop(stage);
-                if transformed.diagnostics.is_empty() {
+                if transformed
+                    .as_ref()
+                    .is_none_or(|pass| pass.diagnostics.is_empty())
+                {
                     jsx_directives = directives;
                     if has_decorators {
+                        let transformed = transformed
+                            .as_ref()
+                            .expect("decorators require the language pass");
                         #[expect(deprecated)]
                         let decorate = transformed
                             .helpers_used
@@ -643,7 +660,7 @@ fn transform_with_function_map(
                     if !has_decorators
                         && !ReferencePath::Materialize.selected()
                         && layer.names.is_empty()
-                        && can_keep_language_tree(&program, &options)
+                        && can_keep_language_tree(&program, &options, plain)
                         && let Some((compact_code, output)) = finish_language(
                             &program,
                             &filename,
@@ -673,7 +690,10 @@ fn transform_with_function_map(
                     #[expect(deprecated)]
                     {
                         debug_assert!(
-                            has_decorators || transformed.helpers_used.is_empty(),
+                            has_decorators
+                                || transformed
+                                    .as_ref()
+                                    .is_none_or(|pass| pass.helpers_used.is_empty()),
                             "only the decorator prepass may request language helpers"
                         );
                     }
@@ -2051,7 +2071,11 @@ fn finish_language(
 // Only retain erased trees whose emitted tokens keep original provenance.
 // Source-sensitive transforms and syntax synthesized by the language pass
 // still require the normalization boundary and its intermediate name table.
-fn can_keep_language_tree(program: &Program<'_>, options: &NativePreflightOptions) -> bool {
+fn can_keep_language_tree(
+    program: &Program<'_>,
+    options: &NativePreflightOptions,
+    plain: bool,
+) -> bool {
     if options.typescript.as_deref() != Some("strip")
         || options.react_compiler == Some(true)
         || options.react_refresh == Some(true)
@@ -2073,6 +2097,9 @@ fn can_keep_language_tree(program: &Program<'_>, options: &NativePreflightOption
     {
         return false;
     }
+    if plain {
+        return true;
+    }
     struct Simple(bool);
     impl<'a> Visit<'a> for Simple {
         // Once a statement rules out direct emission the rest of its
@@ -2091,41 +2118,7 @@ fn can_keep_language_tree(program: &Program<'_>, options: &NativePreflightOption
             }
         }
         fn enter_node(&mut self, kind: AstKind<'a>) {
-            // The eraser can synthesize an empty export to keep module status.
-            // Parameter defaults live on FormalParameter, even for a plain identifier.
-            if matches!(kind, AstKind::ExportNamedDeclaration(d) if d.specifiers.is_empty())
-                || matches!(kind, AstKind::FormalParameters(params) if !params.is_simple_parameter_list())
-            {
-                self.0 = false;
-            }
-            self.0 &= matches!(
-                kind,
-                AstKind::Program(_)
-                    | AstKind::Directive(_)
-                    | AstKind::ExportNamedDeclaration(_)
-                    | AstKind::ExportDefaultDeclaration(_)
-                    | AstKind::VariableDeclaration(_)
-                    | AstKind::VariableDeclarator(_)
-                    | AstKind::Function(_)
-                    | AstKind::FunctionBody(_)
-                    | AstKind::FormalParameters(_)
-                    | AstKind::FormalParameter(_)
-                    | AstKind::BindingIdentifier(_)
-                    | AstKind::ReturnStatement(_)
-                    | AstKind::BinaryExpression(_)
-                    | AstKind::LogicalExpression(_)
-                    | AstKind::UnaryExpression(_)
-                    | AstKind::ConditionalExpression(_)
-                    | AstKind::ExpressionStatement(_)
-                    | AstKind::CallExpression(_)
-                    | AstKind::IdentifierReference(_)
-                    | AstKind::StaticMemberExpression(_)
-                    | AstKind::IdentifierName(_)
-                    | AstKind::NumericLiteral(_)
-                    | AstKind::BooleanLiteral(_)
-                    | AstKind::StringLiteral(_)
-                    | AstKind::NullLiteral(_)
-            );
+            self.0 &= crate::syntax::parsed::simple_language_node(kind);
         }
     }
     let mut simple = Simple(true);

@@ -8,10 +8,50 @@ use self_cell::self_cell;
 /// Direct parses have no summary and follow normal preflight planning.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct StructuralSyntax {
+    pub(crate) plain_language: bool,
     pub(crate) lexical: bool,
     pub(crate) parameters: bool,
     pub(crate) iteration: bool,
     pub(crate) patterns: bool,
+}
+
+/// Positive proof shared by selection and post-erasure emission. Some TS
+/// modifiers have no child node. Empty exports can be synthesized by the
+/// eraser, and default initializers live on the formal itself.
+pub(crate) fn simple_language_node(kind: AstKind<'_>) -> bool {
+    use oxc_ecmascript::IsSimpleParameterList;
+    match kind {
+        AstKind::ExportNamedDeclaration(d) => !d.specifiers.is_empty() && d.export_kind.is_value(),
+        AstKind::VariableDeclaration(d) => !d.declare,
+        AstKind::VariableDeclarator(d) => !d.definite,
+        AstKind::Function(f) => !f.declare && f.body.is_some() && f.this_param.is_none(),
+        AstKind::FormalParameters(p) => p.is_simple_parameter_list(),
+        AstKind::FormalParameter(p) => {
+            !p.optional && p.accessibility.is_none() && !p.readonly && !p.r#override
+        }
+        _ => matches!(
+            kind,
+            AstKind::Program(_)
+                | AstKind::Directive(_)
+                | AstKind::ExportDefaultDeclaration(_)
+                | AstKind::FunctionBody(_)
+                | AstKind::BindingIdentifier(_)
+                | AstKind::ReturnStatement(_)
+                | AstKind::BinaryExpression(_)
+                | AstKind::LogicalExpression(_)
+                | AstKind::UnaryExpression(_)
+                | AstKind::ConditionalExpression(_)
+                | AstKind::ExpressionStatement(_)
+                | AstKind::CallExpression(_)
+                | AstKind::IdentifierReference(_)
+                | AstKind::StaticMemberExpression(_)
+                | AstKind::IdentifierName(_)
+                | AstKind::NumericLiteral(_)
+                | AstKind::BooleanLiteral(_)
+                | AstKind::StringLiteral(_)
+                | AstKind::NullLiteral(_)
+        ),
+    }
 }
 
 pub(crate) fn is_destructuring(kind: AstKind<'_>) -> bool {

@@ -36,6 +36,9 @@ impl<'a> Visit<'a> for SyntaxFacts {
         self.types[ast_kind_protocol_id(kind) as usize] = true;
         self.nodes += 1;
         self.stats.node(kind);
+        if self.structural.plain_language {
+            self.structural.plain_language = crate::syntax::parsed::simple_language_node(kind);
+        }
         match kind {
             AstKind::VariableDeclaration(decl) => {
                 self.structural.lexical |= decl.kind.is_lexical();
@@ -129,7 +132,14 @@ impl NativeParsedSource {
         let _operation = crate::semantic::analysis::Timing::start("selection");
         let mut facts = SyntaxFacts {
             types: [false; NODE_TYPE_COUNT + 1],
-            structural: StructuralSyntax::default(),
+            structural: StructuralSyntax {
+                plain_language: parsed
+                    .borrow_dependent()
+                    .program
+                    .source_type
+                    .is_typescript(),
+                ..Default::default()
+            },
             async_function: false,
             generator_function: false,
             stats: Default::default(),
@@ -268,6 +278,41 @@ mod tests {
             .unwrap()
             .syntax_facts()
             .unwrap()
+    }
+
+    #[test]
+    fn selection_proves_plain_language_only_for_unmodified_syntax() {
+        for (source, plain) in [
+            ("function f(x) { return x + 1 }", true),
+            ("export default function f(x) {return x}", true),
+            ("function f(x?) {}", false),
+            ("function f(x = 0) {}", false),
+            ("function f(this: Foo) {}", false),
+            ("declare const x: number;", false),
+            ("let x!: number;", false),
+            ("function f<T>() {}", false),
+            ("export type A = string;", false),
+            ("import type { T } from 't';", false),
+            ("export {};", false),
+            ("@dec class C {}", false),
+            ("const x = f<string>();", false),
+        ] {
+            let parsed = NativeParsedSource::new(source.into(), "fixture.ts".into(), None).unwrap();
+            parsed.syntax_facts().unwrap();
+            assert_eq!(
+                parsed
+                    .parsed
+                    .as_ref()
+                    .unwrap()
+                    .borrow_owner()
+                    .structural
+                    .get()
+                    .unwrap()
+                    .plain_language,
+                plain,
+                "{source}"
+            );
+        }
     }
 
     #[test]
