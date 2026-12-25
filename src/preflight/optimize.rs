@@ -248,19 +248,18 @@ impl<'a, const FOLDING: bool, const DEAD_CODE: bool> VisitMut<'a>
                     self.failed.insert(address);
                 } else if let Some(value) = evaluate_expression(expression) {
                     if let Some(literal) = self.literal(span, value) {
-                        // Only discard literals and parentheses without refreshing
-                        // DCE. A type wrapper can own references even when its
-                        // runtime value is primitive (e.g. 1 as typeof dead).
-                        self.invalidated |= !match expression {
-                            Expression::UnaryExpression(unary) => {
-                                unary.argument.without_parentheses().is_literal()
-                            }
-                            Expression::BinaryExpression(binary) => {
-                                binary.left.without_parentheses().is_literal()
-                                    && binary.right.without_parentheses().is_literal()
-                            }
-                            _ => false,
-                        };
+                        if DEAD_CODE && !self.invalidated {
+                            self.invalidated = !match expression {
+                                Expression::UnaryExpression(unary) => {
+                                    fold_operand_preserves_scoping(&unary.argument)
+                                }
+                                Expression::BinaryExpression(binary) => {
+                                    fold_operand_preserves_scoping(&binary.left)
+                                        && fold_operand_preserves_scoping(&binary.right)
+                                }
+                                _ => false,
+                            };
+                        }
                         *expression = literal;
                     }
                 } else {
@@ -545,6 +544,44 @@ impl<'a> Visit<'a> for HoistedBindingCollector<'_, 'a> {
     }
 
     fn visit_class(&mut self, _class: &Class<'a>) {}
+}
+
+/// A literal's runtime value alone cannot prove the discarded syntax has
+/// no semantic edges. In particular, `1 as typeof dead` references `dead`.
+fn fold_operand_preserves_scoping(mut operand: &Expression<'_>) -> bool {
+    struct TypeFacts(bool);
+    impl<'a> Visit<'a> for TypeFacts {
+        fn enter_scope(&mut self, _: ScopeFlags, _: &Cell<Option<ScopeId>>) {
+            self.0 = true;
+        }
+        fn visit_identifier_reference(&mut self, _: &IdentifierReference<'a>) {
+            self.0 = true;
+        }
+        fn visit_binding_identifier(&mut self, _: &BindingIdentifier<'a>) {
+            self.0 = true;
+        }
+    }
+
+    loop {
+        let (inner, annotation) = match operand.without_parentheses() {
+            Expression::TSNonNullExpression(assertion) => {
+                operand = &assertion.expression;
+                continue;
+            }
+            Expression::TSAsExpression(a) => (&a.expression, &a.type_annotation),
+            Expression::TSSatisfiesExpression(a) => (&a.expression, &a.type_annotation),
+            Expression::TSTypeAssertion(a) => (&a.expression, &a.type_annotation),
+            other => return other.is_literal(),
+        };
+        if !annotation.is_keyword() {
+            let mut facts = TypeFacts(false);
+            facts.visit_ts_type(annotation);
+            if facts.0 {
+                return false;
+            }
+        }
+        operand = inner;
+    }
 }
 
 fn expression_has_failed_operand(expression: &Expression<'_>, failed: &FxHashSet<Address>) -> bool {

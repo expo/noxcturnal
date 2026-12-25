@@ -99,13 +99,22 @@ const cases = [
   ),
   ['no fold', functions('(a){return a+2}'), optimize],
   ['active fold', functions('(){return 1+2}'), optimize],
+  ...['1!', '1 as number', '1 as typeof dead'].map(
+    operand =>
+      [
+        `assertion fold / ${operand}`,
+        functions(`(){const dead=7;return +(${operand})+2}`),
+        optimize,
+        'input.ts',
+      ] as const,
+  ),
 ] as const;
 
-for (const [name, input, options] of cases) {
+for (const [name, input, options, filename = 'input.js'] of cases) {
   describe(`semantic reuse / ${name}`, () => {
     let expected: string | undefined;
     for (const [label, binding] of bindings) {
-      const compile = () => binding.nativePreflightTransform(input, 'input.js', options);
+      const compile = () => binding.nativePreflightTransform(input, filename, options);
       const result = compile();
       if (
         result.status !== 'complete' ||

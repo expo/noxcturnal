@@ -3893,6 +3893,14 @@ mod tests {
             ("(1 as typeof dead) + 2", 3, true),
             ("2 + (<typeof dead>1)", 3, true),
             ("+(1 satisfies typeof dead)", 1, true),
+            ("+((1 as typeof dead)!) + 2", 3, true),
+            ("(1 as number | typeof dead) + 2", 3, true),
+            ("(1 as (x: number) => number) + 2", 3, true),
+            ("+(1!) + 2", 3, false),
+            ("+(1 as number) + 2", 3, false),
+            ("2 + (<number>1)", 3, false),
+            ("+(1 satisfies 1)", 1, false),
+            ("((1 as number | null)!) + 2", 3, false),
             ("((1)) + 2", 3, false),
         ] {
             TRACE.with_borrow_mut(Vec::clear);
