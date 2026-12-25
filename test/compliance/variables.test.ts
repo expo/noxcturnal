@@ -770,6 +770,147 @@ test('parameter lowering preserves unmapped arguments and default visibility', (
   ]);
 });
 
+test('destructured formals count through nested defaults and stop at a top-level default or rest', () => {
+  const { result } = execute(
+    `
+      const fallback = 4;
+      function read(first, { x = fallback }, last, [y] = [x], extra) {
+        var fallback = 99;
+        first++;
+        arguments[2] = 0;
+        return [first, arguments[0], x, last, y, extra];
+      }
+      const arrow = (first, [x = 2], last, ...tail) => [first, x, last, tail];
+      class Reader { read({ x }, [y], ...rest) { return x + y + rest.length; } }
+      const obj = { read({ x } = {}, [y]) { return y; } };
+      globalThis.result = {
+        declaration: [read.length, read(1, {}, 3, undefined, 5)],
+        arrow: [arrow.length, arrow(1, [], 3, 4)],
+        method: [Reader.prototype.read.length, new Reader().read({ x: 1 }, [2], 3)],
+        defaultFirst: obj.read.length,
+      };
+    `,
+    { transforms: { parameters: true } },
+  );
+  expect(result).toEqual({
+    declaration: [3, [2, 1, 4, 3, 4, 5]],
+    arrow: [3, [1, 2, 3, [4]]],
+    method: [2, 4],
+    defaultFirst: 0,
+  });
+});
+
+test.each([false, true])(
+  'parameter defaults respect initialization order after block scoping (split phases: %s)',
+  split => {
+    const source = `
+    function read({ x = y, ...obj }, [y, ...arr], ...tail) {
+      return [x, y, {...obj}, [...arr, ...tail]];
+    }
+    const deferred = (get = () => ({ y }), [y, z = get()]) => [z, get()];
+    const shadow = (x = (y => y)(4), y = 5) => x;
+    function errorOf(call) {
+      try { return call(); } catch (error) { return error.name; }
+    }
+    globalThis.result = {
+      early: errorOf(() => read({}, [2], 3)),
+      supplied: read({ x: 1, k: 4 }, [2, 3], 5),
+      deferred: deferred(undefined, [6]),
+      shadow: shadow(),
+      plain: errorOf(() => ((a = b, b = 1) => a)()),
+      immediate: errorOf(() => ((a = () => b, b = a()) => b)()),
+      nested: errorOf(() => (({ a = b, b }) => a)({ b: 2 })),
+      self: errorOf(() => ((x = x) => x)()),
+      rest: errorOf(() => ((x = typeof tail, ...tail) => x)()),
+    };
+  `;
+    const syntax = { parameters: true, destructuring: true };
+    const block = { blockScoping: true, objectRestSpread: { loose: true, useBuiltIns: true } };
+    const input = split ? compile(source, { transforms: syntax }) : source;
+    const { result } = execute(input, { transforms: split ? block : { ...syntax, ...block } });
+    expect(result).toEqual({
+      early: 'ReferenceError',
+      supplied: [1, 2, { k: 4 }, [3, 5]],
+      deferred: [{ y: 6 }, { y: 6 }],
+      shadow: 4,
+      plain: 'ReferenceError',
+      immediate: 'ReferenceError',
+      nested: 'ReferenceError',
+      self: 'ReferenceError',
+      rest: 'ReferenceError',
+    });
+  },
+);
+
+test('object-rest parameter lowering guards early reads without the parameters option', () => {
+  const source = `
+    const _parameterValue = 42;
+    const read = ({x = y, ...rest}, y) => [x, rest, _parameterValue];
+    globalThis.result = read({}, 1);
+  `;
+  expect(() =>
+    execute(source, {
+      transforms: { blockScoping: true, objectRestSpread: { loose: true, useBuiltIns: true } },
+    }),
+  ).toThrow(ReferenceError);
+});
+
+test('a nested default can mutate arguments without replacing a later input', () => {
+  const { result } = execute(
+    `
+      function read({ x = (arguments[1] = [9]) }, [y]) {
+        return [x[0], y, arguments[1][0]];
+      }
+      globalThis.result = read({}, [2]);
+    `,
+    { transforms: { parameters: true } },
+  );
+  expect(result).toEqual([9, 2, 9]);
+});
+
+test('loose object rest alone preserves parameter counts', () => {
+  const { result } = execute(
+    `
+      const read = ({ x, ...rest }) => x + rest.y;
+      const obj = { read({ x, ...rest }, y, z = 0) { return rest.y + y + z; } };
+      globalThis.result = [read.length, read({ x: 1, y: 2 }), obj.read.length, obj.read({ y: 2 }, 3)];
+    `,
+    { transforms: { objectRestSpread: { loose: true, useBuiltIns: true } } },
+  );
+  expect(result).toEqual([1, 3, 2, 5]);
+});
+
+test.each([false, true])(
+  'destructured callbacks retain arity with parameters and Hermes transforms enabled=%s',
+  async hermes => {
+    const { result } = execute(
+      `
+      function sort(entries, compare) {
+        if (compare.length !== 2) throw new Error("expected a binary comparator");
+        return entries.sort(compare).map(([key]) => key);
+      }
+      const keys = sort([['a', 3], ['b', 1], ['c', 2]], ([, a], [, b]) => a - b);
+      const read = async ({ x }) => x;
+      globalThis.result = read({ x: 7 }).then(value => [keys, read.length, value]);
+    `,
+      {
+        transforms: hermes
+          ? {
+              parameters: true,
+              destructuring: true,
+              blockScoping: true,
+              classes: true,
+              asyncFunctions: true,
+              asyncGeneratorFunctions: true,
+              objectRestSpread: { loose: true, useBuiltIns: true },
+            }
+          : { parameters: true },
+      },
+    );
+    await expect(result).resolves.toEqual([['b', 'c', 'a'], 1, 7]);
+  },
+);
+
 test('simple parameters before a default remain unmapped from arguments', () => {
   const result = execute<{ result: unknown[] }>(
     `
@@ -1042,7 +1183,7 @@ const additionalComplianceCases: {
     `,
     plan: { transforms: { forOf: true } },
     expected: 'ReferenceError',
-    knownFailure: true,
+    knownFailure: false,
   },
 
   {
@@ -1856,7 +1997,7 @@ const additionalComplianceCases: {
     `,
     plan: { transforms: { parameters: true } },
     expected: 'ReferenceError',
-    knownFailure: true,
+    knownFailure: false,
   },
   {
     name: 'typeof uninitialized rest bindings throws during defaults',
@@ -1872,7 +2013,7 @@ const additionalComplianceCases: {
     `,
     plan: { transforms: { parameters: true } },
     expected: 'ReferenceError',
-    knownFailure: true,
+    knownFailure: false,
   },
   {
     name: 'earlier defaults cannot assign to uninitialized rest bindings',
@@ -1888,7 +2029,7 @@ const additionalComplianceCases: {
     `,
     plan: { transforms: { parameters: true } },
     expected: 'ReferenceError',
-    knownFailure: true,
+    knownFailure: false,
   },
   {
     name: 'earlier defaults reject uninitialized array rest pattern bindings',
@@ -2265,3 +2406,195 @@ describe.each(additionalComplianceCases)(
     });
   },
 );
+
+test.each(['parameters', 'combined', 'split'])(
+  'guarded parameter writes preserve evaluation order (%s)',
+  mode => {
+    const source = `
+    const events = [];
+    function attempt(f) { try { return f(); } catch (e) { return e.name; } }
+    function mixed(a = (b = events.push('rhs'), b), b = 2) { return [a,b]; }
+    function compound(a = (b += events.push('skipped')), get = () => b, b = 2) { return a; }
+    function deferred(set = v => b = v, get = () => b, b = 2) { return [get(), set(3), get()]; }
+    function update(a = b++, get = () => b, b = 2) { return a; }
+    function pattern(a = ({b} = {b: 1}), get = () => b, b = 2) { return a; }
+    globalThis.result = [attempt(mixed),attempt(compound),attempt(update),attempt(pattern),deferred(),events];
+  `;
+    const input = mode === 'split' ? compile(source, { transforms: { parameters: true } }) : source;
+    expect(
+      execute(input, {
+        transforms: { parameters: mode !== 'split', blockScoping: mode !== 'parameters' },
+      }).result,
+    ).toEqual([
+      'ReferenceError',
+      'ReferenceError',
+      'ReferenceError',
+      'ReferenceError',
+      [2, 3, 3],
+      ['rhs'],
+    ]);
+  },
+);
+
+test('delete of a parameter reference never reads the binding', () => {
+  const source = `
+    const read = (get = () => delete (b), early = get(), later = () => b, b = 1) => [early,get(),later()];
+    globalThis.result = read();
+  `;
+  expect(execute(source, { transforms: { parameters: true } }).result).toEqual([false, false, 1]);
+});
+
+test('guard helper is a valid initialized parameter value', () => {
+  const code = compile('function read(get = () => b, b = get()) { return get(); }', {
+    transforms: { parameters: true },
+  });
+  expect(
+    new Function(code + ';return read(undefined, _parameterValue) === _parameterValue')(),
+  ).toBe(true);
+});
+
+test('delete in a parameter default cannot resolve a body binding', () => {
+  const source = `
+    function read(a = delete local) { let local; return a; }
+    globalThis.result = read();
+  `;
+  expect(execute(source, { transforms: { parameters: true } }).result).toBe(true);
+});
+
+test.each(['parameters', 'combined', 'split'])(
+  'guarded assignments infer names before class static initialization (%s)',
+  mode => {
+    const source = `
+    function initial() { return undefined; }
+    function read(set = () => b = function () { return b; },
+                  logical = () => b ||= () => {},
+                  setClass = () => b = class { static initial = this.name; },
+                  pattern = () => ({ b = function() {} } = {}),
+                  array = () => [b = () => {}] = [], b = initial()) {
+      const first = logical().name;
+      const f = set();
+      const c = setClass();
+      const live = f() === c;
+      pattern();
+      const fromObject = b.name;
+      array();
+      return [first, f.name, c.initial, live, fromObject, b.name];
+    }
+    globalThis.result = read();
+  `;
+    const input = mode === 'split' ? compile(source, { transforms: { parameters: true } }) : source;
+    const { result } = execute(input, {
+      transforms: { parameters: mode !== 'split', blockScoping: mode !== 'parameters' },
+    });
+    expect(result).toEqual(['b', 'b', 'b', true, 'b', 'b']);
+  },
+);
+
+test('guarded writes in one signature use their own binding and keep RHS evaluation order', () => {
+  const source = `
+    function read(set = v => a = b = v, inc = () => [a++, ++b], assign = () => ({a,b} = {a:6,b:8}), a = set(1), b) {
+      const result = [set(3), inc(), a, b];
+      assign();
+      return [...result, a, b];
+    }
+    function fail(set = () => a = (() => { throw new RangeError(); })(), a = set()) {}
+    let error;
+    try { fail(); } catch (e) { error = e.name; }
+    globalThis.result = [read(undefined, undefined, undefined, 0), error];
+  `;
+  expect(execute(source, { transforms: { parameters: true, blockScoping: true } }).result).toEqual([
+    [3, [3, 4], 4, 4, 6, 8],
+    'RangeError',
+  ]);
+});
+
+test.each([
+  { blockScoping: true },
+  { forOf: true },
+  { blockScoping: true, forOf: true, destructuring: true },
+])('loop-head TDZ persists in iterable closures and respects shadowing (%j)', transforms => {
+  const { result } = execute(
+    `
+      const x = [42], log = [];
+      function check(fn) {try { log.push(fn()); } catch(e) { log.push(e.name); }}
+      check(() => {for(let x of x) {}});
+      let read, write, update, shadow;
+      outer: for (const [x, {y}] of (
+        read = () => ({x, y}),
+        write = () => y = log.push("rhs"),
+        update = () => x += log.push("skipped"),
+        shadow = (x = 3) => x,
+        [[1,{y:2}]]
+      )) {log.push(x,y);continue outer;}
+      check(read);check(write);check(update);check(shadow);
+      check(() => {for(const x of typeof x) {}});
+      for (var z of (z = [4])) log.push(z);
+      globalThis.result = log;
+    `,
+    { transforms },
+  );
+  expect(result).toEqual([
+    'ReferenceError',
+    1,
+    2,
+    'ReferenceError',
+    'rhs',
+    'ReferenceError',
+    'ReferenceError',
+    3,
+    'ReferenceError',
+    4,
+  ]);
+});
+test('for-in and for-await preserve the loop-head TDZ after block scoping', async () => {
+  const { result } = execute(
+    `
+    globalThis.result = (async () => {
+      let key = {}, values = [], read;
+      const log = [];
+      try { for (let key in key) {} } catch (e) {log.push(e.name);}
+      for await (const values of (read = () => values, [42])) log.push(values);
+      try { read(); } catch(e) {log.push(e.name);}
+      return log;
+    })();
+  `,
+    { transforms: { blockScoping: true } },
+  );
+  await expect(result).resolves.toEqual(['ReferenceError', 42, 'ReferenceError']);
+});
+
+test.each([{ destructuring: true }, { objectRestSpread: { loose: true, useBuiltIns: true } }])(
+  'moving a destructured loop head preserves its iterable TDZ (%j)',
+  transforms => {
+    const { result } = execute(
+      `
+      const _loopHead = 1, x = [{x: 42}];
+      let read;
+      for (const {x, ...rest} of (read = () => x, [{x: 7}])) {
+        globalThis.result = [x, _loopHead];
+      }
+      try { read(); } catch (error) { globalThis.result.push(error.name); }
+    `,
+      { transforms },
+    );
+    expect(result).toEqual([7, 1, 'ReferenceError']);
+  },
+);
+
+test.each([
+  ['using', 'for (using x of', { explicitResourceManagement: true }],
+  ['async iteration', 'for await (let x of', { asyncGeneratorFunctions: true }],
+] as const)('iterable closures keep the TDZ through %s lowering', async (_, head, transforms) => {
+  const { result } = execute(
+    `
+    globalThis.result = (async function () {
+      const x = 42;
+      let read;
+      ${head} (read = () => x, [null])) {}
+      return read();
+    })();
+  `,
+    { transforms },
+  );
+  await expect(result).rejects.toMatchObject({ name: 'ReferenceError' });
+});

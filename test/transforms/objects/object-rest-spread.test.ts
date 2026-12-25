@@ -20,11 +20,11 @@ test('lowers object rest and spread', async () => {
       return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
     }
     var _objectWithoutProperties = _babelHelper2;
-    export function rename() {
-      let _obj = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
+    export function rename(_arg, _arg6) {
+      let _obj = _objectDestructuringEmpty(_arg),
         id = _obj.id,
         attributes = _objectWithoutProperties(_obj, ['id']);
-      let extra = arguments.length > 1 ? arguments[1] : void 0;
+      let extra = _arg6;
       return Object.assign({}, attributes, { identifier: id }, extra);
     }"
   `);

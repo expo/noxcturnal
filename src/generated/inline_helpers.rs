@@ -13,6 +13,8 @@ pub(crate) enum CustomHelper {
     IteratorResult,
     LegacyDecorate,
     LegacyDecorateParam,
+    LoopHead,
+    ParameterValue,
     RestArgs,
     FinishConstructor,
     LockPrototype,
@@ -31,6 +33,8 @@ pub(crate) const LOCAL_HELPERS: &[CustomHelper] = &[
     CustomHelper::IteratorResult,
     CustomHelper::LegacyDecorate,
     CustomHelper::LegacyDecorateParam,
+    CustomHelper::LoopHead,
+    CustomHelper::ParameterValue,
     CustomHelper::RestArgs,
     CustomHelper::FinishConstructor,
     CustomHelper::LockPrototype,
@@ -152,6 +156,49 @@ pub(crate) const fn custom_helper_spec(helper: CustomHelper) -> CustomHelperSpec
 }
 "#,
             globals: &[],
+        },
+        CustomHelper::LoopHead => CustomHelperSpec {
+            name: "_loopHead",
+            owner: "loop lowering",
+            rationale: "The iterable captures a permanently uninitialized lexical binding",
+            behavioral_tests: &[
+                "loop-head TDZ persists in iterable closures and respects shadowing",
+            ],
+            compact: r#"function _loopHead(n){function e(){throw new ReferenceError("Cannot access '"+n+"' before initialization")}return{get value(){e()},set value(t){e()},type:e,del:function(){return!1}}}"#,
+            pretty: r#"function _loopHead(name) {
+	function fail() {
+		throw new ReferenceError("Cannot access '" + name + "' before initialization");
+	}
+	return {
+		get value() {
+			fail();
+		},
+		set value(v) {
+			fail();
+		},
+		type: fail,
+		del: function() {
+			return false;
+		}
+	};
+}
+"#,
+            globals: &["ReferenceError"],
+        },
+        CustomHelper::ParameterValue => CustomHelperSpec {
+            name: "_parameterValue",
+            owner: "parameter lowering",
+            rationale: "Check a fresh per-binding marker until the parameter initializes",
+            behavioral_tests: &[
+                "parameter defaults respect initialization order after block scoping",
+            ],
+            compact: r#"function _parameterValue(e,r,n,i){if(e===n||i===n)throw new ReferenceError("Cannot access '"+r+"' before initialization");return e}"#,
+            pretty: r#"function _parameterValue(value, name, marker, target) {
+	if (value === marker || target === marker) throw new ReferenceError("Cannot access '" + name + "' before initialization");
+	return value;
+}
+"#,
+            globals: &["ReferenceError"],
         },
         CustomHelper::RestArgs => CustomHelperSpec {
             name: "_restArgs",

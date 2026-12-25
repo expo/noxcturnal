@@ -807,14 +807,17 @@ fn transform_with_function_map(
             super::statements::prepare_refresh(allocator, &mut program);
         }
         let arguments_capture_selected = super::arguments::may_need_capture(source, &options);
+        let check_loop_heads = options.block_scoping == Some(true)
+            || options.for_of == Some(true)
+            || options.destructuring == Some(true)
+            || focused_object_rest
+            || (options.explicit_resource_management == Some(true) && source.contains("using"))
+            || (options.async_generator_functions == Some(true) && source.contains("for"));
         let semantic = {
             SemanticBuilder::new_compiler()
                 .with_build_nodes(
-                    options.block_scoping == Some(true)
+                    check_loop_heads
                         || options.parameters == Some(true)
-                        || options.for_of == Some(true)
-                        || options.destructuring == Some(true)
-                        || focused_object_rest
                         || class_rewrite_selected
                         || (options.async_functions == Some(true) && arguments_capture_selected),
                 )
@@ -825,6 +828,15 @@ fn transform_with_function_map(
         if !semantic.diagnostics.is_empty() {
             return Err(crate::parse_failure::error(source, &semantic.diagnostics, "native-phase"));
         }
+        let semantic = if check_loop_heads
+            && let Some(plan) = super::arguments::LoopHeads::prepare(
+                &semantic.semantic, &options,
+                structural_custom_helper_requests.scope_names())
+        {
+            drop(semantic);
+            plan.apply(allocator, &mut program, &mut structural_custom_helper_requests);
+            rebuild_for_planning(&program)
+        } else {semantic};
         let arguments_plan = if arguments_capture_selected {
             super::arguments::prepare(&semantic.semantic, &options)
         } else { None };
@@ -1017,6 +1029,12 @@ fn transform_with_function_map(
         let mut scoping = semantic.semantic.into_scoping();
         let had_parameters_ast_syntax =
             if let Some(plan) = parameters_ast_plan.filter(|plan| !plan.is_empty()) {
+                structural_custom_helper_requests.prepend(plan.forward_names.materialize(
+                    allocator, &mut program, helper_mode == "inline",
+                ));
+                if let Some(binding) = &plan.tdz_helper {
+                    structural_custom_helper_requests.materialize_custom(CustomHelper::ParameterValue, binding);
+                }
                 if let Some(binding) = &plan.rest_helper {
                     structural_custom_helper_requests.materialize_custom(CustomHelper::RestArgs, binding);
                 }

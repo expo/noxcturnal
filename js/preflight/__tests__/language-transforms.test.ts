@@ -180,7 +180,7 @@ test('native parameters structurally reparse JSX arrow bodies', () => {
     pipeline({ parameters: true, destructuring: true }),
   );
   assert.equal(result.status, 'complete');
-  assert.match(result.code, /function\s*\(\)/);
+  assert.match(result.code, /function\s*\(_arg\)/);
   assert.match(result.code, /<div/);
 });
 

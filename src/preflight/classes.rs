@@ -311,10 +311,8 @@ fn direct_class_candidates(
         // closures capture the enclosing lowered private environment. Lower it
         // first so its suspended keys stay in the caller, just as with `classes`.
         let suspended_private_dependency = if !lower_all_classes && !owned_by_focused_private {
-            let mut suspension = KeySuspension(false);
-            suspension.visit_class(class);
             let mut enclosing = FxHashSet::default();
-            if suspension.0 {
+            if class_has_suspension(class) {
                 for ancestor in nodes.ancestor_ids(node_id) {
                     if let AstKind::Class(parent) = nodes.kind(ancestor)
                         && let Some(plan) = direct.get(&ancestor)
@@ -3626,6 +3624,12 @@ impl<'a> Visit<'a> for KeyCaptureNames {
     fn visit_binding_identifier(&mut self, identifier: &oxc_ast::ast::BindingIdentifier<'a>) {
         self.0.insert(identifier.name.to_string());
     }
+}
+
+pub(super) fn class_has_suspension(class: &Class<'_>) -> bool {
+    let mut suspension = KeySuspension(false);
+    suspension.visit_class(class);
+    suspension.0
 }
 
 struct KeySuspension(bool);
