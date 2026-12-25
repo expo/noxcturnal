@@ -454,6 +454,8 @@ fn transform_with_function_map(
         || possible_decorators;
     // Attributed to the phases they belong to, so a prepass does not look free.
     if language_prepass {
+        #[cfg(feature = "semantic_trace")]
+        let _language = crate::semantic::analysis::Timing::start("language-prepass");
         let language_allocator = Allocator::default();
         let parsed = Parser::new(&language_allocator, &source, active_source_type).parse();
         // A file that does not parse is reported by the parse below, with its
@@ -575,10 +577,8 @@ fn transform_with_function_map(
                                 decorate_param,
                             );
                         }
-                        // The intermediate is never the output, so it is printed
-                        // unminified whatever the caller asked for: the final codegen
-                        // does the minifying, and readable input keeps the rewrites'
-                        // own textual guards honest.
+                        // Keep the intermediate readable for source-sensitive guards
+                        // and for the unminified mapping boundaries.
                         crate::output::materialize_module_strictness(
                             &language_allocator,
                             &mut program,
@@ -591,6 +591,36 @@ fn transform_with_function_map(
                             options.comments.unwrap_or(true),
                             None,
                         )?;
+                        // A language-only result with no remaining lowering work
+                        // can be emitted from this arena. Keep normalization's
+                        // mapping boundaries even when we omit the second parse.
+                        if !has_decorators
+                            && !force_semantic_rebuild()
+                            && layer.names.is_empty()
+                            && can_keep_language_tree(&program, &options)
+                            && let Some((code, map)) = finish_language(
+                                &program,
+                                &filename,
+                                &printed,
+                                &layer,
+                                options.compact == Some(true),
+                            )?
+                        {
+                            return Ok(NativePreflightResult {
+                                status: "complete".into(),
+                                function_map: None,
+                                changed: true,
+                                normalized_javascript: true,
+                                jsx: active_source_type.is_jsx()
+                                    && matches!(options.jsx.as_deref(), None | Some("preserve")),
+                                reason: None,
+                                code: Some(code),
+                                map: Some(map.into()),
+                                diagnostics: Vec::new(),
+                                error_location: None,
+                                helpers_used: Vec::new(),
+                            });
+                        }
                         source = printed;
                         rewrite_layers.push(layer);
                         #[expect(deprecated)]
@@ -1853,6 +1883,8 @@ fn transform_with_function_map(
                 .visit_program(&mut program);
             }
         }
+        #[cfg(feature="semantic_trace")]
+        let render_timer=crate::semantic::analysis::Timing::start("final-render");
         let (generated_code, codegen_layer) = render_program(
             &program,
             &filename,
@@ -1860,6 +1892,10 @@ fn transform_with_function_map(
             options.comments.unwrap_or(true),
             (!inline_prefix.is_empty()).then_some(inline_prefix.as_str()),
         )?;
+        #[cfg(feature="semantic_trace")]
+        drop(render_timer);
+        #[cfg(feature="semantic_trace")]
+        let _composition=crate::semantic::analysis::Timing::start("compose-output");
         rewrite_layers.push(codegen_layer);
         let layer = if rewrite_layers.len() == 1 {
             rewrite_layers.pop().unwrap().pack()
@@ -1897,6 +1933,122 @@ fn transform_with_function_map(
             helpers_used,
         })
     })
+}
+
+// Codegen-only second pass. Translate each emitted token through its
+// corresponding unminified boundary. Reject changes in token coverage.
+fn finish_language(
+    program: &Program<'_>,
+    filename: &str,
+    printed: &str,
+    layer: &DecodedLayer,
+    compact: bool,
+) -> Result<Option<(String, Vec<u8>)>> {
+    let (code, mut output) = if compact {
+        render_program(program, filename, true, false, None)?
+    } else {
+        (
+            printed.to_owned(),
+            DecodedLayer {
+                words: layer.words.clone(),
+                names: Vec::new(),
+                last_generated_line: layer.last_generated_line,
+            },
+        )
+    };
+    if !output.names.is_empty() {
+        return Ok(None);
+    }
+    let mut boundaries = layer
+        .words
+        .chunks_exact(5)
+        .filter(|point| point[2] != u32::MAX);
+    for token in output.words.chunks_exact_mut(5) {
+        if token[2] == u32::MAX {
+            continue;
+        }
+        let Some(boundary) = boundaries.next() else {
+            return Ok(None);
+        };
+        if token[2..] != boundary[2..] {
+            return Ok(None);
+        }
+        token[2..4].copy_from_slice(&boundary[..2]);
+    }
+    if boundaries.next().is_some() {
+        return Ok(None);
+    }
+    let first = DecodedLayer {
+        words: layer.words.clone(),
+        names: Vec::new(),
+        last_generated_line: layer.last_generated_line,
+    };
+    Ok(compose_decoded_layers(&[first, output])
+        .ok()
+        .map(|map| (code, map)))
+}
+
+// Only retain erased trees whose emitted tokens keep original provenance.
+// Source-sensitive transforms and syntax synthesized by the language pass
+// still require the normalization boundary and its intermediate name table.
+fn can_keep_language_tree(program: &Program<'_>, options: &NativePreflightOptions) -> bool {
+    if options.typescript.as_deref() != Some("strip")
+        || options.react_compiler == Some(true)
+        || options.react_refresh == Some(true)
+        || options.block_scoping == Some(true)
+        || options.for_of == Some(true)
+        || options.classes == Some(true)
+        || options.object_rest_spread == Some(true)
+        || options.constant_folding == Some(true)
+        || options.dead_code_elimination == Some(true)
+        || options.async_functions == Some(true)
+        || options.async_generator_functions == Some(true)
+        || options.nullish_coalescing_operator == Some(true)
+        || options.exponentiation_operator == Some(true)
+        || options.explicit_resource_management == Some(true)
+        || program.body.is_empty()
+        || !program.comments.is_empty()
+        || program.hashbang.is_some()
+        || program.source_text.contains('\\')
+    {
+        return false;
+    }
+    struct Simple(bool);
+    impl<'a> Visit<'a> for Simple {
+        fn enter_node(&mut self, kind: AstKind<'a>) {
+            self.0 &= matches!(
+                kind,
+                AstKind::Program(_)
+                    | AstKind::Directive(_)
+                    | AstKind::ExportNamedDeclaration(_)
+                    | AstKind::ExportDefaultDeclaration(_)
+                    | AstKind::VariableDeclaration(_)
+                    | AstKind::VariableDeclarator(_)
+                    | AstKind::Function(_)
+                    | AstKind::FunctionBody(_)
+                    | AstKind::FormalParameters(_)
+                    | AstKind::FormalParameter(_)
+                    | AstKind::BindingIdentifier(_)
+                    | AstKind::ReturnStatement(_)
+                    | AstKind::BinaryExpression(_)
+                    | AstKind::LogicalExpression(_)
+                    | AstKind::UnaryExpression(_)
+                    | AstKind::ConditionalExpression(_)
+                    | AstKind::ExpressionStatement(_)
+                    | AstKind::CallExpression(_)
+                    | AstKind::IdentifierReference(_)
+                    | AstKind::StaticMemberExpression(_)
+                    | AstKind::IdentifierName(_)
+                    | AstKind::NumericLiteral(_)
+                    | AstKind::BooleanLiteral(_)
+                    | AstKind::StringLiteral(_)
+                    | AstKind::NullLiteral(_)
+            );
+        }
+    }
+    let mut simple = Simple(true);
+    simple.visit_program(program);
+    simple.0
 }
 
 fn validate_option_ownership(options: &NativePreflightOptions) -> Result<()> {
@@ -3652,6 +3804,42 @@ mod tests {
                 expected,
                 "{source} {events:?}"
             );
+        }
+    }
+
+    #[test]
+    fn language_only_output_avoids_second_parse() {
+        for (source, expected) in [
+            ("const x: number = 1;", 0),
+            ("export type A = number",1),
+            ("function add(x: number) {return x+1}", 0),
+            ("function read({x}: Input) {return x}", 1),
+            ("const x = (v: number) => v", 1),
+        ] {
+            for compact in [false, true] {
+                let before = crate::syntax::parsed::parse_count();
+                let result = transform(
+                    source.into(),
+                    "input.ts".into(),
+                    NativePreflightOptions {
+                        typescript: Some("strip".into()),
+                        parameters: Some(true),
+                        compact: Some(compact),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+                assert_eq!(result.status, "complete");
+                assert_eq!(
+                    crate::syntax::parsed::parse_count() - before,
+                    if force_semantic_rebuild() {
+                        1
+                    } else {
+                        expected
+                    },
+                    "{source}"
+                );
+            }
         }
     }
 
