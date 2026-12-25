@@ -3931,6 +3931,10 @@ mod tests {
         ] {
             compare(RebuildBindings, source);
         }
+        compare(
+            SerialCaptures,
+            "for(let i of a)for(let j of b)for(let k of c)save(()=>[i,j,k]); function f(){for(let x of xs)for(let y of ys){save(()=>[x,y]);return x}}",
+        );
         for depth in [2, 4, 8, 16, 17] {
             let mut source = String::new();
             let mut names = Vec::new();

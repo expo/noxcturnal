@@ -28,6 +28,7 @@ use crate::preflight::helpers::CustomHelperRequests;
 
 mod body;
 mod header;
+mod schedule;
 
 struct HeaderBinding {
     name: String,
@@ -38,6 +39,8 @@ struct HeaderBinding {
 }
 
 struct CapturedLoop {
+    parent: Option<NodeId>,
+    serial: bool,
     node_id: NodeId,
     body_node_id: NodeId,
     span: Span,
@@ -1152,75 +1155,50 @@ fn capture_batch_depths(
             }
         }
     }
-    // Movement dependencies form a forest. A child moves after its parent.
-    // A hoist or escaping completion creates a reverse edge to the owner
-    // which rewrites it. All vertices on that path are strongly connected:
-    // retain only the outermost member until we have fresh identities.
-    // No adjacency lists or general-purpose graph traversal are necessary.
     let mut depths = FxHashMap::default();
-    let mut active = Vec::<NodeId>::new();
-    let mut serial = FxHashSet::default();
-    let mut order = Vec::with_capacity(loops.len());
-    for (id, node) in nodes.iter_enumerated() {
-        let parent = nodes.parent_id(id);
-        while active
-            .last()
-            .is_some_and(|root| parent.index() < root.index())
-        {
-            active.pop();
-        }
-        if node.kind().is_iteration_statement() && loops.contains_key(&id) {
-            order.push(id);
-            if !active.is_empty() {
-                depths.insert(id, active.len());
-            }
-            active.push(id);
-            continue;
-        }
-        let Some(&owner) = active.last() else {
-            continue;
-        };
-        match node.kind() {
-            // BodyContext assigns these to the closest loop or switch.
-            // They never cross an enclosing extracted body's boundary.
-            AstKind::BreakStatement(stmt) if stmt.label.is_none() => {}
-            AstKind::ContinueStatement(stmt) if stmt.label.is_none() => {}
-            AstKind::VariableDeclaration(decl) if decl.kind != VariableDeclarationKind::Var => {}
-            AstKind::TryStatement(stmt) if stmt.finalizer.is_some() => {
-                serial.insert(owner);
-            }
-            AstKind::ForOfStatement(stmt) if stmt.r#await => {
-                serial.insert(owner);
-            }
-            AstKind::VariableDeclaration(_)
-            | AstKind::ReturnStatement(_)
-            | AstKind::BreakStatement(_)
-            | AstKind::ContinueStatement(_)
-            | AstKind::AwaitExpression(_)
-            | AstKind::YieldExpression(_) => {
-                serial.insert(owner);
-            }
-            _ => {}
+    let mut order: Vec<_> = loops.keys().copied().collect();
+    order.sort_unstable_by_key(|id| id.index());
+    for &id in &order {
+        if let Some(parent) = parents.get(&id) {
+            depths.insert(id, depths.get(parent).copied().unwrap_or(0) + 1);
         }
     }
-    // Propagate reverse dependencies bottom up. A serial singleton does
-    // not constrain other roots. Keep whole breadth-first rounds together
-    // so a delayed sibling cannot change generated name allocation.
-    if !serial.is_empty() {
-        for id in order.iter().rev() {
-            if let Some(parent) = parents.get(id)
-                && serial.contains(id)
-            {
-                serial.insert(*parent);
+    if parents.values().any(|id| loops[id].serial) {
+        let indices: FxHashMap<_, _> = order.iter().enumerate().map(|(i, &id)| (id, i)).collect();
+        let mut edges = vec![Vec::new(); order.len()];
+        for (i, id) in order.iter().enumerate() {
+            let fact = &loops[id];
+            if let Some(parent) = fact.parent {
+                let owner = indices[&parent];
+                edges[owner].push(i);
+                if fact.serial {
+                    edges[i].push(owner);
+                }
+            } else if fact.serial {
+                edges[i].push(i);
             }
         }
-        if parents.values().any(|id| serial.contains(id)) {
-            return None;
+        let ready = schedule::ready(&edges);
+        // The UID allocator counts every reserved name, including unrelated
+        // helpers. Only consume the breadth-first prefix before the first gap.
+        let cut = order
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !ready[*i])
+            .map(|(_, id)| (depths[id], id.index()))
+            .min();
+        if let Some(mut cut) = cut {
+            // A partially consumed level must end before a non-leaf:
+            // otherwise its children become roots ahead of a delayed peer
+            // on the next analysis, changing the next round's UID order.
+            for parent in parents.values() {
+                if depths.get(parent) == Some(&cut.0) {
+                    cut.1 = cut.1.min(parent.index());
+                }
+            }
+            depths.retain(|id, d| (*d, id.index()) < cut);
         }
     }
-    // Bound recursion into generated helpers. Subsequent rounds rediscover
-    // deeper owners from the rewritten tree.
-    depths.retain(|_, depth| *depth < 16);
     Some(depths)
 }
 
@@ -1235,14 +1213,9 @@ fn captured_loop_mutations(
         return None;
     }
     let parents = loops
-        .keys()
-        .filter_map(|&id| {
-            nodes
-                .ancestor_ids(id)
-                .find(|ancestor| loops.contains_key(ancestor))
-                .map(|parent| (id, parent))
-        })
-        .collect::<FxHashMap<_, _>>();
+        .values()
+        .filter_map(|fact| fact.parent.map(|p| (fact.node_id, p)))
+        .collect();
     let depths = capture_batch_depths(semantic, &loops, &parents);
     let mut pending = loops
         .into_values()
@@ -1567,13 +1540,79 @@ fn classify_captured_loops(semantic: &Semantic<'_>) -> FxHashMap<NodeId, Capture
     let scoping = semantic.scoping();
     let mut loop_facts = FxHashMap::<NodeId, CapturedLoop>::default();
 
+    // Node IDs are preorder indices in this snapshot. Carry just active
+    // iteration and closure boundaries, never an entry per unrelated node.
+    #[derive(Clone, Copy)]
+    struct Frame {
+        id: NodeId,
+        child: NodeId,
+        serial: bool,
+    }
+    let mut active = Vec::<Frame>::new();
+    let mut functions = Vec::<NodeId>::new();
+    let mut fields = Vec::<NodeId>::new();
+    let mut static_blocks = Vec::<NodeId>::new();
+    let mut bindings = FxHashMap::<SymbolId, (usize, bool)>::default();
+    let mut order = Vec::new();
     for (node_id, node) in nodes.iter_enumerated() {
-        if node.kind().is_iteration_statement()
-            && let Some(body) = loop_body(node.kind())
+        let kind = node.kind();
+        if active.is_empty() && !kind.is_iteration_statement() {
+            continue;
+        }
+        let parent = nodes.parent_id(node_id);
+        while active
+            .last()
+            .is_some_and(|frame| parent.index() < frame.id.index())
         {
+            let frame = active.pop().unwrap();
+            loop_facts.get_mut(&frame.id).unwrap().serial = frame.serial;
+        }
+        while functions
+            .last()
+            .is_some_and(|id| parent.index() < id.index())
+        {
+            functions.pop();
+        }
+        while static_blocks
+            .last()
+            .is_some_and(|id| parent.index() < id.index())
+        {
+            static_blocks.pop();
+        }
+        while fields.last().is_some_and(|id| parent.index() < id.index()) {
+            fields.pop();
+        }
+        if let Some(frame) = active.last_mut() {
+            if frame.id == parent {
+                frame.child = node_id;
+            }
+            frame.serial |= match kind {
+                AstKind::VariableDeclaration(d) => d.kind.is_var(),
+                AstKind::BreakStatement(s) => s.label.is_some(),
+                AstKind::ContinueStatement(s) => s.label.is_some(),
+                AstKind::TryStatement(s) => s.finalizer.is_some(),
+                AstKind::ForOfStatement(s) => s.r#await,
+                AstKind::ReturnStatement(_)
+                | AstKind::AwaitExpression(_)
+                | AstKind::YieldExpression(_) => true,
+                _ => false,
+            };
+        }
+        if kind.is_iteration_statement()
+            && let Some(body) = loop_body(kind)
+        {
+            let enclosing = active.last().map(|f| f.id);
+            active.push(Frame {
+                id: node_id,
+                child: node_id,
+                serial: false,
+            });
+            order.push(node_id);
             loop_facts.insert(
                 node_id,
                 CapturedLoop {
+                    parent: enclosing,
+                    serial: false,
                     node_id,
                     body_node_id: body.node_id(),
                     span: node.kind().span(),
@@ -1588,6 +1627,31 @@ fn classify_captured_loops(semantic: &Semantic<'_>) -> FxHashMap<NodeId, Capture
             );
         }
 
+        let Some(frame) = active.last().copied() else {
+            continue;
+        };
+        if kind.is_function_like() {
+            functions.push(node_id);
+        }
+        if matches!(kind, AstKind::StaticBlock(_)) {
+            static_blocks.push(node_id);
+        }
+        if matches!(kind, AstKind::PropertyDefinition(p) if !p.r#static) {
+            fields.push(node_id);
+        }
+        if let AstKind::IdentifierReference(reference) = kind
+            && let Some(boundary) = functions.last().max(fields.last())
+            && let Some(symbol) = reference
+                .reference_id
+                .get()
+                .and_then(|r| scoping.get_reference(r).symbol_id())
+            && let Some(&(depth, in_body)) = bindings.get(&symbol)
+            && let Some(owner) = active.get(depth)
+            && boundary.index() > owner.id.index()
+        {
+            let fact = loop_facts.get_mut(&owner.id).unwrap();
+            record_capture(semantic, fact, owner.child, symbol, in_body);
+        }
         if let AstKind::BindingIdentifier(identifier) = node.kind() {
             let Some(symbol_id) = identifier.symbol_id.get() else {
                 continue;
@@ -1598,24 +1662,12 @@ fn classify_captured_loops(semantic: &Semantic<'_>) -> FxHashMap<NodeId, Capture
             {
                 continue;
             }
-            // Generated parameter-rest loops reuse source anchors whose spans can overlap
-            // later sibling declarations, so AST ancestry must remain authoritative after
-            // mutation. Keep associating declarations in nested functions with an enclosing
-            // loop: Babel conservatively wraps that loop when a deeper closure captures one.
-            let mut child_id = node_id;
-            let mut crossed_function = false;
-            let Some(loop_id) = nodes.ancestor_ids(node_id).find(|ancestor| {
-                let kind = nodes.kind(*ancestor);
-                if kind.is_iteration_statement() {
-                    return true;
-                }
-                crossed_function |=
-                    kind.is_function_like() || matches!(kind, AstKind::StaticBlock(_));
-                child_id = *ancestor;
-                false
-            }) else {
-                continue;
-            };
+            let loop_id = frame.id;
+            let child_id = frame.child;
+            let crossed_function = functions
+                .last()
+                .max(static_blocks.last())
+                .is_some_and(|f| f.index() > loop_id.index());
             let loop_fact = loop_facts.get_mut(&loop_id).unwrap();
             let in_body = child_id == loop_fact.body_node_id;
             // A function in the header owns its locals. Moving the loop body
@@ -1644,51 +1696,33 @@ fn classify_captured_loops(semantic: &Semantic<'_>) -> FxHashMap<NodeId, Capture
                     parameter_alias: None,
                 });
             }
-            // Semantic lists include forward references, so each candidate can
-            // be resolved here without scanning every AST node a second time.
-            for reference_id in scoping.get_resolved_reference_ids(symbol_id) {
-                let node_id = scoping.get_reference(*reference_id).node_id();
-                let mut crossed_boundary = false;
-                let mut child_id = node_id;
-                for ancestor in nodes.ancestor_ids(node_id) {
+            bindings.insert(symbol_id, (active.len() - 1, in_body));
+            // Only uses preceding the declaration missed the active binding.
+            // The reverse list is not ordered, so inspect every earlier use.
+            for &rid in scoping.get_resolved_reference_ids(symbol_id) {
+                let usage = scoping.get_reference(rid).node_id();
+                if usage.index() >= node_id.index() {
+                    continue;
+                }
+                let mut child = usage;
+                let mut crossed = false;
+                for ancestor in nodes.ancestor_ids(usage) {
                     if ancestor == loop_id {
-                        // Header captures need the update/test moved into the
-                        // per-iteration helper as well as the body.
-                        if crossed_boundary {
-                            let fact = loop_facts.get_mut(&loop_id).unwrap();
-                            if child_id == fact.body_node_id {
-                                fact.body_capture = true;
-                                fact.captures_body_local |= in_body;
-                            } else if fact
-                                .header_bindings
-                                .iter()
-                                .any(|binding| binding.name == scoping.symbol_name(symbol_id))
-                                && let AstKind::ForStatement(statement) = nodes.kind(loop_id)
-                                && matches!(&statement.init, Some(oxc_ast::ast::ForStatementInit::VariableDeclaration(declaration)) if declaration.kind == VariableDeclarationKind::Let)
-                            {
-                                if statement
-                                    .init
-                                    .as_ref()
-                                    .is_some_and(|init| init.node_id() == child_id)
-                                {
-                                    fact.init_capture = true;
-                                } else {
-                                    fact.header_capture = true;
-                                }
-                            }
+                        if crossed {
+                            record_capture(semantic, loop_fact, child, symbol_id, in_body);
                         }
                         break;
                     }
                     let kind = nodes.kind(ancestor);
-                    if kind.is_function_like()
-                        || matches!(kind, AstKind::PropertyDefinition(property) if !property.r#static)
-                    {
-                        crossed_boundary = true;
-                    }
-                    child_id = ancestor;
+                    crossed |= kind.is_function_like()
+                        || matches!(kind,AstKind::PropertyDefinition(p) if !p.r#static);
+                    child = ancestor;
                 }
             }
         }
+    }
+    for frame in active {
+        loop_facts.get_mut(&frame.id).unwrap().serial = frame.serial;
     }
     // A direct eval can close over a header without an identifier reference.
     // Use the existing per-iteration lowering, including its handling of
@@ -1733,8 +1767,59 @@ fn classify_captured_loops(semantic: &Semantic<'_>) -> FxHashMap<NodeId, Capture
             }
         }
     }
-    loop_facts.retain(|_, fact| fact.body_capture || fact.header_capture || fact.init_capture);
+    // Fold uncaptured regions into their nearest moving owner. An
+    // intervening iteration remains visible to the direct-child check.
+    for &id in order.iter().rev() {
+        let fact = &loop_facts[&id];
+        if fact.serial
+            && let Some(parent) = fact.parent
+        {
+            loop_facts.get_mut(&parent).unwrap().serial = true;
+        }
+    }
+    for id in order {
+        if let Some(parent) = loop_facts[&id].parent {
+            let enclosing = &loop_facts[&parent];
+            if !enclosing.captured() {
+                let next = enclosing.parent;
+                loop_facts.get_mut(&id).unwrap().parent = next;
+            }
+        }
+    }
+    loop_facts.retain(|_, fact| fact.captured());
     loop_facts
+}
+
+impl CapturedLoop {
+    fn captured(&self) -> bool {
+        self.body_capture || self.header_capture || self.init_capture
+    }
+}
+
+fn record_capture(
+    semantic: &Semantic<'_>,
+    fact: &mut CapturedLoop,
+    child: NodeId,
+    symbol: SymbolId,
+    local: bool,
+) {
+    if child == fact.body_node_id {
+        fact.body_capture = true;
+        fact.captures_body_local |= local;
+    } else if fact
+        .header_bindings
+        .iter()
+        .any(|b| b.name == semantic.scoping().symbol_name(symbol))
+        && let AstKind::ForStatement(statement) = semantic.nodes().kind(fact.node_id)
+        && let Some(oxc_ast::ast::ForStatementInit::VariableDeclaration(init)) = &statement.init
+        && init.kind == VariableDeclarationKind::Let
+    {
+        if init.node_id.get() == child {
+            fact.init_capture = true;
+        } else {
+            fact.header_capture = true;
+        }
+    }
 }
 
 fn loop_body(kind: AstKind<'_>) -> Option<&Statement<'_>> {
@@ -3117,20 +3202,18 @@ mod tests {
                     .build(&parsed.program);
                 assert!(semantic.diagnostics.is_empty());
                 let plan = prepare_captured_loop_ast(&source, &semantic.semantic).unwrap();
-                let rounds = if super::super::transform::force_semantic_rebuild() {
-                    1
-                } else {
-                    expected
-                };
-                assert_eq!(plan.roots.len(), 2 * rounds, "{body}");
+                let count =
+                    if super::super::transform::force_semantic_rebuild() || body.contains("eval") {
+                        2
+                    } else {
+                        // The independent sibling now comes first after reversal.
+                        2 + expected
+                    };
+                assert_eq!(plan.roots.len(), count, "{body}");
                 drop(semantic);
                 assert!(run_captured_loop_ast(&allocator, &mut parsed.program, plan).unwrap());
                 let code = oxc_codegen::Codegen::new().build(&parsed.program).code;
-                assert_eq!(
-                    code.matches("var _loopResult").count(),
-                    2 * rounds,
-                    "{code}"
-                );
+                assert_eq!(code.matches("var _loopResult").count(), count, "{code}");
             }
         }
     }
