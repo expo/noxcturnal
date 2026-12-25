@@ -39,7 +39,7 @@ pub(super) fn has_syntax(semantic: &Semantic<'_>) -> bool {
     semantic.nodes().iter().any(|node| is_selected(node.kind()))
 }
 
-fn is_selected(kind: AstKind<'_>) -> bool {
+pub(super) fn is_selected(kind: AstKind<'_>) -> bool {
     matches!(kind, AstKind::ForOfStatement(statement) if !statement.r#await)
 }
 

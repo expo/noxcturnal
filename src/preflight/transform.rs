@@ -1087,16 +1087,31 @@ fn transform_with_function_map(
         } else {
             false
         };
-        if had_for_of_syntax {
+        let mut refresh = had_parameters_ast_syntax || had_for_of_syntax;
+        let late_patterns = early_destructuring_ast_plan.is_none()
+            && (options.destructuring == Some(true) || focused_object_rest);
+        // Type-only bindings and JSX references need Oxc's name classification.
+        let live_patterns = late_patterns && !program.source_type.is_typescript()
+            && !program.source_type.is_jsx() && !force_semantic_rebuild();
+        if had_for_of_syntax && !live_patterns {
             let Some(counts) = super::for_of::postcondition_counts(&program) else {
                 return Ok(fatal("for-of-postcondition-failed", [] as [String; 0]));
             };
-            analysis = Analysis::new(Some(counts));
+            analysis.observe(counts);
         }
-        let mut refresh = had_parameters_ast_syntax || had_for_of_syntax;
-        let mut destructuring_ast_plan = if early_destructuring_ast_plan.is_some() {
-            early_destructuring_ast_plan
-        } else if options.destructuring == Some(true) || focused_object_rest {
+        let mut destructuring_ast_plan = if live_patterns {
+            match super::destructuring::prepare_live(
+                &program, classes_custom_helper_requests.scope_names(),
+                options.helpers_mode.as_deref() == Some("inline"),
+                options.destructuring != Some(true), object_rest_loose, had_for_of_syntax,
+            ) {
+                Ok((plan,counts)) => {
+                    analysis.observe(counts);
+                    Some(plan)
+                }
+                Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
+            }
+        } else if late_patterns {
             let mut semantic = rebuild(&mut analysis, Build::Destructuring, &program);
             if !semantic.diagnostics.is_empty() {
                 return Ok(fatal(
@@ -1139,7 +1154,7 @@ fn transform_with_function_map(
             }
             Some(plan)
         } else {
-            None
+            early_destructuring_ast_plan
         };
         let mut had_destructuring_ast_syntax = false;
         let mut destructuring_custom_helper_requests =
@@ -3499,14 +3514,14 @@ mod tests {
     fn mixed_plans_refresh_once_per_structural_edit() {
         use crate::semantic::analysis::TRACE;
         for (body, expected) in [
-            ("for(let item of xs) sink(item)", vec![Build::Destructuring]),
+            ("for(let item of xs) sink(item)", vec![Build::BlockScoping]),
             (
                 "for(let {item} of xs) sink(item)",
-                vec![Build::Destructuring, Build::BlockScoping],
+                vec![Build::BlockScoping],
             ),
             (
                 "const fixed=value; fixed=other",
-                vec![Build::Destructuring, Build::Downstream],
+                vec![Build::BlockScoping, Build::Downstream],
             ),
         ] {
             TRACE.with_borrow_mut(Vec::clear);

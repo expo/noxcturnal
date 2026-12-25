@@ -137,6 +137,10 @@ impl Analysis {
         Self { previous }
     }
 
+    pub(crate) fn observe(&mut self, stats: Stats) {
+        self.previous = Some(stats);
+    }
+
     pub(crate) fn build<'a>(
         &mut self,
         reason: Build,
