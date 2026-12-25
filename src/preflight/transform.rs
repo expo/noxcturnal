@@ -237,6 +237,19 @@ pub struct NativePreflightResult {
     pub function_map: Option<crate::sourcemap::function_map::FunctionMap>,
 }
 
+/// State that survives the optional compiler and its fixups. Only a
+/// compiler pass can introduce statements before the helper preamble.
+#[derive(Default)]
+struct CompilerOutput {
+    scoping: Scoping,
+    input_statements: Option<FxHashSet<Address>>,
+    runtime_declarations: FxHashSet<Address>,
+    helpers_used: FxHashMap<oxc_transformer::Helper, String>,
+    injected_dependency_references: Vec<Address>,
+    external_helper_references: Vec<Address>,
+    intrinsic_aliases: Vec<(&'static str, String)>,
+}
+
 #[derive(Default)]
 struct ResidentInput {
     normalized_javascript: bool,
@@ -662,14 +675,16 @@ fn transform_with_function_map(
     };
     // The compatible owner is still pristine here. Do not use selection facts
     // after a pass that may introduce patterns, lexical declarations or loops.
+    let run_compiler = active_source_type.is_typescript()
+        || active_source_type.is_jsx()
+        || requires_compiler_pass(&options)
+        || force_semantic_rebuild();
     let inactive = final_program
         .borrow_owner()
         .structural
         .get()
         .is_some_and(|syntax| {
-            !active_source_type.is_typescript()
-                && !active_source_type.is_jsx()
-                && !requires_compiler_pass(&options)
+            !run_compiler
                 && !(syntax.lexical && options.block_scoping == Some(true))
                 && !(syntax.parameters && options.parameters == Some(true))
                 && !(syntax.iteration && options.for_of == Some(true))
@@ -679,7 +694,6 @@ fn transform_with_function_map(
                 && options.compact != Some(true)
                 && options.constant_folding != Some(true)
                 && options.dead_code_elimination != Some(true)
-                && !force_semantic_rebuild()
         });
     let generic_pipeline =
         requires_generic_pipeline(&options) && !conditional_jsx_without_work && !inactive;
@@ -1047,7 +1061,9 @@ fn transform_with_function_map(
                 structural_custom_helper_requests
                     .scope_names()
                     .chain(classes_custom_helper_requests.scope_names()),
-                |graph| !structural_custom_helper_requests.is_empty() || needs_downstream_scoping(&options, graph),
+                |graph| !structural_custom_helper_requests.is_empty()
+                    || (!run_compiler && options.dead_code_elimination == Some(true))
+                    || needs_downstream_scoping(&options, graph),
             ) {
                 Ok(plan) => Some(plan),
                 Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
@@ -1301,7 +1317,11 @@ fn transform_with_function_map(
             origins.lowered_lets = bare_lets;
             structural_custom_helper_requests.prepend(requests);
         }
-        if analysis.needs(Demand::Transformer) {
+        // A native-only phase can defer an invalid graph to the first real
+        // consumer. DCE can then share a rebuild with control-flow folding.
+        if (run_compiler || !structural_custom_helper_requests.is_empty()
+            || !destructuring_custom_helper_requests.is_empty())
+            && analysis.needs(Demand::Transformer) {
             #[cfg(test)]
             FUSED_REFRESHES.with(|count| count.set(count.get() + 1));
             // Structural changes such as ForOf's new try/catch scope need
@@ -1319,154 +1339,167 @@ fn transform_with_function_map(
                 .chain(destructuring_custom_helper_requests.scope_names())
                 .chain(classes_custom_helper_requests.scope_names()),
         );
-        // Oxc visits React Refresh before async-to-generator on the same expression.
-        // Refresh replaces a hook-using async function expression with
-        // `_s(<function>, "…")`, so by the time the async visitor exits that
-        // expression there is no function left for it to wrap — while the `await`s
-        // inside it, visited earlier as descendants, have already become `yield`s.
-        // The result is a bare `yield` in a body that is still `async`, which the
-        // next parse rejects. Babel avoids this by re-queuing replaced nodes.
-        //
-        // Refresh has to stay in this pass to see JSX, so separating the two is this
-        // pass's problem and not the language prepass's. Deferring async lowering to
-        // a second run restores the ordering; the first hands back its updated
-        // scoping, so it costs one traversal and no semantic rebuild, and it only
-        // happens for the app source that enables Refresh at all.
-        let deferred_async = (transform_options.jsx.refresh.is_some()
-            && (transform_options.env.es2017.async_to_generator
-                || transform_options.env.es2018.async_generator_functions))
-            .then(|| {
-                let mut deferred = TransformOptions {
-                    cwd: transform_options.cwd.clone(),
-                    injected_dependencies: transform_options.injected_dependencies,
-                    assumptions: transform_options.assumptions,
-                    jsx: JsxOptions::disable(),
-                    ..TransformOptions::default()
-                };
-                deferred.helper_loader = transform_options.helper_loader.clone();
-                deferred.env.es2017.async_to_generator =
-                    std::mem::take(&mut transform_options.env.es2017.async_to_generator);
-                deferred.env.es2018.async_generator_functions =
-                    std::mem::take(&mut transform_options.env.es2018.async_generator_functions);
-                deferred
-            });
-        let mut export_namespace_attributes = if options.export_namespace_from == Some(true) {
-            capture_export_namespace_attributes(allocator, &program)
-        } else {
-            Vec::new()
-        };
-        // Oxc preserves the complete JSX element span on its generated factory
-        // call. Fragments have no props to spread; nested elements are collected.
-        // Comment directives can select the classic runtime after options are
-        // parsed, so record origins before the transform and apply them only when
-        // the returned runtime is classic.
-        let jsx_origins = object_spread::JsxOrigins::collect(&program);
-        let input_statements = program.body.iter().map(GetAddress::address).collect::<FxHashSet<_>>();
-        let mut transformed = Transformer::new(
-            allocator,
-            Path::new(options.source_filename.as_deref().unwrap_or(&filename)),
-            &transform_options,
-        )
-        .with_jsx_directives(jsx_directives)
-        .build_with_scoping(scoping, &mut program);
-        restore_export_namespace_attributes(&mut program, &mut export_namespace_attributes);
-        if let Some(deferred) = deferred_async
-            && transformed.diagnostics.is_empty()
-        {
-            let async_pass = Transformer::new(
+        // The native planners own parameters, for-of, destructuring and
+        // block scoping. With no compiler plugins or language work there
+        // are no injected dependencies, compiler diagnostics or fixups.
+        let mut transformed = if run_compiler {
+            // Oxc visits React Refresh before async-to-generator on the same expression.
+            // Refresh replaces a hook-using async function expression with
+            // `_s(<function>, "…")`, so by the time the async visitor exits that
+            // expression there is no function left for it to wrap — while the `await`s
+            // inside it, visited earlier as descendants, have already become `yield`s.
+            // The result is a bare `yield` in a body that is still `async`, which the
+            // next parse rejects. Babel avoids this by re-queuing replaced nodes.
+            //
+            // Refresh has to stay in this pass to see JSX, so separating the two is this
+            // pass's problem and not the language prepass's. Deferring async lowering to
+            // a second run restores the ordering; the first hands back its updated
+            // scoping, so it costs one traversal and no semantic rebuild, and it only
+            // happens for the app source that enables Refresh at all.
+            let deferred_async = (transform_options.jsx.refresh.is_some()
+                && (transform_options.env.es2017.async_to_generator
+                    || transform_options.env.es2018.async_generator_functions))
+                .then(|| {
+                    let mut deferred = TransformOptions {
+                        cwd: transform_options.cwd.clone(),
+                        injected_dependencies: transform_options.injected_dependencies,
+                        assumptions: transform_options.assumptions,
+                        jsx: JsxOptions::disable(),
+                        ..TransformOptions::default()
+                    };
+                    deferred.helper_loader = transform_options.helper_loader.clone();
+                    deferred.env.es2017.async_to_generator =
+                        std::mem::take(&mut transform_options.env.es2017.async_to_generator);
+                    deferred.env.es2018.async_generator_functions =
+                        std::mem::take(&mut transform_options.env.es2018.async_generator_functions);
+                    deferred
+                });
+            let mut export_namespace_attributes = if options.export_namespace_from == Some(true) {
+                capture_export_namespace_attributes(allocator, &program)
+            } else {
+                Vec::new()
+            };
+            // Oxc preserves the complete JSX element span on its generated factory
+            // call. Fragments have no props to spread; nested elements are collected.
+            // Comment directives can select the classic runtime after options are
+            // parsed, so record origins before the transform and apply them only when
+            // the returned runtime is classic.
+            let jsx_origins = object_spread::JsxOrigins::collect(&program);
+            let input_statements = program.body.iter().map(GetAddress::address).collect::<FxHashSet<_>>();
+            let mut transformed = Transformer::new(
                 allocator,
                 Path::new(options.source_filename.as_deref().unwrap_or(&filename)),
-                &deferred,
+                &transform_options,
             )
-            .build_with_scoping(transformed.scoping, &mut program);
-            transformed
-                .generated_async_iterators
-                .extend(async_pass.generated_async_iterators);
-            transformed.diagnostics = async_pass.diagnostics;
-            transformed.scoping = async_pass.scoping;
-            #[expect(deprecated)]
-            transformed.helpers_used.extend(async_pass.helpers_used);
-            transformed.intrinsic_aliases.extend(async_pass.intrinsic_aliases);
-            transformed.external_helper_references.extend(async_pass.external_helper_references);
-            transformed.runtime_helper_bindings.extend(async_pass.runtime_helper_bindings);
-            transformed.injected_dependency_references.extend(async_pass.injected_dependency_references);
-        }
-        if !transformed.generated_async_iterators.is_empty() && transformed.diagnostics.is_empty() {
-            let requests = validate_generated_async_iterator_results(
-                allocator,
-                &mut program,
-                &transformed.scoping,
-                &transformed.generated_async_iterators,
-            );
-            if !requests.is_empty() {
-                structural_custom_helper_requests.prepend(requests);
-            }
-        }
-        if !transformed.diagnostics.is_empty() {
-            // This pinned Oxc diagnostic is an explicit compatibility boundary,
-            // not malformed TypeScript. Do not hide any accompanying fatal error.
-            if transformed.diagnostics.iter().all(|diagnostic| diagnostic.message == "Namespaces exporting non-const are not supported by Oxc. Change to const or see: https://oxc.rs/docs/guide/usage/transformer/typescript.html#partial-namespace-support") {
-                return Ok(unsupported("mutable-namespace-export", transformed.diagnostics));
-            }
-            let mut failure = located_fatal("transform-error", transformed.diagnostics.into_vec(), source);
-            if let Some(location) = failure.error_location.take() {
-                let layers: Vec<_> = rewrite_layers.iter().map(DecodedLayer::pack).collect();
-                failure.error_location = crate::sourcemap::trace_position(
-                    &layers,
-                    location.line - 1,
-                    location.column,
+            .with_jsx_directives(jsx_directives)
+            .build_with_scoping(scoping, &mut program);
+            restore_export_namespace_attributes(&mut program, &mut export_namespace_attributes);
+            if let Some(deferred) = deferred_async
+                && transformed.diagnostics.is_empty()
+            {
+                let async_pass = Transformer::new(
+                    allocator,
+                    Path::new(options.source_filename.as_deref().unwrap_or(&filename)),
+                    &deferred,
                 )
-                .map_err(|error| {
-                    Error::new(
-                        Status::GenericFailure,
-                        format!("native error location tracing failed: {error:?}"),
+                .build_with_scoping(transformed.scoping, &mut program);
+                transformed
+                    .generated_async_iterators
+                    .extend(async_pass.generated_async_iterators);
+                transformed.diagnostics = async_pass.diagnostics;
+                transformed.scoping = async_pass.scoping;
+                #[expect(deprecated)]
+                transformed.helpers_used.extend(async_pass.helpers_used);
+                transformed.intrinsic_aliases.extend(async_pass.intrinsic_aliases);
+                transformed.external_helper_references.extend(async_pass.external_helper_references);
+                transformed.runtime_helper_bindings.extend(async_pass.runtime_helper_bindings);
+                transformed.injected_dependency_references.extend(async_pass.injected_dependency_references);
+            }
+            if !transformed.generated_async_iterators.is_empty() && transformed.diagnostics.is_empty() {
+                let requests = validate_generated_async_iterator_results(
+                    allocator,
+                    &mut program,
+                    &transformed.scoping,
+                    &transformed.generated_async_iterators,
+                );
+                if !requests.is_empty() {
+                    structural_custom_helper_requests.prepend(requests);
+                }
+            }
+            if !transformed.diagnostics.is_empty() {
+                // This pinned Oxc diagnostic is an explicit compatibility boundary,
+                // not malformed TypeScript. Do not hide any accompanying fatal error.
+                if transformed.diagnostics.iter().all(|diagnostic| diagnostic.message == "Namespaces exporting non-const are not supported by Oxc. Change to const or see: https://oxc.rs/docs/guide/usage/transformer/typescript.html#partial-namespace-support") {
+                    return Ok(unsupported("mutable-namespace-export", transformed.diagnostics));
+                }
+                let mut failure = located_fatal("transform-error", transformed.diagnostics.into_vec(), source);
+                if let Some(location) = failure.error_location.take() {
+                    let layers: Vec<_> = rewrite_layers.iter().map(DecodedLayer::pack).collect();
+                    failure.error_location = crate::sourcemap::trace_position(
+                        &layers,
+                        location.line - 1,
+                        location.column,
                     )
-                })?
-                .map(|(line, column)| NativeErrorLocation { line: line + 1, column });
+                    .map_err(|error| {
+                        Error::new(
+                            Status::GenericFailure,
+                            format!("native error location tracing failed: {error:?}"),
+                        )
+                    })?
+                    .map(|(line, column)| NativeErrorLocation { line: line + 1, column });
+                }
+                return Ok(failure);
             }
-            return Ok(failure);
-        }
-        if transform_options.jsx.jsx_plugin && transformed.jsx_runtime == JsxRuntime::Classic {
-            let (changed, jsx_helper_requests) = object_spread::run_jsx_props(
-                allocator,
-                &mut program,
-                options.helpers_mode.as_deref() != Some("runtime"),
-                &jsx_origins,
-            );
-            if changed {
-                structural_custom_helper_requests.prepend(jsx_helper_requests);
+            if transform_options.jsx.jsx_plugin && transformed.jsx_runtime == JsxRuntime::Classic {
+                let (changed, jsx_helper_requests) = object_spread::run_jsx_props(
+                    allocator,
+                    &mut program,
+                    options.helpers_mode.as_deref() != Some("runtime"),
+                    &jsx_origins,
+                );
+                if changed {
+                    structural_custom_helper_requests.prepend(jsx_helper_requests);
+                }
             }
-        }
-        #[expect(deprecated)]
-        let rewrites_object_rest_helper = object_rest_loose
-            && transformed
-                .helpers_used
-                .iter()
-                .any(|(helper, _)| *helper == oxc_transformer::Helper::ObjectWithoutProperties);
-        if rewrites_object_rest_helper {
-            ObjectRestLooseCompletionRewriter::new(allocator, &transformed)
-                .visit_program(&mut program);
-        }
-        if options.private_methods == Some(true) || options.private_property_in_object == Some(true)
-        {
-            let mut detector = ClassFeaturesUnsupportedDetector {
-                check_private_methods: options.private_methods == Some(true),
-                check_private_in: options.private_property_in_object == Some(true),
-                ..ClassFeaturesUnsupportedDetector::default()
-            };
-            detector.visit_program(&program);
-            if detector.has_unsupported_syntax() {
-                return Ok(fatal(
-                    "class-features-postcondition-failed",
-                    [] as [String; 0],
-                ));
+            #[expect(deprecated)]
+            let rewrites_object_rest_helper = object_rest_loose
+                && transformed
+                    .helpers_used
+                    .iter()
+                    .any(|(helper, _)| *helper == oxc_transformer::Helper::ObjectWithoutProperties);
+            if rewrites_object_rest_helper {
+                ObjectRestLooseCompletionRewriter::new(allocator, &transformed)
+                    .visit_program(&mut program);
             }
-        }
-        let runtime_declarations =
-            runtime_helper_declarations(&program, &transformed.runtime_helper_bindings);
-        // Oxc maintains the IDs used for emission. Dependency analysis
-        // still requires a complete graph, even if no fixup pass ran.
-        analysis.change(Change::Lowering, Effect::Surviving);
+            if options.private_methods == Some(true) || options.private_property_in_object == Some(true)
+            {
+                let mut detector = ClassFeaturesUnsupportedDetector {
+                    check_private_methods: options.private_methods == Some(true),
+                    check_private_in: options.private_property_in_object == Some(true),
+                    ..ClassFeaturesUnsupportedDetector::default()
+                };
+                detector.visit_program(&program);
+                if detector.has_unsupported_syntax() {
+                    return Ok(fatal(
+                        "class-features-postcondition-failed",
+                        [] as [String; 0],
+                    ));
+                }
+            }
+            analysis.change(Change::Lowering, Effect::Surviving);
+            #[expect(deprecated)]
+            CompilerOutput {
+                scoping: transformed.scoping,
+                input_statements: Some(input_statements),
+                runtime_declarations: runtime_helper_declarations(&program,&transformed.runtime_helper_bindings),
+                helpers_used: transformed.helpers_used,
+                injected_dependency_references: transformed.injected_dependency_references,
+                external_helper_references: transformed.external_helper_references,
+                intrinsic_aliases: transformed.intrinsic_aliases,
+            }
+        } else {
+            CompilerOutput {scoping, ..Default::default()}
+        };
         if options.block_scoping == Some(true) && block_scoping::has_remaining_syntax(&program) {
             // The pass above runs before the Oxc transformer, and the transformer
             // lowers TypeScript enums and namespaces into `let` bindings of its own
@@ -1527,7 +1560,6 @@ fn transform_with_function_map(
             transformed.scoping = scoping;
             analysis.change(Change::Removal, Effect::Surviving);
         }
-        #[expect(deprecated)]
         let helper_requests: Vec<_> = transformed.helpers_used.into_iter().collect();
         let oxc_codegen_only_transform_selected = options.explicit_resource_management
             == Some(true)
@@ -1687,8 +1719,8 @@ fn transform_with_function_map(
         }
         if materializes_helpers {
             let insertion = program.body.iter().take_while(|statement| {
-                !input_statements.contains(&statement.address())
-                    && is_safe_helper_preamble(statement, &runtime_declarations)
+                transformed.input_statements.as_ref().is_some_and(|inputs| !inputs.contains(&statement.address()))
+                    && is_safe_helper_preamble(statement, &transformed.runtime_declarations)
             }).count();
             // Generated fragments are already formatted by our code generator.
             // Keep them opaque, as with Oxc's inline bundle. Runtime module
@@ -3559,6 +3591,55 @@ mod tests {
             if source.contains("of x)") || source.contains("in x)") {
                 assert!(result.code.unwrap().contains("_loopHead("));
             }
+        }
+    }
+
+    #[test]
+    fn native_only_dce_keeps_current_bindings_and_rebuilds_after_real_edits() {
+        use crate::semantic::analysis::{EDITS, TRACE};
+        for (source, compiler, expected) in [
+            ("{let x=value; sink(x)}", false, vec![]),
+            ("var {a,b}=obj; use(a)", false, vec![]),
+            (
+                "function f(x=1){return x} use(f)",
+                false,
+                vec![Build::PostBlock],
+            ),
+            ("const x=1; use(x?.y)", true, vec![Build::Dce]),
+            ("use(true ? 1 : missing)", false, vec![Build::Dce]),
+        ] {
+            TRACE.with_borrow_mut(Vec::clear);
+            EDITS.with_borrow_mut(Vec::clear);
+            let result = transform(
+                source.into(),
+                "input.cjs".into(),
+                NativePreflightOptions {
+                    block_scoping: Some(true),
+                    parameters: Some(true),
+                    destructuring: Some(true),
+                    optional_chaining: Some(compiler),
+                    constant_folding: Some(true),
+                    dead_code_elimination: Some(true),
+                    optimization_module_context: Some(true),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            assert_eq!(result.status, "complete", "{source}");
+            let events = TRACE.take();
+            assert_eq!(
+                EDITS
+                    .take()
+                    .iter()
+                    .any(|(change, _)| *change == Change::Lowering),
+                compiler,
+                "{source}"
+            );
+            assert_eq!(
+                events.iter().skip(1).map(|e| e.0).collect::<Vec<_>>(),
+                expected,
+                "{source} {events:?}"
+            );
         }
     }
 
