@@ -5,7 +5,8 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use crate::semantic::analysis::{Analysis, Build};
+use crate::semantic::analysis::{Analysis, Build, Change, Demand};
+use crate::semantic::edit::Effect;
 use crate::semantic::edit::reserve_custom_helper_scope_names;
 use crate::syntax::parsed::{OwnedProgram, parse_owned, take_compatible};
 use napi::{Error, Result, Status, bindgen_prelude::Buffer};
@@ -833,11 +834,12 @@ fn transform_with_function_map(
                     .is_ok_and(|plan| plan.is_empty())
             {
                 plan.reserve_helper(&mut structural_custom_helper_requests);
-                delayed_heads = Some((plan, reads));
+                delayed_heads = Some((analysis.generation(), plan, reads));
                 semantic
             } else {
                 drop(semantic);
                 plan.apply(allocator, &mut program, &mut structural_custom_helper_requests);
+                analysis.change(Change::Guards, Effect::Invalidated);
                 rebuild(&mut analysis, Build::LoopHeads, &program)
             }
         } else {
@@ -851,6 +853,7 @@ fn transform_with_function_map(
         let mut semantic = if let Some(plan) = arguments_plan {
             drop(semantic);
             structural_custom_helper_requests.prepend(super::arguments::run(allocator, &mut program, plan));
+            analysis.change(Change::Arguments, Effect::Invalidated);
             analysis.build(Build::Arguments, &program)
         } else {
             semantic
@@ -876,6 +879,7 @@ fn transform_with_function_map(
                     }
                     Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
                 }
+                analysis.change(Change::Captures, Effect::Invalidated);
                 semantic = rebuild(&mut analysis, Build::Captures, &program);
                 if !semantic.diagnostics.is_empty() {
                     return Ok(fatal(
@@ -933,6 +937,7 @@ fn transform_with_function_map(
                 if !changed {
                     return Ok(fatal("classes-ast-target-missing", [] as [String; 0]));
                 }
+                analysis.change(Change::Classes, Effect::Invalidated);
                 let rebuilt = rebuild(&mut analysis, Build::Classes, &program);
                 if !rebuilt.diagnostics.is_empty() {
                     return Ok(fatal(
@@ -1029,8 +1034,10 @@ fn transform_with_function_map(
             None
         };
         let mut scoping = semantic.semantic.into_scoping();
-        if let Some((plan, reads)) = delayed_heads {
+        if let Some((generation, plan, reads)) = delayed_heads {
+            assert!(analysis.accepts(generation), "loop guards outlived their planning graph");
             plan.apply_direct(allocator, &mut program, &mut scoping, reads);
+            analysis.change(Change::Guards, Effect::Updated);
         }
         let had_parameters_ast_syntax =
             if let Some(plan) = parameters_ast_plan.filter(|plan| !plan.is_empty()) {
@@ -1095,7 +1102,12 @@ fn transform_with_function_map(
         } else {
             false
         };
-        let mut refresh = had_parameters_ast_syntax || had_for_of_syntax;
+        if had_parameters_ast_syntax {
+            analysis.change(Change::Parameters, Effect::Invalidated);
+        }
+        if had_for_of_syntax {
+            analysis.change(Change::Iteration, Effect::Invalidated);
+        }
         let late_patterns = patterns_possible && early_destructuring_ast_plan.is_none()
             && (options.destructuring == Some(true) || focused_object_rest);
         // Type-only bindings and JSX references need Oxc's name classification.
@@ -1158,7 +1170,6 @@ fn transform_with_function_map(
                     };
                 }
                 scoping = semantic.semantic.into_scoping();
-                refresh = false;
             }
             Some(plan)
         } else {
@@ -1171,7 +1182,7 @@ fn transform_with_function_map(
             .take()
             .filter(|plan| !plan.is_empty())
         {
-            refresh |= !plan.preserves_bindings();
+            let effect = if plan.preserves_bindings() { Effect::Preserved } else { Effect::Invalidated };
             let (changed, requests) = {
                 match super::destructuring::run_ast(allocator, &mut program, plan) {
                     Ok(result) => result,
@@ -1179,6 +1190,7 @@ fn transform_with_function_map(
                 }
             };
             if changed {
+                analysis.change(Change::Patterns, effect);
                 had_destructuring_ast_syntax = true;
                 destructuring_custom_helper_requests.prepend(requests);
             }
@@ -1227,6 +1239,7 @@ fn transform_with_function_map(
                         break semantic;
                     }
                     drop(semantic);
+                    analysis.change(Change::Captures, Effect::Invalidated);
                     match block_scoping::run_captured_loop_ast(allocator, &mut program, captured) {
                         Ok(true) => {}
                         Ok(false) => {
@@ -1251,8 +1264,11 @@ fn transform_with_function_map(
                     Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
                 }
             };
-            refresh = plan.prepare_dynamic_bindings(allocator, &mut program, &mut origins.dynamic)
-                || effect.needs_build();
+            if plan.prepare_dynamic_bindings(allocator, &mut program, &mut origins.dynamic) {
+                analysis.change(Change::Dynamic, Effect::Invalidated);
+            } else {
+                analysis.change(Change::Block, effect);
+            }
             let (requests, bare_lets) = block_scoping::run(
                 allocator,
                 &mut program,
@@ -1262,7 +1278,7 @@ fn transform_with_function_map(
             origins.lowered_lets = bare_lets;
             structural_custom_helper_requests.prepend(requests);
         }
-        if refresh {
+        if analysis.needs(Demand::Bindings) {
             #[cfg(test)]
             FUSED_REFRESHES.with(|count| count.set(count.get() + 1));
             // Structural changes such as ForOf's new try/catch scope need
@@ -1425,8 +1441,9 @@ fn transform_with_function_map(
         }
         let runtime_declarations =
             runtime_helper_declarations(&program, &transformed.runtime_helper_bindings);
-        let mut post_block_invalidated = false;
-        let mut post_block_built = false;
+        // Oxc maintains the IDs used for emission. Dependency analysis
+        // still requires a complete graph, even if no fixup pass ran.
+        analysis.change(Change::Lowering, Effect::Surviving);
         if options.block_scoping == Some(true) && block_scoping::has_remaining_syntax(&program) {
             // The pass above runs before the Oxc transformer, and the transformer
             // lowers TypeScript enums and namespaces into `let` bindings of its own
@@ -1446,9 +1463,11 @@ fn transform_with_function_map(
             match block_scoping::prepare_live(&mut semantic.semantic, std::iter::empty(), |_| true) {
                 Ok((mut plan, effect)) => {
                     transformed.scoping = semantic.semantic.into_scoping();
-                    post_block_built = true;
-                    post_block_invalidated = plan.prepare_dynamic_bindings(allocator, &mut program, &mut origins.dynamic)
-                        || effect.needs_build();
+                    if plan.prepare_dynamic_bindings(allocator, &mut program, &mut origins.dynamic) {
+                        analysis.change(Change::Dynamic, Effect::Invalidated);
+                    } else {
+                        analysis.change(Change::Block, effect);
+                    }
                     let (requests, bare_lets) = block_scoping::run(
                         allocator,
                         &mut program,
@@ -1474,19 +1493,16 @@ fn transform_with_function_map(
             options.constant_folding == Some(true),
             options.dead_code_elimination == Some(true),
             options.optimization_module_context == Some(true),
-            (post_block_built && !post_block_invalidated && !inserted_strictness
+            (!analysis.needs(Demand::Bindings) && !inserted_strictness
                 && options.dead_code_elimination == Some(true))
                 .then(|| std::mem::take(&mut transformed.scoping)),
             &mut analysis,
         );
         let dce_analysis_failed = options.dead_code_elimination == Some(true) && dce_scoping.is_none();
-        if dce_analysis_failed && post_block_built {
-            post_block_invalidated = true;
-        }
         if let Some(optimize::SurvivingBindings(scoping)) = dce_scoping {
             // DCE analyzed the tree after the second block-scoping pass.
             transformed.scoping = scoping;
-            post_block_invalidated = false;
+            analysis.change(Change::Removal, Effect::Surviving);
         }
         #[expect(deprecated)]
         let helper_requests: Vec<_> = transformed.helpers_used.into_iter().collect();
@@ -1578,7 +1594,7 @@ fn transform_with_function_map(
             || (injected_requires && options.injected_dependencies.as_deref() == Some("require"));
         // Hoisting and renaming change the names available to the shared registry.
         // Also exercise this boundary in debug tests with no natural rebuild.
-        let refreshed = force_semantic_rebuild() || (post_block_invalidated && needs_reservations);
+        let refreshed = force_semantic_rebuild() || (analysis.needs(Demand::Surviving) && needs_reservations);
         if refreshed {
             let rebuilt = rebuild(&mut analysis, Build::HelperProtection, &program);
             if !rebuilt.diagnostics.is_empty() {
@@ -3591,9 +3607,13 @@ mod tests {
     }
 
     #[test]
-    fn fold_reuses_validation_until_an_actual_edit() {
+    fn fold_reuses_validation_until_a_binding_edit() {
         use crate::semantic::analysis::TRACE;
-        for (expr, expected) in [("value", false), ("1 + 2", true)] {
+        for (expr, expected) in [
+            ("value", false),
+            ("1 + 2", false),
+            ("true ? 1 : missing", true),
+        ] {
             TRACE.with_borrow_mut(Vec::clear);
             let result = transform(
                 format!("globalThis.out = {expr};"),

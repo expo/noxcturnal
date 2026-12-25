@@ -125,16 +125,100 @@ impl Build {
     }
 }
 
-/// Hints for successive snapshots of one program. No graph or AST references
-/// are retained. Edited trees can grow beyond these estimates.
+/// Binding consumers can use the complete graph. Helper protection only
+/// needs IDs attached to surviving syntax. No edit preserves an AstNodes index.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Demand {
+    Bindings,
+    Surviving,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Change {
+    Arguments,
+    Captures,
+    Classes,
+    Guards,
+    Parameters,
+    Iteration,
+    Patterns,
+    Block,
+    Dynamic,
+    Lowering,
+    Folding,
+    Removal,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Resolution {
+    #[default]
+    Missing,
+    Current,
+    Surviving,
+    // A terminal planner proved no consumer needs the edited graph.
+    Unused,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Generation(u64);
+
+/// One owner per program. A rebuild can replace IDs without changing syntax.
+/// Conversely, a verified edit changes syntax without replacing surviving IDs.
 #[derive(Default)]
 pub(crate) struct Analysis {
     previous: Option<Stats>,
+    generation: u64,
+    revision: u64,
+    resolution: Resolution,
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(crate) static EDITS:std::cell::RefCell<Vec<(Change,super::edit::Effect)>>=const{std::cell::RefCell::new(Vec::new())};
 }
 
 impl Analysis {
     pub(crate) fn new(previous: Option<Stats>) -> Self {
-        Self { previous }
+        Self {
+            previous,
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn generation(&self) -> Generation {
+        Generation(self.generation)
+    }
+
+    pub(crate) fn accepts(&self, generation: Generation) -> bool {
+        self.generation() == generation && self.resolution == Resolution::Current
+    }
+
+    pub(crate) fn change(&mut self, reason: Change, effect: super::edit::Effect) {
+        use super::edit::Effect;
+        self.revision += 1;
+        self.resolution = match effect {
+            Effect::Invalidated => Resolution::Missing,
+            Effect::Unused => Resolution::Unused,
+            Effect::Surviving => Resolution::Surviving,
+            Effect::Preserved | Effect::Updated => self.resolution,
+        };
+        #[cfg(test)]
+        EDITS.with_borrow_mut(|events| events.push((reason, effect)));
+        #[cfg(feature = "semantic_trace")]
+        eprintln!(
+            "edit {reason:?} effect={effect:?} generation={} revision={} resolution={:?}",
+            self.generation, self.revision, self.resolution
+        );
+        let _ = reason;
+    }
+
+    pub(crate) fn needs(&self, demand: Demand) -> bool {
+        match self.resolution {
+            Resolution::Current => false,
+            Resolution::Surviving => demand == Demand::Bindings,
+            Resolution::Missing => true,
+            Resolution::Unused => false,
+        }
     }
 
     pub(crate) fn observe(&mut self, stats: Stats) {
@@ -151,7 +235,18 @@ impl Analysis {
             estimate.nodes = stats.nodes.saturating_add(stats.nodes / 8);
             Capacity::Estimate(estimate)
         });
+        self.generation += 1;
         let result = reason.run(program, capacity);
+        self.resolution = if result.diagnostics.is_empty() {
+            Resolution::Current
+        } else {
+            Resolution::Missing
+        };
+        #[cfg(feature = "semantic_trace")]
+        eprintln!(
+            "graph {reason:?} generation={} revision={}",
+            self.generation, self.revision
+        );
         self.previous = Some(result.semantic.stats());
         result
     }
@@ -241,6 +336,26 @@ mod tests {
         }
         audit(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"));
     }
+    #[test]
+    fn generation_changes_even_on_an_identical_tree() {
+        use super::super::edit::Effect;
+        let allocator = Allocator::default();
+        let parsed = Parser::new(&allocator, "let value = source", SourceType::mjs()).parse();
+        let mut analysis = Analysis::default();
+        drop(analysis.build(Build::BlockScoping, &parsed.program));
+        let stamp = analysis.generation();
+        analysis.change(Change::Block, Effect::Updated);
+        assert!(analysis.accepts(stamp));
+        analysis.change(Change::Iteration, Effect::Invalidated);
+        analysis.change(Change::Patterns, Effect::Preserved);
+        assert!(analysis.needs(Demand::Bindings));
+        drop(analysis.build(Build::BlockScoping, &parsed.program));
+        assert!(!analysis.accepts(stamp));
+        analysis.change(Change::Removal, Effect::Surviving);
+        assert!(!analysis.needs(Demand::Surviving));
+        assert!(analysis.needs(Demand::Bindings));
+    }
+
     #[test]
     fn capacity_is_never_a_bound_or_a_validation_result() {
         for src in [

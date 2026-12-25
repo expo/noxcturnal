@@ -1,4 +1,5 @@
-use crate::semantic::analysis::{Analysis, Build};
+use crate::semantic::analysis::{Analysis, Build, Change};
+use crate::semantic::edit::Effect;
 use oxc_allocator::GetAllocator;
 use oxc_allocator::{Address, Allocator, GetAddress, TakeIn};
 use oxc_ast::builder::GetAstBuilder;
@@ -41,7 +42,8 @@ pub(super) fn run<'a>(
         if dead_code_elimination {
             let mut folder = ConstantFolder::<true, true>::new(allocator);
             folder.visit_program(program);
-            if folder.changed {
+            if folder.invalidated {
+                builds.change(Change::Folding, Effect::Invalidated);
                 checked_scoping = None;
             }
         } else {
@@ -71,7 +73,7 @@ struct ConstantFolder<'a, const FOLDING: bool, const DEAD_CODE: bool> {
     addition_depth: usize,
     // Scopes nested inside the outermost strict scope are strict too.
     strict_depth: usize,
-    changed: bool,
+    invalidated: bool,
 }
 
 impl<'a, const FOLDING: bool, const DEAD_CODE: bool> ConstantFolder<'a, FOLDING, DEAD_CODE> {
@@ -81,7 +83,7 @@ impl<'a, const FOLDING: bool, const DEAD_CODE: bool> ConstantFolder<'a, FOLDING,
             failed: FxHashSet::default(),
             addition_depth: 0,
             strict_depth: 0,
-            changed: false,
+            invalidated: false,
         }
     }
 
@@ -154,7 +156,7 @@ impl<'a, const FOLDING: bool, const DEAD_CODE: bool> ConstantFolder<'a, FOLDING,
             // The for initializer retains its lexical scope and executes once.
             Statement::new_block_statement(span, replacement, &self.ast)
         };
-        self.changed = true;
+        self.invalidated = true;
     }
 
     // Conditional/logical evaluation performs GetValue and does not trigger
@@ -246,7 +248,19 @@ impl<'a, const FOLDING: bool, const DEAD_CODE: bool> VisitMut<'a>
                     self.failed.insert(address);
                 } else if let Some(value) = evaluate_expression(expression) {
                     if let Some(literal) = self.literal(span, value) {
-                        self.changed = true;
+                        // Primitive operands own no scopes or references.
+                        // Be conservative for wrappers and short-circuited
+                        // operands whose discarded subtrees can carry IDs.
+                        self.invalidated |= !match expression {
+                            Expression::UnaryExpression(unary) => {
+                                primitive_initializer(&unary.argument)
+                            }
+                            Expression::BinaryExpression(binary) => {
+                                primitive_initializer(&binary.left)
+                                    && primitive_initializer(&binary.right)
+                            }
+                            _ => false,
+                        };
                         *expression = literal;
                     }
                 } else {
@@ -274,7 +288,7 @@ impl<'a, const FOLDING: bool, const DEAD_CODE: bool> VisitMut<'a>
                 } else {
                     logical.left.take_in(&self.ast)
                 };
-                self.changed = true;
+                self.invalidated = true;
                 *expression = self.value(selected);
             }
             Expression::ConditionalExpression(conditional) => {
@@ -291,7 +305,7 @@ impl<'a, const FOLDING: bool, const DEAD_CODE: bool> VisitMut<'a>
                 } else {
                     conditional.alternate.take_in(&self.ast)
                 };
-                self.changed = true;
+                self.invalidated = true;
                 *expression = self.value(selected);
             }
             Expression::ParenthesizedExpression(_)
@@ -405,7 +419,7 @@ impl<'a, const FOLDING: bool, const DEAD_CODE: bool> VisitMut<'a>
                     }
                 }
             }
-            self.changed = true;
+            self.invalidated = true;
         }
     }
 
@@ -459,7 +473,7 @@ impl<'a, const FOLDING: bool, const DEAD_CODE: bool> VisitMut<'a>
         } else {
             oxc_ast::ast::Statement::new_empty_statement(if_statement.span, self.ast.builder())
         };
-        self.changed = true;
+        self.invalidated = true;
         *statement = if bindings.declarations.is_empty() {
             selected
         } else {
@@ -589,7 +603,12 @@ fn eliminate_dead_bindings<'a>(
         drop(collector);
         let mut folder = ConstantFolder::<false, true>::new(allocator);
         folder.visit_program(program);
-        let checked = if folder.changed { None } else { Some(scoping) };
+        let checked = if folder.invalidated {
+            builds.change(Change::Folding, Effect::Invalidated);
+            None
+        } else {
+            Some(scoping)
+        };
         return eliminate_dead_bindings(allocator, program, module_context, checked, builds, false);
     }
     if collector.candidates.is_empty() {

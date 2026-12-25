@@ -477,6 +477,10 @@ impl RetainedIndex {
         retain_constants: bool,
         retain_scalar_fields: bool,
     ) -> Self {
+        #[cfg(feature = "semantic_trace")]
+        eprintln!(
+            "retained nodes={node_count} constants={retain_constants} scalars={retain_scalar_fields}"
+        );
         Self {
             rename_name_index: OnceCell::new(),
             extraction: Default::default(),

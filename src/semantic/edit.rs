@@ -8,12 +8,14 @@ use rustc_hash::FxHashMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Effect {
+    Surviving,
     Unused,
     Preserved,
     Updated,
     Invalidated,
 }
 
+#[cfg(test)]
 impl Effect {
     pub(crate) fn needs_build(self) -> bool {
         self == Self::Invalidated
