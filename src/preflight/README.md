@@ -147,4 +147,10 @@ The post-erasure check can also accept surviving imports and exports, simple arr
 
 When TypeScript erasure leaves a simple program with no remaining lowering work, finish code generation in the language allocator. Keep the first readable emission as the normalization boundary. Reuse its text for readable output. For compact output, verify that mapped token origins agree in order and translate them through the readable emission's coordinates. Compose both layers with the normal mapping budget. Keep the materialized path for generated module markers, nonempty name tables, source-sensitive syntax, comments or any unproven token correspondence. The function map still comes from the original input.
 
+TypeScript and JavaScript validate exports and declaration merging differently.
+Keep the printed JavaScript validation step for export lists, repeated defaults
+and merged declarations so diagnostics refer to the normalized source.
+Likewise retain the boundary when printing can turn a numeric literal into
+an identifier or expose a string expression as a possible directive.
+
 The `semantic_trace` Cargo feature records inclusive stage times in nanoseconds. Language parsing, validation, transformation, strictness, rendering and map composition lie inside the prepass when applicable. Capture planning and application lie inside preflight. Projection, manifest compilation, binding queries, child prefetch and commit may nest inside broader operations. Compare stage counts and durations independently to avoid double counting.

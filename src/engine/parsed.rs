@@ -294,6 +294,8 @@ mod tests {
             ("export type A = string;", false),
             ("import type { T } from 't';", false),
             ("export {};", false),
+            ("export { missing };", false),
+            ("const x = 1e1000;", false),
             ("@dec class C {}", false),
             ("const x = f<string>();", false),
         ] {

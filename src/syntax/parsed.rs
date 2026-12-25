@@ -21,7 +21,10 @@ pub(crate) struct StructuralSyntax {
 pub(crate) fn simple_language_node(kind: AstKind<'_>) -> bool {
     use oxc_ecmascript::IsSimpleParameterList;
     match kind {
-        AstKind::ExportNamedDeclaration(d) => !d.specifiers.is_empty() && d.export_kind.is_value(),
+        // Erasure can make a string statement look like a directive. The
+        // readable printer also changes overflowing literals into identifiers.
+        AstKind::ExpressionStatement(s) => !s.expression.without_parentheses().is_string_literal(),
+        AstKind::NumericLiteral(n) => n.value.is_finite(),
         AstKind::VariableDeclaration(d) => !d.declare,
         AstKind::VariableDeclarator(d) => !d.definite,
         AstKind::Function(f) => !f.declare && f.body.is_some() && f.this_param.is_none(),
@@ -41,12 +44,10 @@ pub(crate) fn simple_language_node(kind: AstKind<'_>) -> bool {
                 | AstKind::LogicalExpression(_)
                 | AstKind::UnaryExpression(_)
                 | AstKind::ConditionalExpression(_)
-                | AstKind::ExpressionStatement(_)
                 | AstKind::CallExpression(_)
                 | AstKind::IdentifierReference(_)
                 | AstKind::StaticMemberExpression(_)
                 | AstKind::IdentifierName(_)
-                | AstKind::NumericLiteral(_)
                 | AstKind::BooleanLiteral(_)
                 | AstKind::StringLiteral(_)
                 | AstKind::NullLiteral(_)

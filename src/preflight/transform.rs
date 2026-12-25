@@ -585,6 +585,9 @@ fn transform_with_function_map(
                 #[cfg(feature = "semantic_trace")]
                 eprintln!("language selection_plain={plain}");
                 let scoping = built.semantic.into_scoping();
+                // TS permits declaration merging. JS checks the normalized
+                // declarations again and reports errors in printed coordinates.
+                let merged = scoping.has_symbol_redeclarations();
                 let transformed = (!plain).then(|| {
                     Transformer::new(language_allocator, Path::new(&filename), &language_options)
                         .with_jsx_directives(directives.clone())
@@ -659,6 +662,7 @@ fn transform_with_function_map(
                     // mapping boundaries even when we omit the second parse.
                     if !has_decorators
                         && !ReferencePath::Materialize.selected()
+                        && !merged
                         && layer.names.is_empty()
                         && can_keep_language_tree(&program, &options, plain)
                         && let Some((compact_code, output)) = finish_language(
@@ -2100,6 +2104,18 @@ fn can_keep_language_tree(
     {
         return false;
     }
+    // Duplicate default exports need the JS module-record check even
+    // when they declare no symbols. Named export lists also require JS
+    // resolution and are excluded by both syntax checks.
+    if program
+        .body
+        .iter()
+        .filter(|s| matches!(s, Statement::ExportDefaultDeclaration(_)))
+        .nth(1)
+        .is_some()
+    {
+        return false;
+    }
     if plain {
         return true;
     }
@@ -2129,7 +2145,6 @@ fn can_keep_language_tree(
                 | AstKind::ImportSpecifier(_)
                 | AstKind::ImportDefaultSpecifier(_)
                 | AstKind::ImportNamespaceSpecifier(_)
-                | AstKind::ExportSpecifier(_)
                 | AstKind::ArrowFunctionExpression(_)
                 | AstKind::BlockStatement(_)
                 | AstKind::IfStatement(_)
@@ -3957,6 +3972,9 @@ mod tests {
         };
         for source in [
             "function add(a: number, b: number){return a+b}",
+            "export function f(){ 'x' as string; return 1; }",
+            "export const value: number = 1e1000;",
+            "function f(Infinity: number) {return 1e999}",
             "function f(x: number = 1) {return x}",
             "function f(x=foo()) {return x}",
             "function f(x?:number){return x}",
@@ -4020,6 +4038,38 @@ mod tests {
             SerialCaptures,
             "for(let i of a)for(let j of b){save(()=>[i,j]);break} outer:for(let x of xs)for(let y of ys){save(()=>[x,y]);break outer}",
         );
+    }
+
+    #[test]
+    fn language_shortcut_preserves_printed_javascript_errors() {
+        for source in [
+            "export {missing};",
+            "let a: number; export {a}; export {a};",
+            "export default 1; export default 2;",
+            "export var x; export var x;",
+            "function x(){} export function x(){}",
+            "export function x(){} var x;",
+        ] {
+            let run = || {
+                transform(
+                    source.into(),
+                    "input.ts".into(),
+                    NativePreflightOptions {
+                        typescript: Some("strip".into()),
+                        parameters: Some(true),
+                        ..Default::default()
+                    },
+                )
+                .err()
+                .map(|error| error.reason)
+            };
+            let actual = run();
+            REFERENCE_PATH.set(Some(ReferencePath::Materialize));
+            let expected = run();
+            REFERENCE_PATH.set(None);
+            assert!(expected.is_some(), "{source}");
+            assert_eq!(actual, expected, "{source}");
+        }
     }
 
     #[test]
