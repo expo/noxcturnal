@@ -762,7 +762,7 @@ impl<'a> OrdinaryParameterLowerer<'a> {
         // Seed only forward-referenced names. Each actual binding operation
         // overwrites its marker, including midway through destructuring.
         if let Some(helper) = &self.tdz_helper {
-            let mut writes = FxHashMap::default();
+            let mut cells = FxHashMap::default();
             let ids = params
                 .items
                 .iter()
@@ -774,12 +774,12 @@ impl<'a> OrdinaryParameterLowerer<'a> {
                 };
                 for guard in bindings {
                     let marker = guard.marker.as_str();
-                    let initial = if guard.writes.is_empty() {
+                    let initial = if guard.cell_references.is_empty() {
                         Expression::new_object_expression(anchor, [], ast.builder())
                     } else {
                         let cell: &'a str = self.allocator.alloc_str(marker);
-                        writes.extend(guard.writes.iter().map(|&id| (id, cell)));
-                        guard.write_cell(self.allocator, helper, anchor)
+                        cells.extend(guard.cell_references.iter().map(|&id| (id, cell)));
+                        guard.accessor_cell(self.allocator, helper, anchor)
                     };
                     for (name, value) in [
                         (marker, initial),
@@ -799,8 +799,8 @@ impl<'a> OrdinaryParameterLowerer<'a> {
                     }
                 }
             }
-            if !writes.is_empty() {
-                super::arguments::redirect_parameter_writes(self.allocator, params, &writes);
+            if !cells.is_empty() {
+                super::arguments::redirect_parameter_references(self.allocator, params, &cells);
             }
         }
         for input in inputs {
@@ -1929,14 +1929,14 @@ struct ParameterGuards {
 struct GuardedBinding {
     name: String,
     marker: String,
-    writes: Vec<NodeId>,
+    cell_references: Vec<NodeId>,
 }
 
 impl GuardedBinding {
     // Compound assignments, updates and patterns can check a binding at
     // different points during evaluation.
     // Accessors let the engine perform GetValue/PutValue at those exact points.
-    fn write_cell<'a>(
+    fn accessor_cell<'a>(
         &self,
         allocator: &'a Allocator,
         helper: &str,
@@ -1949,7 +1949,7 @@ impl GuardedBinding {
         ));
         let mut cell = Parser::new(allocator, source, SourceType::cjs())
             .parse_expression()
-            .expect("generated parameter write cell must parse");
+            .expect("generated parameter accessor must parse");
         super::arguments::Anchors(anchor).visit_expression(&mut cell);
         cell
     }
@@ -2058,7 +2058,7 @@ impl<'a> ParameterReferenceCollector<'a> {
                     let binding = guard.get_or_insert_with(|| GuardedBinding {
                         name: id.name.to_string(),
                         marker: reserve_name("_uninitialized", reserved),
-                        writes: Vec::new(),
+                        cell_references: Vec::new(),
                     });
                     if !reference.is_write() {
                         guards.checks.insert(node, binding.marker.clone());
@@ -2071,7 +2071,7 @@ impl<'a> ParameterReferenceCollector<'a> {
                             .checks
                             .insert(assignment.node_id.get(), binding.marker.clone());
                     } else {
-                        binding.writes.push(node);
+                        binding.cell_references.push(node);
                     }
                 }
                 if let Some(binding) = guard {

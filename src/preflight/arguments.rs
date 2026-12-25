@@ -1044,6 +1044,15 @@ pub(super) fn name_value<'a>(
     *value = Expression::new_computed_member_expression(span, object, key, false, ast);
 }
 
+pub(super) fn is_jsx_tag_reference(parent: AstKind<'_>) -> bool {
+    matches!(
+        parent,
+        AstKind::JSXOpeningElement(_)
+            | AstKind::JSXClosingElement(_)
+            | AstKind::JSXMemberExpression(_)
+    )
+}
+
 // ForIn/OfHeadEvaluation creates a separate, never initialized environment.
 // Identify references before any pass moves the declaration into the body.
 // An accessor preserves GetValue/PutValue timing even for deferred writes.
@@ -1155,12 +1164,7 @@ impl LoopHeads {
                         .take_while(|&parent| parent != owner)
                         .any(|parent| parent == right.node_id())
                 {
-                    if matches!(
-                        nodes.parent_kind(id),
-                        AstKind::JSXOpeningElement(_)
-                            | AstKind::JSXClosingElement(_)
-                            | AstKind::JSXMemberExpression(_)
-                    ) {
+                    if is_jsx_tag_reference(nodes.parent_kind(id)) {
                         self.jsx_cells.entry(binding.name.to_string()).or_default();
                     }
                     self.references.insert(id, binding.name.to_string());
@@ -1231,18 +1235,18 @@ impl LoopHeads {
     }
 }
 
-/// Route assignment, update and destructuring targets through a setter, keeping
-/// the original target evaluation order and shorthand property keys.
-pub(super) fn redirect_parameter_writes<'a>(
+/// JSX names and assignment targets both require a reference, so use
+/// the guarded binding's accessor at the original evaluation site.
+pub(super) fn redirect_parameter_references<'a>(
     allocator: &'a Allocator,
     params: &mut FormalParameters<'a>,
-    writes: &FxHashMap<NodeId, &'a str>,
+    cells: &FxHashMap<NodeId, &'a str>,
 ) {
     References {
         ast: AstBuilder::new(allocator),
         loop_helper: None,
         jsx_cells: None,
-        lookup: |id: NodeId| writes.get(&id).copied(),
+        lookup: |id: NodeId| cells.get(&id).copied(),
         writes: false,
         deletes: false,
         types: false,
