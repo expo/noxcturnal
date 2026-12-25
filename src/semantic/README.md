@@ -59,7 +59,7 @@ For a new consumer, declare its required products in the builder, describe its p
 
 For plain JavaScript, block scoping, parameter lowering, destructuring and synchronous iteration can finish entirely in preflight. The compiler runs for other selected passes, TypeScript, JSX and forced-rebuild comparisons. Its output normally supplies surviving IDs for emission. DCE needs full resolution and reverse edges. When no compiler is needed, DCE can use the current graph or the latest post-block build. A dependency-changing fold invalidates it.
 
-The counted walk after iterator expansion can also collect live pattern targets and verify simple parameters. A later pattern rewrite invalidates that syntax proof and requires checking the resulting parameters again. Sibling capture extractions share a round. Nested captures still require replanning at each dependent level. See `capture_rounds_follow_nesting_depth_not_sibling_count`.
+The counted walk after iterator expansion can also collect live pattern targets and verify simple parameters. A later pattern rewrite invalidates that syntax proof and requires checking the resulting parameters again. Sibling capture extractions and direct chains of simple synchronous for-of captures share a round. Reserve names in breadth-first order, then move each outer body before lowering its child. Hoisted variables, exits, suspension, dynamic lookup and complex headers retain separate rounds. See `straight_nested_captures_share_one_round`.
 
 ### Incremental edits and fallbacks
 

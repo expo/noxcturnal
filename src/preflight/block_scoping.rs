@@ -73,6 +73,7 @@ pub(super) struct CapturedLoopAstPlan {
 }
 
 struct CapturedLoopMutation {
+    nested_capture: bool,
     extract_body: bool,
     inline_copies: Option<Vec<String>>,
     loop_id: NodeId,
@@ -148,8 +149,16 @@ impl<'a> CapturedLoopAstLowerer<'a> {
         mutations.sort_unstable_by_key(|mutation| std::cmp::Reverse(mutation.loop_id.index()));
         let mut helpers = ArenaVec::new_in(&self.allocator);
         for mutation in mutations {
+            let nested = mutation.nested_capture;
             match mutate_captured_loop(self.allocator, root, mutation) {
-                Ok(mut generated) => helpers.append(&mut generated),
+                Ok(mut generated) => {
+                    // Descend only after moving the original body. Otherwise the
+                    // outer extraction would hoist the inner helper declarations.
+                    if nested {
+                        self.visit_statements(&mut generated);
+                    }
+                    helpers.append(&mut generated);
+                }
                 Err(error) => {
                     self.error = Some(error);
                     return None;
@@ -1070,6 +1079,78 @@ fn captured_loop_dispatch<'a>(
     oxc_ast::ast::Statement::new_block_statement(anchor, body, ast.builder())
 }
 
+/// Batch only direct chains of synchronous for-of loops. Each outer helper
+/// shadows its original header with the same name and moves the child intact.
+/// No intervening statement may change ownership, introduce a new binding name
+/// or turn an exit into a return before the child plan is applied.
+fn capture_chain_depths(
+    semantic: &Semantic<'_>,
+    loops: &FxHashMap<NodeId, CapturedLoop>,
+    parents: &FxHashMap<NodeId, NodeId>,
+) -> Option<FxHashMap<NodeId, usize>> {
+    let nodes = semantic.nodes();
+    if parents.is_empty()
+        || super::transform::force_semantic_rebuild()
+        || semantic.has_with_statement()
+        || semantic.scoping().root_scope_flags().contains_direct_eval()
+    {
+        return None;
+    }
+    for captured in loops.values() {
+        let AstKind::ForOfStatement(statement) = nodes.kind(captured.node_id) else {
+            return None;
+        };
+        if statement.r#await
+            || captured.captures_body_local
+            || !matches!(&statement.left, oxc_ast::ast::ForStatementLeft::VariableDeclaration(decl)
+                if decl.declarations.len() == 1 && matches!(decl.declarations[0].id, oxc_ast::ast::BindingPattern::BindingIdentifier(_)))
+            || captured.header_bindings.len() != 1
+            || captured.header_bindings[0].protect_writes
+        {
+            return None;
+        }
+        if let Some(parent) = parents.get(&captured.node_id) {
+            let body = loops[parent].body_node_id;
+            if body != captured.node_id
+                && !matches!(nodes.kind(body),
+                AstKind::BlockStatement(block) if block.body.len() == 1 && block.body[0].node_id() == captured.node_id)
+            {
+                return None;
+            }
+        }
+    }
+    let mut depths = FxHashMap::default();
+    for (id, node) in nodes.iter_enumerated() {
+        match node.kind() {
+            AstKind::VariableDeclaration(decl) if decl.kind != VariableDeclarationKind::Var => {}
+            AstKind::VariableDeclaration(_)
+            | AstKind::ReturnStatement(_)
+            | AstKind::BreakStatement(_)
+            | AstKind::ContinueStatement(_)
+            | AstKind::AwaitExpression(_)
+            | AstKind::YieldExpression(_) => {
+                if nodes.ancestor_ids(id).any(|a| loops.contains_key(&a)) {
+                    return None;
+                }
+            }
+            AstKind::ForOfStatement(_) => {
+                if let Some(parent) = parents.get(&id) {
+                    // Semantic preorder visits the directly enclosing loop first.
+                    let depth = depths.get(parent).copied().unwrap_or(0) + 1;
+                    // Bound recursive visits into generated helpers. Deeper
+                    // chains retain the ordinary iterative extraction path.
+                    if depth >= 16 {
+                        return None;
+                    }
+                    depths.insert(id, depth);
+                }
+            }
+            _ => {}
+        }
+    }
+    Some(depths)
+}
+
 fn captured_loop_mutations(
     _source: &str,
     semantic: &Semantic<'_>,
@@ -1080,14 +1161,19 @@ fn captured_loop_mutations(
     if loops.is_empty() {
         return None;
     }
-    let loop_ids: FxHashSet<NodeId> = loops.keys().copied().collect();
+    let parents = loops
+        .keys()
+        .filter_map(|&id| {
+            nodes
+                .ancestor_ids(id)
+                .find(|ancestor| loops.contains_key(ancestor))
+                .map(|parent| (id, parent))
+        })
+        .collect::<FxHashMap<_, _>>();
+    let depths = capture_chain_depths(semantic, &loops, &parents);
     let mut pending = loops
         .into_values()
-        .filter(|candidate| {
-            !nodes
-                .ancestor_ids(candidate.node_id)
-                .any(|ancestor| loop_ids.contains(&ancestor))
-        })
+        .filter(|candidate| depths.is_some() || !parents.contains_key(&candidate.node_id))
         .map(|captured| {
             let mut statement_root = captured.node_id;
             // Prefix the complete label chain at this exact statement slot.
@@ -1138,7 +1224,23 @@ fn captured_loop_mutations(
             }
         })
         .collect::<Vec<_>>();
-    pending.sort_unstable_by_key(|plan| plan.captured.node_id.index());
+    // Allocate names in the same breadth-first rounds as separate rebuilds.
+    pending.sort_unstable_by_key(|plan| {
+        let id = plan.captured.node_id;
+        (
+            depths
+                .as_ref()
+                .and_then(|d| d.get(&id))
+                .copied()
+                .unwrap_or(0),
+            id.index(),
+        )
+    });
+    let nested_parents = if depths.is_some() {
+        parents.into_values().collect::<FxHashSet<_>>()
+    } else {
+        FxHashSet::default()
+    };
     // Regions are the subtrees moved into helpers, including relocated headers.
     // Semantic preorder follows the live AST, whose spans may overlap or run
     // backwards after an earlier transform.
@@ -1340,6 +1442,7 @@ fn captured_loop_mutations(
             .entry(statement_root)
             .or_default()
             .push(CapturedLoopMutation {
+                nested_capture: nested_parents.contains(&captured.node_id),
                 extract_body,
                 inline_copies,
                 loop_id: captured.node_id,
@@ -2895,6 +2998,54 @@ mod tests {
         assert!(
             matches!(&assignment.right, Expression::NumericLiteral(literal) if literal.value == 1.0)
         );
+    }
+
+    #[test]
+    fn nested_capture_plans_respect_movement_and_reject_dependent_bodies() {
+        for (body, expected) in [
+            ("save(()=>[x,y])", 2),
+            ("var z = y; save(()=>[x,y,z])", 1),
+            ("save(()=>[x,y]); if (y) return x", 1),
+            ("save(()=>[x,y]); break", 1),
+            ("save(()=>[x,y]); eval('x')", 1),
+        ] {
+            let source = format!(
+                "function a(){{for(let x of xs){{for(let y of x){{{body}}}}}}} function b(){{for(let x of xs)for(let y of x)save(()=>[x,y])}}"
+            );
+            for shared in [false, true] {
+                struct Shared;
+                impl<'a> VisitMut<'a> for Shared {
+                    fn visit_span(&mut self, span: &mut Span) {
+                        *span = Span::default();
+                    }
+                }
+                let allocator = Allocator::default();
+                let mut parsed = Parser::new(&allocator, &source, SourceType::default()).parse();
+                parsed.program.body.reverse();
+                if shared {
+                    Shared.visit_program(&mut parsed.program);
+                }
+                let semantic = SemanticBuilder::new()
+                    .with_build_nodes(true)
+                    .build(&parsed.program);
+                assert!(semantic.diagnostics.is_empty());
+                let plan = prepare_captured_loop_ast(&source, &semantic.semantic).unwrap();
+                let rounds = if super::super::transform::force_semantic_rebuild() {
+                    1
+                } else {
+                    expected
+                };
+                assert_eq!(plan.roots.len(), 2 * rounds, "{body}");
+                drop(semantic);
+                assert!(run_captured_loop_ast(&allocator, &mut parsed.program, plan).unwrap());
+                let code = oxc_codegen::Codegen::new().build(&parsed.program).code;
+                assert_eq!(
+                    code.matches("var _loopResult").count(),
+                    2 * rounds,
+                    "{code}"
+                );
+            }
+        }
     }
 
     #[test]

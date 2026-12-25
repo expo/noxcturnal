@@ -560,6 +560,28 @@ test('for-of lowering preserves the separate loop-body lexical environment', () 
   expect(result.result).toEqual(['body', 'body']);
 });
 
+test.each([false, true])('nested captures keep independent mutable bindings (forOf: %s)', forOf => {
+  const result = execute<{ result: number[][] }>(
+    `
+      const callbacks = [];
+      const _loop = 10, _loopResult = 20;
+      for (let row of [1, 2]) {
+        for (let col of [3, 4]) {
+          callbacks.push(() => [++row, ++col, _loop + _loopResult]);
+        }
+      }
+      globalThis.result = callbacks.map(read => read());
+    `,
+    { transforms: { blockScoping: true, forOf } },
+  );
+  expect(result.result).toEqual([
+    [2, 4, 30],
+    [3, 5, 30],
+    [3, 4, 30],
+    [4, 5, 30],
+  ]);
+});
+
 test('captured loop bindings preserve mutation within each iteration', () => {
   const result = execute<{ result: number[] }>(
     `

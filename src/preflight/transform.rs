@@ -3698,7 +3698,7 @@ mod tests {
     }
 
     #[test]
-    fn capture_rounds_follow_nesting_depth_not_sibling_count() {
+    fn straight_nested_captures_share_one_round() {
         use crate::semantic::analysis::TRACE;
         for depth in [1, 2, 4, 8] {
             let names = (0..depth).map(|i| format!("x{i}")).collect::<Vec<_>>();
@@ -3730,7 +3730,7 @@ mod tests {
                 let events = TRACE.take();
                 assert_eq!(
                     events.iter().filter(|e| e.0 == Build::Captures).count(),
-                    depth,
+                    if force_semantic_rebuild() { depth } else { 1 },
                     "{siblings} siblings {events:?}"
                 );
                 assert!(events.iter().skip(1).all(|e| !e.2));
