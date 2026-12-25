@@ -39,6 +39,10 @@ const cases = [
     functions('(){{let x=a;sink(x)}{let x=b;sink(x)}}') + ';globalThis.f=async()=>42',
     mixed,
   ],
+  ['flat declarations', functions('(o){const {a,b}=o;return a+b}'), { destructuring: true }],
+  ['array rest', functions('(o){const [a,,...b]=o;return a+b.length}'), { destructuring: true }],
+  ['braced loop heads', functions('(xs){for(var {x} of xs){use(x)}}'), { destructuring: true }],
+  ['default fallback', functions('(o){const {a=1,b}=o;return a+b}'), { destructuring: true }],
   ['no fold', functions('(a){return a+2}'), optimize],
   ['active fold', functions('(){return 1+2}'), optimize],
 ] as const;

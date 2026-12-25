@@ -3540,6 +3540,7 @@ mod tests {
         use crate::semantic::analysis::TRACE;
         for (source, refresh) in [
             ("const {x,y}=o; use(x,y)", false),
+            ("const [x,...y]=o; use(x,y)", false),
             ("for(var {x} of xs){use(x)}", false),
             ("const {x=1}=o; use(x)", true),
             ("for(let {x} of xs){use(x)}", true),

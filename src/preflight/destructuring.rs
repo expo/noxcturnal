@@ -311,16 +311,34 @@ fn editable_declarator(semantic: &Semantic<'_>, kind: AstKind<'_>) -> bool {
     let AstKind::VariableDeclarator(d) = kind else {
         return false;
     };
-    let BindingPattern::ObjectPattern(pattern) = &d.id else {
-        return false;
+    // Each tail initializer must consist exclusively of generated reads,
+    // member accesses, literals and helper calls. Only the first initializer
+    // may contain user code, and it stays in its original scope.
+    let flat = match &d.id {
+        BindingPattern::ObjectPattern(pattern) => {
+            pattern
+                .properties
+                .iter()
+                .all(|prop| !prop.computed && prop.value.is_binding_identifier())
+                && pattern
+                    .rest
+                    .as_ref()
+                    .is_none_or(|rest| rest.argument.is_binding_identifier())
+        }
+        BindingPattern::ArrayPattern(pattern) => {
+            pattern
+                .elements
+                .iter()
+                .flatten()
+                .all(BindingPattern::is_binding_identifier)
+                && pattern
+                    .rest
+                    .as_ref()
+                    .is_none_or(|rest| rest.argument.is_binding_identifier())
+        }
+        _ => false,
     };
-    if pattern.rest.is_some()
-        || !pattern.properties.iter().all(|prop| {
-            !prop.computed
-                && matches!(prop.key, PropertyKey::StaticIdentifier(_))
-                && prop.value.is_binding_identifier()
-        })
-    {
+    if !flat {
         return false;
     }
     let id = d.node_id.get();
@@ -365,7 +383,7 @@ pub(super) fn prepare_ast(
             object_rest_loose,
         );
     }
-    // Validate the entire batch before touching a cell. Defaults, rest,
+    // Validate the entire batch before touching a cell. Defaults, nested patterns,
     // computed keys and lexical loop heads can move references or scopes.
     let editable = !semantic.has_with_statement()
         && !semantic.scoping().root_scope_flags().contains_direct_eval()
@@ -740,9 +758,9 @@ struct DestructuringDeclaratorLowerer<'a, 'g> {
     error: Option<&'static str>,
 }
 
-/// Flat object patterns emit one temporary, a helper read, and one
-/// temporary read per property. The initializer retains all existing IDs.
-fn register_object(
+/// Leave the original initializer untouched. Only walk the generated tail
+/// of a flat pattern, including calls for rest and skipped array slots.
+fn register_pattern(
     graph: &mut Scoping,
     scope: ScopeId,
     kind: VariableDeclarationKind,
@@ -769,14 +787,25 @@ fn register_object(
         };
         edit::read(graph, id, scope, Some(source));
     }
+    struct Reads<'g> {
+        graph: &'g mut Scoping,
+        scope: ScopeId,
+        temp: oxc_semantic::SymbolId,
+    }
+    impl<'a> Visit<'a> for Reads<'_> {
+        fn visit_identifier_reference(&mut self, id: &oxc_ast::ast::IdentifierReference<'a>) {
+            let local =
+                (self.graph.symbol_name(self.temp) == id.name.as_str()).then_some(self.temp);
+            edit::read(self.graph, id, self.scope, local);
+        }
+    }
+    let mut reads = Reads {
+        graph,
+        scope,
+        temp: symbol,
+    };
     for binding in bindings {
-        let Some(Expression::StaticMemberExpression(member)) = &binding.init else {
-            unreachable!()
-        };
-        let Expression::Identifier(id) = &member.object else {
-            unreachable!()
-        };
-        edit::read(graph, id, scope, Some(symbol));
+        reads.visit_expression(binding.init.as_ref().unwrap());
     }
 }
 
@@ -1442,7 +1471,7 @@ impl<'a> DestructuringDeclaratorLowerer<'a, '_> {
             let Statement::VariableDeclaration(bindings) = &wrapper.body[0] else {
                 unreachable!()
             };
-            register_object(
+            register_pattern(
                 graph,
                 scope,
                 declaration_kind,
@@ -1551,7 +1580,7 @@ impl<'a> VisitMut<'a> for DestructuringDeclaratorLowerer<'a, '_> {
                 return;
             }
             if let Some(graph) = self.graph.as_deref_mut() {
-                register_object(
+                register_pattern(
                     graph,
                     plan.scope.unwrap(),
                     declaration.kind,
@@ -2208,6 +2237,10 @@ mod tests {
     fn generated_bindings_and_block_parents_match_reanalysis() {
         for source in [
             "const {a,b:c}=input; sink(a,c)",
+            "const [first,,third,...rest]=input; sink(first,third,rest)",
+            "var {...copy}=input; use(copy)",
+            "const {'a':a,1:b,...rest}=o;use(a,b,rest)",
+            "for(var [first,...rest] of input){use(first,rest)}",
             "function f(source){ let _obj; { var {x}=source; const {y}=source; sink(x,y,_obj); } }",
             "for (var {item} of items) { let local=item; sink(local); }",
             "function f(o){for(var {x} in o){use(x)}}",
@@ -2241,6 +2274,8 @@ mod tests {
             "for (var {x} of xs) use(x)",
             "const {a}=o,{b=1}=p;",
             "var {[key]:x}=o;",
+            "const [[a]]=matrix;",
+            "let [a,b=f()]=array;",
             "var {x}=o;eval('x');",
         ] {
             let allocator = Allocator::default();
