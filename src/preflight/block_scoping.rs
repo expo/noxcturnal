@@ -1090,7 +1090,7 @@ fn capture_batch_depths(
 ) -> Option<FxHashMap<NodeId, usize>> {
     let nodes = semantic.nodes();
     if parents.is_empty()
-        || super::transform::force_semantic_rebuild()
+        || super::transform::ReferencePath::SerialCaptures.selected()
         || semantic.has_with_statement()
         || semantic.scoping().root_scope_flags().contains_direct_eval()
     {

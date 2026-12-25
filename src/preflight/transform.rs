@@ -259,7 +259,27 @@ struct ResidentInput {
 
 #[cfg(test)]
 thread_local! {
+    static REFERENCE_PATH: std::cell::Cell<Option<ReferencePath>> = const { std::cell::Cell::new(None) };
     static SEMANTIC_REBUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+// Independent differential controls keep all other optimizations, including
+// compiler selection, unchanged. No environment or option lookup in release.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum ReferencePath {
+    Materialize,
+    SerialCaptures,
+    RebuildBindings,
+}
+
+impl ReferencePath {
+    pub(super) fn selected(self) -> bool {
+        #[cfg(test)]
+        if REFERENCE_PATH.get() == Some(self) {
+            return true;
+        }
+        force_semantic_rebuild()
+    }
 }
 
 pub(super) fn force_semantic_rebuild() -> bool {
@@ -457,7 +477,11 @@ fn transform_with_function_map(
         #[cfg(feature = "semantic_trace")]
         let _language = crate::semantic::analysis::Timing::start("language-prepass");
         let language_allocator = Allocator::default();
+        #[cfg(feature = "semantic_trace")]
+        let stage = crate::semantic::analysis::Timing::start("language-parse");
         let parsed = Parser::new(&language_allocator, &source, active_source_type).parse();
+        #[cfg(feature = "semantic_trace")]
+        drop(stage);
         // A file that does not parse is reported by the parse below, with its
         // original spans rather than the prepass's.
         if parsed.diagnostics.is_empty() {
@@ -536,6 +560,8 @@ fn transform_with_function_map(
                         &program,
                         &transform_options.jsx,
                     ));
+                    #[cfg(feature = "semantic_trace")]
+                    let stage = crate::semantic::analysis::Timing::start("language-transform");
                     let transformed = Transformer::new(
                         &language_allocator,
                         Path::new(&filename),
@@ -543,6 +569,8 @@ fn transform_with_function_map(
                     )
                     .with_jsx_directives(directives.clone())
                     .build_with_scoping(built.semantic.into_scoping(), &mut program);
+                    #[cfg(feature = "semantic_trace")]
+                    drop(stage);
                     if transformed.diagnostics.is_empty() {
                         jsx_directives = directives;
                         if has_decorators {
@@ -579,11 +607,17 @@ fn transform_with_function_map(
                         }
                         // Keep the intermediate readable for source-sensitive guards
                         // and for the unminified mapping boundaries.
+                        #[cfg(feature = "semantic_trace")]
+                        let stage = crate::semantic::analysis::Timing::start("language-strictness");
                         crate::output::materialize_module_strictness(
                             &language_allocator,
                             &mut program,
                             input_is_module,
                         );
+                        #[cfg(feature = "semantic_trace")]
+                        drop(stage);
+                        #[cfg(feature = "semantic_trace")]
+                        let stage = crate::semantic::analysis::Timing::start("language-print");
                         let (printed, layer) = render_program(
                             &program,
                             &filename,
@@ -591,21 +625,24 @@ fn transform_with_function_map(
                             options.comments.unwrap_or(true),
                             None,
                         )?;
+                        #[cfg(feature = "semantic_trace")]
+                        drop(stage);
                         // A language-only result with no remaining lowering work
                         // can be emitted from this arena. Keep normalization's
                         // mapping boundaries even when we omit the second parse.
                         if !has_decorators
-                            && !force_semantic_rebuild()
+                            && !ReferencePath::Materialize.selected()
                             && layer.names.is_empty()
                             && can_keep_language_tree(&program, &options)
-                            && let Some((code, map)) = finish_language(
+                            && let Some((compact_code, output)) = finish_language(
                                 &program,
                                 &filename,
-                                &printed,
                                 &layer,
                                 options.compact == Some(true),
                             )?
                         {
+                            let map = compose_output(&[layer, output])?;
+                            let code = compact_code.unwrap_or(printed);
                             return Ok(NativePreflightResult {
                                 status: "complete".into(),
                                 function_map: None,
@@ -1106,7 +1143,7 @@ fn transform_with_function_map(
         let edit_parameters = parameters_pending
             && !had_block_scoping_syntax
             && !loops_pending
-            && !force_semantic_rebuild()
+            && !ReferencePath::RebuildBindings.selected()
             && parameters_ast_plan.as_ref().is_some_and(|plan| plan.editable(&semantic.semantic));
         let mut scoping = semantic.semantic.into_scoping();
         if let Some((stamp, plan, reads)) = delayed_heads {
@@ -1278,7 +1315,7 @@ fn transform_with_function_map(
             .filter(|plan| !plan.is_empty())
         {
             let graph = (!had_block_scoping_syntax && !analysis.needs(Demand::Bindings)
-                && !force_semantic_rebuild()).then_some(&mut scoping);
+                && !ReferencePath::RebuildBindings.selected()).then_some(&mut scoping);
             let (changed, requests, effect) = {
                 match super::destructuring::run_with_graph(allocator, &mut program, plan, graph) {
                     Ok(result) => result,
@@ -1898,8 +1935,8 @@ fn transform_with_function_map(
                 .visit_program(&mut program);
             }
         }
-        #[cfg(feature="semantic_trace")]
-        let render_timer=crate::semantic::analysis::Timing::start("final-render");
+        #[cfg(feature = "semantic_trace")]
+        let render_timer = crate::semantic::analysis::Timing::start("final-render");
         let (generated_code, codegen_layer) = render_program(
             &program,
             &filename,
@@ -1907,30 +1944,13 @@ fn transform_with_function_map(
             options.comments.unwrap_or(true),
             (!inline_prefix.is_empty()).then_some(inline_prefix.as_str()),
         )?;
-        #[cfg(feature="semantic_trace")]
+        #[cfg(feature = "semantic_trace")]
         drop(render_timer);
-        #[cfg(feature="semantic_trace")]
-        let _composition=crate::semantic::analysis::Timing::start("compose-output");
         rewrite_layers.push(codegen_layer);
         let layer = if rewrite_layers.len() == 1 {
             rewrite_layers.pop().unwrap().pack()
         } else {
-            compose_decoded_layers(&rewrite_layers).map_err(|error| {
-                Error::new(
-                    Status::GenericFailure,
-                    match error {
-                        crate::sourcemap::DecodedMapError::Invalid => {
-                            "native rewrite map composition failed"
-                        }
-                        crate::sourcemap::DecodedMapError::ResidentLimit => {
-                            "native rewrite map composition exceeds its mapping-storage limit"
-                        }
-                        crate::sourcemap::DecodedMapError::EncodedLimit => {
-                            "native rewrite map composition exceeds its encoded-mappings limit"
-                        }
-                    },
-                )
-            })?
+            compose_output(&rewrite_layers)?
         };
         Ok(NativePreflightResult {
             status: "complete".into(),
@@ -1950,20 +1970,41 @@ fn transform_with_function_map(
     })
 }
 
+fn compose_output(layers: &[DecodedLayer]) -> Result<Vec<u8>> {
+    #[cfg(feature = "semantic_trace")]
+    let _composition = crate::semantic::analysis::Timing::start("compose-output");
+    compose_decoded_layers(layers).map_err(|error| {
+        Error::new(
+            Status::GenericFailure,
+            match error {
+                crate::sourcemap::DecodedMapError::Invalid => {
+                    "native rewrite map composition failed"
+                }
+                crate::sourcemap::DecodedMapError::ResidentLimit => {
+                    "native rewrite map composition exceeds its mapping-storage limit"
+                }
+                crate::sourcemap::DecodedMapError::EncodedLimit => {
+                    "native rewrite map composition exceeds its encoded-mappings limit"
+                }
+            },
+        )
+    })
+}
+
 // Codegen-only second pass. Translate each emitted token through its
 // corresponding unminified boundary. Reject changes in token coverage.
 fn finish_language(
     program: &Program<'_>,
     filename: &str,
-    printed: &str,
     layer: &DecodedLayer,
     compact: bool,
-) -> Result<Option<(String, Vec<u8>)>> {
+) -> Result<Option<(Option<String>, DecodedLayer)>> {
     let (code, mut output) = if compact {
-        render_program(program, filename, true, false, None)?
+        let (code, output) = render_program(program, filename, true, false, None)?;
+        (Some(code), output)
     } else {
         (
-            printed.to_owned(),
+            None,
             DecodedLayer {
                 words: layer.words.clone(),
                 names: Vec::new(),
@@ -1993,14 +2034,7 @@ fn finish_language(
     if boundaries.next().is_some() {
         return Ok(None);
     }
-    let first = DecodedLayer {
-        words: layer.words.clone(),
-        names: Vec::new(),
-        last_generated_line: layer.last_generated_line,
-    };
-    Ok(compose_decoded_layers(&[first, output])
-        .ok()
-        .map(|map| (code, map)))
+    Ok(Some((code, output)))
 }
 
 // Only retain erased trees whose emitted tokens keep original provenance.
@@ -3824,6 +3858,83 @@ mod tests {
                 "{source} {events:?}"
             );
         }
+    }
+
+    #[test]
+    fn independent_reference_paths_preserve_output_and_mapping_bytes() {
+        use ReferencePath::*;
+        use std::fmt::Write;
+        let compare = |path, source: &str| {
+            for compact in [false, true] {
+                let run = || {
+                    let language = path == Materialize;
+                    let result = transform(
+                        source.into(),
+                        if language { "input.ts" } else { "input.js" }.into(),
+                        NativePreflightOptions {
+                            typescript: language.then(|| "strip".into()),
+                            parameters: Some(true),
+                            destructuring: Some(true),
+                            optional_chaining: Some(true),
+                            block_scoping: Some(path == SerialCaptures),
+                            compact: Some(compact),
+                            ..Default::default()
+                        },
+                    )
+                    .unwrap();
+                    assert_eq!(result.status, "complete", "{source}");
+                    (
+                        result.code,
+                        result.map.map(|m| m.to_vec()),
+                        result.helpers_used,
+                        result.changed,
+                        result.normalized_javascript,
+                        result.jsx,
+                        result.diagnostics,
+                    )
+                };
+                let actual = run();
+                REFERENCE_PATH.set(Some(path));
+                let expected = run();
+                REFERENCE_PATH.set(None);
+                assert_eq!(actual, expected, "{source}");
+            }
+        };
+        for source in [
+            "function add(a: number, b: number){return a+b}",
+            "const 𐐀: number = 3; use(𐐀)",
+            "export type T = string; const x: number = 1;",
+            "import type { T } from 'pkg'; export default function f(x:T){return x}",
+            "const f = (x: number) => x;",
+        ] {
+            compare(Materialize, source);
+        }
+        for source in [
+            "function f({x}, [y]){return x?.value + y}",
+            "for (let {x} of items) { use(() => x?.value) }",
+            "function f({x=1}){return x?.p}",
+        ] {
+            compare(RebuildBindings, source);
+        }
+        for depth in [2, 4, 8, 16, 17] {
+            let mut source = String::new();
+            let mut names = Vec::new();
+            for i in 0..depth {
+                names.push(format!("x{i}"));
+                write!(
+                    source,
+                    "for(let x{i} of xs){{if(skip())continue;if(stop())break;"
+                )
+                .unwrap();
+            }
+            write!(source, "save(()=>[{}]);", names.join(",")).unwrap();
+            source.push_str(&"}".repeat(depth));
+            compare(SerialCaptures, &source);
+        }
+        compare(
+            SerialCaptures,
+            "for(let i of a)for(let j of b){save(()=>[i,j]);break} outer:for(let x of xs)for(let y of ys){save(()=>[x,y]);break outer}",
+        );
     }
 
     #[test]
