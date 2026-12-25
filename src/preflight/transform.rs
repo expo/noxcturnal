@@ -3537,7 +3537,7 @@ mod tests {
 
     #[test]
     fn flat_pattern_edits_avoid_downstream_reanalysis() {
-        use crate::semantic::analysis::TRACE;
+        use crate::semantic::analysis::{EDITS, TRACE};
         for (source, refresh) in [
             ("const {x,y}=o; use(x,y)", false),
             ("const [x,...y]=o; use(x,y)", false),
@@ -3546,6 +3546,7 @@ mod tests {
             ("for(let {x} of xs){use(x)}", true),
         ] {
             TRACE.with_borrow_mut(Vec::clear);
+            EDITS.with_borrow_mut(Vec::clear);
             let result = transform(
                 source.into(),
                 "input.js".into(),
@@ -3556,6 +3557,15 @@ mod tests {
             )
             .unwrap();
             assert_eq!(result.status, "complete", "{source}");
+            let expected = if refresh {
+                Effect::Invalidated
+            } else {
+                Effect::Updated
+            };
+            assert!(
+                EDITS.take().contains(&(Change::Patterns, expected)),
+                "{source}"
+            );
             assert_eq!(
                 TRACE
                     .take()

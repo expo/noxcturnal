@@ -2244,6 +2244,12 @@ mod tests {
             "function f(source){ let _obj; { var {x}=source; const {y}=source; sink(x,y,_obj); } }",
             "for (var {item} of items) { let local=item; sink(local); }",
             "function f(o){for(var {x} in o){use(x)}}",
+            "var {a}=o; function f(){const {a}=p; return ()=>a} sink(a)",
+            "const {a}=source, [b,,...c]=a; sink(a,b,c)",
+            "function f(items){ for(var {x} of items){ for(var [y] of x){save(()=>[x,y])} } }",
+            "try { run() } catch(e) { const {x}=e; sink(x) }",
+            "function f(a){const [x]=arguments;return [x,a,new.target]}",
+            "import {data} from 'm'; const {x}=data; export {x}",
         ] {
             let allocator = Allocator::default();
             let mut parsed = Parser::new(&allocator, source, SourceType::mjs()).parse();
@@ -2258,6 +2264,7 @@ mod tests {
             let actual = edit::snapshot(&parsed.program, &graph);
             let printed = Codegen::new().build(&parsed.program).code;
             let fresh = Parser::new(&allocator, &printed, SourceType::mjs()).parse();
+            assert!(fresh.diagnostics.is_empty(), "{printed}");
             let rebuilt = SemanticBuilder::new().build(&fresh.program);
             assert_eq!(
                 actual,
