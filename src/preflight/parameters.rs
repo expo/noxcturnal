@@ -2060,10 +2060,15 @@ impl<'a> ParameterReferenceCollector<'a> {
                         marker: reserve_name("_uninitialized", reserved),
                         cell_references: Vec::new(),
                     });
-                    if !reference.is_write() {
+                    // Tag roots bypass visit_expression and cannot contain
+                    // helper calls. A getter checks the live binding even
+                    // when a closure renders after initialization.
+                    let parent = semantic.nodes().parent_kind(node);
+                    if super::arguments::is_jsx_tag_reference(parent) {
+                        binding.cell_references.push(node);
+                    } else if !reference.is_write() {
                         guards.checks.insert(node, binding.marker.clone());
-                    } else if let AstKind::AssignmentExpression(assignment) =
-                        semantic.nodes().parent_kind(node)
+                    } else if let AstKind::AssignmentExpression(assignment) = parent
                         && assignment.operator.is_assign()
                         && assignment.left.node_id() == node
                     {

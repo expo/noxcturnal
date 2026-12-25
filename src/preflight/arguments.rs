@@ -1285,13 +1285,14 @@ impl<'a, F: Fn(NodeId) -> Option<&'a str>> References<'a, '_, F> {
         &self,
         id: &IdentifierReference<'a>,
     ) -> Option<oxc_allocator::Box<'a, JSXMemberExpression<'a>>> {
-        let cells = self.jsx_cells?;
-        let cell = cells.get((self.lookup)(id.node_id.get())?)?;
-        let object = JSXMemberExpressionObject::new_identifier_reference(
-            id.span,
-            self.ast.allocator().alloc_str(cell),
-            &self.ast,
-        );
+        let name = (self.lookup)(id.node_id.get())?;
+        // Loop guards share a cell by name. Parameter and arguments
+        // captures already resolve directly to a per-invocation cell.
+        let cell = match self.jsx_cells {
+            Some(cells) => self.ast.allocator().alloc_str(cells.get(name)?),
+            None => name,
+        };
+        let object = JSXMemberExpressionObject::new_identifier_reference(id.span, cell, &self.ast);
         Some(JSXMemberExpression::boxed(
             id.span,
             object,

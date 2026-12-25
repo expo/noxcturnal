@@ -415,3 +415,60 @@ test('automatic JSX guards component roots while keeping intrinsic tags and user
   );
   expect(result).toEqual(['user', 'ui', 'ReferenceError', 'ReferenceError']);
 });
+
+test.each(['parameters', 'combined', 'split'])(
+  'JSX parameter defaults check the binding when the tag is evaluated (%s)',
+  mode => {
+    const source = `
+      const log = [];
+      function direct(a = <X prop={log.push('prop')}>text</X>, X = 42) { return a; }
+      const member = (a = <X.UI.Item/>, X = 42) => a;
+      function early(read = () => <X/>, X = read()) {}
+      for (const f of [direct, member, early]) {
+        try { log.push(f()); } catch (e) { log.push(e.name); }
+      }
+      function late(read = () => <X/>, X = String('first'), shadow = X => <X/>) {
+        log.push(read(), shadow('local'));
+        X = 'second';
+        log.push(read());
+      }
+      late();
+      globalThis.result = log;
+    `;
+    const input =
+      mode === 'split'
+        ? compile(source, { jsx: 'preserve', transforms: { parameters: true } }, 'input.jsx')
+        : source;
+    const { result } = execute(
+      input,
+      {
+        jsx: 'classic',
+        transforms: { parameters: mode !== 'split', blockScoping: mode !== 'parameters' },
+      },
+      { React: { createElement: (type: unknown) => type } },
+      'input.jsx',
+    );
+    expect(result).toEqual([
+      'ReferenceError',
+      'ReferenceError',
+      'ReferenceError',
+      'first',
+      'local',
+      'second',
+    ]);
+  },
+);
+
+test('automatic JSX guards a later destructured parameter without capturing intrinsic tags', () => {
+  const { result } = execute(
+    `
+    const _uninitialized = 'user';
+    function read(a = <ui.Item/>, {ui} = {}) {}
+    try { read(); } catch (error) { globalThis.result = [error.name, <ui/>, _uninitialized]; }
+  `,
+    { jsx: 'automatic', transforms: { parameters: true, destructuring: true, blockScoping: true } },
+    { require: () => ({ jsx: (tag: unknown) => tag }) },
+    'input.jsx',
+  );
+  expect(result).toEqual(['ReferenceError', 'ui', 'user']);
+});
