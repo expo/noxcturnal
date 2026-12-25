@@ -241,7 +241,7 @@ test('composes the non-Hermes object rest and spread profile', async () => {
       return (_objectDestructuringEmpty2.objectDestructuringEmpty(t), t);
     }
     var _objectWithoutProperties = _babelHelper2;
-    export const merge = function () {
+    export const merge = function (_arg, _arg6) {
       let _obj = _objectDestructuringEmpty(arguments.length > 0 ? arguments[0] : void 0),
         ignored = _obj.ignored,
         rest = _objectWithoutProperties(_obj, ['ignored']);

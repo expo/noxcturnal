@@ -49,6 +49,7 @@ struct AstFunctionPlan {
 struct AstArrowPlan {
     anchor: Span,
     boundary: usize,
+    length_placeholders: Vec<String>,
     wrapper: bool,
     wrapper_arguments: Vec<String>,
     rest_names: Option<RestNames>,
@@ -173,8 +174,6 @@ fn prepare_selected(
                 {
                     continue;
                 }
-                let boundary =
-                    non_simple(&function.params).expect("eligible function is non-simple");
                 let is_accessor = function
                     .scope_id
                     .get()
@@ -217,9 +216,11 @@ fn prepare_selected(
                     }
                 });
                 // Setters must retain exactly one formal parameter after lowering.
-                // Babel chooses the same unavoidable length change for a default or
-                // destructured setter parameter instead of patching the descriptor.
-                let placeholder_count = if is_accessor { 1 } else { boundary };
+                let placeholder_count = if is_accessor {
+                    1
+                } else {
+                    function_length(&function.params)
+                };
                 let length_placeholders = (0..placeholder_count)
                     .map(|_| reserve_name("_arg", &mut reserved))
                     .collect();
@@ -289,6 +290,10 @@ fn prepare_selected(
                     AstArrowPlan {
                         anchor: arrow.span,
                         boundary,
+                        // Arrows retain the simple prefix as real formals.
+                        length_placeholders: (boundary..function_length(&arrow.params))
+                            .map(|_| reserve_name("_arg", &mut reserved))
+                            .collect(),
                         wrapper,
                         wrapper_arguments,
                         rest_names,
@@ -705,6 +710,11 @@ impl<'a> OrdinaryParameterLowerer<'a> {
         let mut params = arrow.params.unbox();
         let mut removed = ArenaVec::new_in(&ast);
         removed.extend(params.items.drain(plan.boundary..));
+        for name in &plan.length_placeholders {
+            params
+                .items
+                .push(named_parameter(self.allocator, plan.anchor, name));
+        }
         let rest = params.rest.take().map(ArenaBox::unbox);
         params.kind = FormalParameterKind::FormalParameter;
         let mut prologue =
@@ -1094,26 +1104,11 @@ impl<'a> VisitMut<'a> for OrdinaryParameterLowerer<'a> {
             };
             let mut parameters = ArenaVec::new_in(&self.allocator);
             parameters.extend(function.params.items.drain(..));
-            for placeholder in &plan.length_placeholders {
+            for name in &plan.length_placeholders {
                 function
                     .params
                     .items
-                    .push(oxc_ast::ast::FormalParameter::new(
-                        plan.anchor,
-                        ArenaVec::new_in(&self.allocator),
-                        oxc_ast::ast::BindingPattern::new_binding_identifier(
-                            plan.anchor,
-                            self.allocator.alloc_str(placeholder),
-                            self.ast().builder(),
-                        ),
-                        None::<ArenaBox<'a, TSTypeAnnotation<'a>>>,
-                        None::<ArenaBox<'a, Expression<'a>>>,
-                        false,
-                        None,
-                        false,
-                        false,
-                        self.ast().builder(),
-                    ));
+                    .push(named_parameter(self.allocator, plan.anchor, name));
             }
             let rest = function.params.rest.take().map(ArenaBox::unbox);
             let mut prologue =
@@ -1174,6 +1169,26 @@ impl<'a> VisitMut<'a> for OrdinaryParameterLowerer<'a> {
     }
 }
 
+fn named_parameter<'a>(allocator: &'a Allocator, anchor: Span, name: &str) -> FormalParameter<'a> {
+    let ast = AstBuilder::new(allocator);
+    FormalParameter::new(
+        anchor,
+        ArenaVec::new_in(&ast),
+        oxc_ast::ast::BindingPattern::new_binding_identifier(
+            anchor,
+            allocator.alloc_str(name),
+            ast.builder(),
+        ),
+        None::<ArenaBox<'a, TSTypeAnnotation<'a>>>,
+        None::<ArenaBox<'a, Expression<'a>>>,
+        false,
+        None,
+        false,
+        false,
+        ast.builder(),
+    )
+}
+
 fn parse_wrapper_statement<'a>(
     allocator: &'a Allocator,
     r#async: bool,
@@ -1190,22 +1205,7 @@ fn parse_wrapper_statement<'a>(
     let ast = AstBuilder::new(allocator);
     let mut items = ArenaVec::new_in(&ast);
     for name in wrapper_arguments {
-        items.push(oxc_ast::ast::FormalParameter::new(
-            anchor,
-            ArenaVec::new_in(&ast),
-            oxc_ast::ast::BindingPattern::new_binding_identifier(
-                anchor,
-                allocator.alloc_str(name),
-                ast.builder(),
-            ),
-            None::<ArenaBox<'a, TSTypeAnnotation<'a>>>,
-            None::<ArenaBox<'a, Expression<'a>>>,
-            false,
-            None,
-            false,
-            false,
-            ast.builder(),
-        ));
+        items.push(named_parameter(allocator, anchor, name));
     }
     let params = oxc_ast::ast::FormalParameters::boxed(
         anchor,
@@ -1602,6 +1602,16 @@ fn plan_arrow_capture(facts: &ArrowFacts, reserved: &mut FxHashSet<String>) -> A
 
 fn reserve_name(base: &str, used: &mut FxHashSet<String>) -> String {
     super::reserve_generated_name(base, used)
+}
+
+// Patterns require rewriting but still count toward Function.length. Only a
+// top-level initializer ends the count early; rest is separate from items.
+fn function_length(params: &FormalParameters<'_>) -> usize {
+    params
+        .items
+        .iter()
+        .take_while(|param| param.initializer.is_none())
+        .count()
 }
 
 fn non_simple(params: &FormalParameters<'_>) -> Option<usize> {

@@ -717,7 +717,7 @@ test('React Refresh still registers a context used as a JSX element', () => {
   assert.match(result.code, /\$RefreshReg\$\(\w+, ?`Provider`\)/);
   // The signature call belongs at the top of the body, ahead of the prologue
   // the parameter rewrite adds.
-  assert.match(result.code, /function Provider\(\)\{_s\(\)/);
+  assert.match(result.code, /function Provider\(_arg\)\{_s\(\)/);
 });
 
 test('React Refresh signatures track hook structure after native mutation', () => {

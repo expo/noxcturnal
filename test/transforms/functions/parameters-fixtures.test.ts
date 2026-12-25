@@ -574,7 +574,7 @@ expect(() => {
 }).toThrow(TypeError);
 `,
     filename: 'exec.js',
-    output: `function f() {
+    output: `function f(_arg) {
   let [] = arguments.length > 0 ? arguments[0] : void 0;
   return async function* () {}.call(this);
 }
@@ -601,7 +601,7 @@ expect(() => {
 }).toThrow(TypeError);
 `,
     filename: 'input.js',
-    output: `function f() {
+    output: `function f(_arg) {
   let [] = arguments.length > 0 ? arguments[0] : void 0;
   return async function* () {}.call(this);
 }
@@ -1021,7 +1021,7 @@ function foo(_arg, _arg7) {
 }
 `,
     filename: 'input.ts',
-    output: `function fn(_arg) {
+    output: `function fn(_arg, _arg6) {
   var _arguments = typeof arguments === 'undefined' ? void 0 : arguments;
   let a = arguments.length > 0 ? arguments[0] : void 0;
   let [] = arguments.length > 1 ? arguments[1] : void 0;
@@ -1178,7 +1178,7 @@ function valueWithDefault({ x, y }: Point = {}) {
 
 `,
     filename: 'input.ts',
-    output: `function value() {
+    output: `function value(_arg) {
   let { x, y } = arguments.length > 0 ? arguments[0] : void 0;
   return x * y;
 }
@@ -2686,7 +2686,7 @@ foo();`,
 }
 `,
     filename: 'input.js',
-    output: `function foo() {
+    output: `function foo(_arg) {
   let { a, b } = arguments.length > 0 ? arguments[0] : void 0;
   return (a => {
     var a = 3;
@@ -2714,7 +2714,7 @@ foo();`,
 }
 `,
     filename: 'input.js',
-    output: `function foo() {
+    output: `function foo(_arg) {
   let [a, b] = arguments.length > 0 ? arguments[0] : void 0;
   return (a => {
     var a = 3;

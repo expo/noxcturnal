@@ -770,6 +770,79 @@ test('parameter lowering preserves unmapped arguments and default visibility', (
   ]);
 });
 
+test('destructured formals count through nested defaults and stop at a top-level default or rest', () => {
+  const { result } = execute(
+    `
+      const fallback = 4;
+      function read(first, { x = fallback }, last, [y] = [x], extra) {
+        var fallback = 99;
+        first++;
+        arguments[2] = 0;
+        return [first, arguments[0], x, last, y, extra];
+      }
+      const arrow = (first, [x = 2], last, ...tail) => [first, x, last, tail];
+      class Reader { read({ x }, [y], ...rest) { return x + y + rest.length; } }
+      const obj = { read({ x } = {}, [y]) { return y; } };
+      globalThis.result = {
+        declaration: [read.length, read(1, {}, 3, undefined, 5)],
+        arrow: [arrow.length, arrow(1, [], 3, 4)],
+        method: [Reader.prototype.read.length, new Reader().read({ x: 1 }, [2], 3)],
+        defaultFirst: obj.read.length,
+      };
+    `,
+    { transforms: { parameters: true } },
+  );
+  expect(result).toEqual({
+    declaration: [3, [2, 1, 4, 3, 4, 5]],
+    arrow: [3, [1, 2, 3, [4]]],
+    method: [2, 4],
+    defaultFirst: 0,
+  });
+});
+
+test('loose object rest alone preserves parameter counts', () => {
+  const { result } = execute(
+    `
+      const read = ({ x, ...rest }) => x + rest.y;
+      const obj = { read({ x, ...rest }, y, z = 0) { return rest.y + y + z; } };
+      globalThis.result = [read.length, read({ x: 1, y: 2 }), obj.read.length, obj.read({ y: 2 }, 3)];
+    `,
+    { transforms: { objectRestSpread: { loose: true, useBuiltIns: true } } },
+  );
+  expect(result).toEqual([1, 3, 2, 5]);
+});
+
+test.each([false, true])(
+  'destructured callbacks retain arity with parameters and Hermes transforms enabled=%s',
+  async hermes => {
+    const { result } = execute(
+      `
+      function sort(entries, compare) {
+        if (compare.length !== 2) throw new Error("expected a binary comparator");
+        return entries.sort(compare).map(([key]) => key);
+      }
+      const keys = sort([['a', 3], ['b', 1], ['c', 2]], ([, a], [, b]) => a - b);
+      const read = async ({ x }) => x;
+      globalThis.result = read({ x: 7 }).then(value => [keys, read.length, value]);
+    `,
+      {
+        transforms: hermes
+          ? {
+              parameters: true,
+              destructuring: true,
+              blockScoping: true,
+              classes: true,
+              asyncFunctions: true,
+              asyncGeneratorFunctions: true,
+              objectRestSpread: { loose: true, useBuiltIns: true },
+            }
+          : { parameters: true },
+      },
+    );
+    await expect(result).resolves.toEqual([['b', 'c', 'a'], 1, 7]);
+  },
+);
+
 test('simple parameters before a default remain unmapped from arguments', () => {
   const result = execute<{ result: unknown[] }>(
     `
