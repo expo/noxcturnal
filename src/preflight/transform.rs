@@ -2141,9 +2141,14 @@ fn can_keep_language_tree(
                 | AstKind::BreakStatement(_)
                 | AstKind::ContinueStatement(_)
                 | AstKind::UpdateExpression(_)
+                | AstKind::SequenceExpression(_)
+                | AstKind::ThrowStatement(_)
                 | AstKind::ComputedMemberExpression(_)
                 | AstKind::ArrayExpression(_)
                 | AstKind::ParenthesizedExpression(_) => true,
+                // Printing can insert parentheses for an argumentless new.
+                // A surrounding call or member then maps to a different token.
+                AstKind::NewExpression(n) => !n.arguments.is_empty(),
                 AstKind::AssignmentExpression(a) => !a.operator.is_logical(),
                 _ => crate::syntax::parsed::simple_language_node(kind),
             };
@@ -3971,6 +3976,15 @@ mod tests {
             "const f = <T,>(x:T) => x; export { f };",
             "export default function f(v: number) { while(v > 1) { v--; } return v; }",
             "export default (x: number) => (x + 1) * 2;",
+            "export default function total(xs: number[]) { let n=0, s=0; for(const x of xs) ++n, s+=x; return n ? s : 0; }",
+            "export function read(x: number) { if (!x) throw new TypeError('missing'); return x; }",
+            "export const make = () => new Factory;",
+            "export const make = () => new (new X)();",
+            "export function read() { return (new X).x; }",
+            "export const call = (new X)();",
+            "export const wrap = new Foo(new X);",
+            "export function f(x:T){ if(!x) throw new Error(); return x(), x; }",
+            "function choose(x:T) { return (x(), new Factory(x)); }",
             "const fn = (x:number) => x?.value;",
             "export default function f(a = 1){ const x = a; return x; }",
         ] {
@@ -4022,6 +4036,10 @@ mod tests {
                 0,
             ),
             ("export const f = (x=1) => x;", 1),
+            (
+                "export function f(x:T){ if(!x) throw new Error('missing'); return x(), x; }",
+                0,
+            ),
             ("import {read} from 'lib'; export const x = read(1);", 0),
         ] {
             for compact in [false, true] {
