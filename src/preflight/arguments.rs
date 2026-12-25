@@ -433,7 +433,7 @@ impl<'a> CallForwarders<'a> {
     }
 }
 
-struct Anchors(Span);
+pub(super) struct Anchors(pub(super) Span);
 impl VisitMut<'_> for Anchors {
     fn visit_span(&mut self, span: &mut Span) {
         *span = self.0;
@@ -461,10 +461,10 @@ impl<'a> VisitMut<'a> for Capture<'a> {
         };
         let ast = AstBuilder::new(self.allocator);
         let name = super::reserve_generated_name("_argumentsRef", &mut self.reserved);
+        let cell: &'a str = self.allocator.alloc_str(&name);
         let mut rewriter = References {
             ast: AstBuilder::new(self.allocator),
-            name: self.allocator.alloc_str(&name),
-            references: &references,
+            lookup: |id: NodeId| references.contains(&id).then_some(cell),
             writes: false,
             deletes: false,
             types: false,
@@ -536,81 +536,123 @@ impl<'a> VisitMut<'a> for Capture<'a> {
         binding.name = self.allocator.alloc_str(&name).into();
         let mut value = expression.take_in(&ast);
         if let Some(key) = self.names.take(self.allocator, original_id, value.span()) {
-            let span = value.span();
-            let object = Expression::new_object_expression(
-                span,
-                [ObjectPropertyKind::new_object_property(
-                    span,
-                    PropertyKind::Init,
-                    PropertyKey::from(key.clone_in(self.allocator)),
-                    value,
-                    false,
-                    false,
-                    true,
-                    &ast,
-                )],
-                &ast,
-            );
-            value = Expression::new_computed_member_expression(span, object, key, false, &ast);
+            name_value(&ast, &mut value, key);
         }
         factory.body = ArrowFunctionBody::from(value);
         *expression = wrapper;
     }
 }
 
-struct References<'a, 'p> {
+// Property initialization performs NamedEvaluation before class static
+// elements run, without introducing a self-binding. The key must already
+// be normalized and safe to read twice.
+pub(super) fn name_value<'a>(
+    ast: &AstBuilder<'a>,
+    value: &mut Expression<'a>,
+    key: Expression<'a>,
+) {
+    let span = value.span();
+    let object = Expression::new_object_expression(
+        span,
+        [ObjectPropertyKind::new_object_property(
+            span,
+            PropertyKind::Init,
+            PropertyKey::from(key.clone_in(ast.allocator())),
+            value.take_in(ast),
+            false,
+            false,
+            true,
+            ast,
+        )],
+        ast,
+    );
+    *value = Expression::new_computed_member_expression(span, object, key, false, ast);
+}
+
+/// Route assignment, update and destructuring targets through a setter, keeping
+/// the original target evaluation order and shorthand property keys.
+pub(super) fn redirect_parameter_writes<'a>(
+    allocator: &'a Allocator,
+    params: &mut FormalParameters<'a>,
+    writes: &FxHashMap<NodeId, &'a str>,
+) {
+    References {
+        ast: AstBuilder::new(allocator),
+        lookup: |id: NodeId| writes.get(&id).copied(),
+        writes: false,
+        deletes: false,
+        types: false,
+    }
+    .visit_formal_parameters(params);
+}
+
+struct References<'a, F> {
     ast: AstBuilder<'a>,
-    name: &'a str,
-    references: &'p FxHashSet<NodeId>,
+    lookup: F,
     writes: bool,
     deletes: bool,
     types: bool,
 }
-impl<'a> References<'a, '_> {
-    fn member(&self, span: Span, property: &str) -> MemberExpression<'a> {
+impl<'a, F: Fn(NodeId) -> Option<&'a str>> References<'a, F> {
+    fn member(&self, span: Span, cell: &'a str, property: &str) -> MemberExpression<'a> {
         MemberExpression::new_static_member_expression(
             span,
-            Expression::new_identifier(span, self.name, &self.ast),
+            Expression::new_identifier(span, cell, &self.ast),
             IdentifierName::new(span, self.ast.allocator().alloc_str(property), &self.ast),
             false,
             &self.ast,
         )
     }
-    fn call(&self, span: Span, property: &str) -> Expression<'a> {
+    fn call(&self, span: Span, cell: &'a str, property: &str) -> Expression<'a> {
         Expression::new_call_expression(
             span,
-            Expression::from(self.member(span, property)),
+            Expression::from(self.member(span, cell, property)),
             None::<oxc_allocator::Box<'a, TSTypeParameterInstantiation<'a>>>,
             [],
             false,
             &self.ast,
         )
     }
-    fn selected(&self, expression: &Expression<'a>) -> bool {
-        matches!(expression, Expression::Identifier(id) if self.references.contains(&id.node_id.get()))
+    fn preserve_assignment_name(&self, target: &AssignmentTarget<'a>, value: &mut Expression<'a>) {
+        if let AssignmentTarget::AssignmentTargetIdentifier(id) = target
+            && (self.lookup)(id.node_id.get()).is_some()
+            && value
+                .get_inner_expression()
+                .is_anonymous_function_definition()
+        {
+            let key = Expression::new_string_literal(id.span, id.name, None, &self.ast);
+            name_value(&self.ast, value, key);
+        }
     }
-    fn value(&self, span: Span) -> Expression<'a> {
-        Expression::from(self.member(span, "value"))
+
+    fn selected(&self, expression: &Expression<'a>) -> Option<&'a str> {
+        let Expression::Identifier(id) = expression else {
+            return None;
+        };
+        (self.lookup)(id.node_id.get())
+    }
+    fn value(&self, span: Span, cell: &'a str) -> Expression<'a> {
+        Expression::from(self.member(span, cell, "value"))
     }
 }
-impl<'a> VisitMut<'a> for References<'a, '_> {
+impl<'a, F: Fn(NodeId) -> Option<&'a str>> VisitMut<'a> for References<'a, F> {
     fn visit_expression(&mut self, expression: &mut Expression<'a>) {
-        if self.selected(expression) {
-            *expression = self.value(expression.span());
+        if let Some(cell) = self.selected(expression) {
+            *expression = self.value(expression.span(), cell);
             return;
         }
         if let Expression::UnaryExpression(unary) = expression
-            && self.selected(unary.argument.get_inner_expression())
+            && let Some(cell) = self.selected(unary.argument.get_inner_expression())
         {
             match unary.operator {
                 UnaryOperator::Typeof => {
                     self.types = true;
-                    *expression = self.call(unary.span, "type");
+                    *expression = self.call(unary.span, cell, "type");
                     return;
                 }
                 UnaryOperator::Delete => {
                     self.deletes = true;
-                    *expression = self.call(unary.span, "del");
+                    *expression = self.call(unary.span, cell, "del");
                     return;
                 }
                 _ => {}
@@ -619,7 +661,7 @@ impl<'a> VisitMut<'a> for References<'a, '_> {
         walk_mut::walk_expression(self, expression);
     }
     fn visit_call_expression(&mut self, call: &mut CallExpression<'a>) {
-        if self.selected(call.callee.get_inner_expression()) {
+        if let Some(cell) = self.selected(call.callee.get_inner_expression()) {
             call.callee = Expression::new_sequence_expression(
                 call.callee.span(),
                 [
@@ -630,7 +672,7 @@ impl<'a> VisitMut<'a> for References<'a, '_> {
                         NumberBase::Decimal,
                         &self.ast,
                     ),
-                    self.value(call.callee.span()),
+                    self.value(call.callee.span(), cell),
                 ],
                 &self.ast,
             );
@@ -638,7 +680,7 @@ impl<'a> VisitMut<'a> for References<'a, '_> {
         walk_mut::walk_call_expression(self, call);
     }
     fn visit_tagged_template_expression(&mut self, tag: &mut TaggedTemplateExpression<'a>) {
-        if self.selected(tag.tag.get_inner_expression()) {
+        if let Some(cell) = self.selected(tag.tag.get_inner_expression()) {
             tag.tag = Expression::new_sequence_expression(
                 tag.tag.span(),
                 [
@@ -649,56 +691,53 @@ impl<'a> VisitMut<'a> for References<'a, '_> {
                         NumberBase::Decimal,
                         &self.ast,
                     ),
-                    self.value(tag.tag.span()),
+                    self.value(tag.tag.span(), cell),
                 ],
                 &self.ast,
             );
         }
         walk_mut::walk_tagged_template_expression(self, tag);
     }
+    fn visit_assignment_expression(&mut self, assignment: &mut AssignmentExpression<'a>) {
+        if assignment.operator.is_assign() || assignment.operator.is_logical() {
+            self.preserve_assignment_name(&assignment.left, &mut assignment.right);
+        }
+        walk_mut::walk_assignment_expression(self, assignment);
+    }
+
+    fn visit_assignment_target_with_default(
+        &mut self,
+        target: &mut AssignmentTargetWithDefault<'a>,
+    ) {
+        self.preserve_assignment_name(&target.binding, &mut target.init);
+        walk_mut::walk_assignment_target_with_default(self, target);
+    }
+
     fn visit_assignment_target(&mut self, target: &mut AssignmentTarget<'a>) {
         if let AssignmentTarget::AssignmentTargetIdentifier(id) = target
-            && self.references.contains(&id.node_id.get())
+            && let Some(cell) = (self.lookup)(id.node_id.get())
         {
             self.writes = true;
-            *target = AssignmentTarget::from(self.member(id.span, "value"));
+            *target = AssignmentTarget::from(self.member(id.span, cell, "value"));
             return;
         }
         walk_mut::walk_assignment_target(self, target);
     }
     fn visit_simple_assignment_target(&mut self, target: &mut SimpleAssignmentTarget<'a>) {
         if let SimpleAssignmentTarget::AssignmentTargetIdentifier(id) = target
-            && self.references.contains(&id.node_id.get())
+            && let Some(cell) = (self.lookup)(id.node_id.get())
         {
             self.writes = true;
-            *target = SimpleAssignmentTarget::from(self.member(id.span, "value"));
+            *target = SimpleAssignmentTarget::from(self.member(id.span, cell, "value"));
             return;
         }
         walk_mut::walk_simple_assignment_target(self, target);
     }
     fn visit_assignment_target_property(&mut self, property: &mut AssignmentTargetProperty<'a>) {
         if let AssignmentTargetProperty::AssignmentTargetPropertyIdentifier(shorthand) = property
-            && self.references.contains(&shorthand.binding.node_id.get())
+            && (self.lookup)(shorthand.binding.node_id.get()).is_some()
         {
-            self.writes = true;
-            let span = shorthand.span;
-            let target = AssignmentTarget::from(self.member(span, "value"));
-            let binding = if let Some(mut init) = shorthand.init.take() {
-                self.visit_expression(&mut init);
-                AssignmentTargetMaybeDefault::new_assignment_target_with_default(
-                    span, target, init, &self.ast,
-                )
-            } else {
-                AssignmentTargetMaybeDefault::from(target)
-            };
-            *property = AssignmentTargetProperty::new_assignment_target_property_property(
-                span,
-                PropertyKey::new_static_identifier(span, "arguments", &self.ast),
-                binding,
-                false,
-                &self.ast,
-            );
-            return;
+            super::block_scoping::expand_assignment_shorthand(self.ast.allocator(), property);
         }
         walk_mut::walk_assignment_target_property(self, property);
     }

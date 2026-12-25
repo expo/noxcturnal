@@ -271,12 +271,21 @@ function sum(
 expect(sum({arr:[1,2]})).toBe(3);
 `,
     filename: 'exec.js',
-    output: `function required(msg) {
+    output: `function _parameterValue(value, name, marker, target) {
+  if (value === marker || target === marker)
+    throw new ReferenceError("Cannot access '" + name + "' before initialization");
+  return value;
+}
+function required(msg) {
   throw new Error(msg);
 }
 function sum() {
-  let { arr = required('arr is required') } =
-    arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : { arr: (arr = []) };
+  var _uninitialized = {};
+  var arr = _uninitialized;
+  var { arr = required('arr is required') } =
+    arguments.length > 0 && arguments[0] !== void 0
+      ? arguments[0]
+      : { arr: (arr = _parameterValue([], 'arr', _uninitialized, arr)) };
   let length = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : arr.length;
   let i = 0;
   let acc = 0;
@@ -348,15 +357,19 @@ function rest3(b = a, ...a) {
 rest3(undefined, 2)
 `,
     filename: 'exec.js',
-    output: `function _parameterValue(value, name) {
-  if (value === _parameterValue)
+    output: `function _parameterValue(value, name, marker, target) {
+  if (value === marker || target === marker)
     throw new ReferenceError("Cannot access '" + name + "' before initialization");
   return value;
 }
 const a = 1;
 function rest() {
-  var a = _parameterValue;
-  let b = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : _parameterValue(a, 'a');
+  var _uninitialized = {};
+  var a = _uninitialized;
+  let b =
+    arguments.length > 0 && arguments[0] !== void 0
+      ? arguments[0]
+      : _parameterValue(a, 'a', _uninitialized);
   for (var _len = arguments.length, a = [], _key = 1; _key < _len; _key++) {
     a[_key - 1] = arguments[_key];
   }
@@ -364,19 +377,27 @@ function rest() {
 }
 rest(undefined, 2);
 function rest2() {
-  var a = _parameterValue;
-  let b = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : _parameterValue(a, 'a');
-  for (var _len9 = arguments.length, a = [], _key10 = 1; _key10 < _len9; _key10++) {
-    a[_key10 - 1] = arguments[_key10];
+  var _uninitialized10 = {};
+  var a = _uninitialized10;
+  let b =
+    arguments.length > 0 && arguments[0] !== void 0
+      ? arguments[0]
+      : _parameterValue(a, 'a', _uninitialized10);
+  for (var _len11 = arguments.length, a = [], _key12 = 1; _key12 < _len11; _key12++) {
+    a[_key12 - 1] = arguments[_key12];
   }
   expect(a[0]).toBe(2);
 }
 rest2(undefined, 2);
 function rest3() {
-  var a = _parameterValue;
-  let b = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : _parameterValue(a, 'a');
-  for (var _len11 = arguments.length, a = [], _key12 = 1; _key12 < _len11; _key12++) {
-    a[_key12 - 1] = arguments[_key12];
+  var _uninitialized13 = {};
+  var a = _uninitialized13;
+  let b =
+    arguments.length > 0 && arguments[0] !== void 0
+      ? arguments[0]
+      : _parameterValue(a, 'a', _uninitialized13);
+  for (var _len14 = arguments.length, a = [], _key15 = 1; _key15 < _len14; _key15++) {
+    a[_key15 - 1] = arguments[_key15];
   }
   expect(a).toHaveLength(1);
 }
@@ -880,15 +901,19 @@ function rest3(b = a, ...a) {
 rest3(undefined, 2)
 `,
     filename: 'input.js',
-    output: `function _parameterValue(value, name) {
-  if (value === _parameterValue)
+    output: `function _parameterValue(value, name, marker, target) {
+  if (value === marker || target === marker)
     throw new ReferenceError("Cannot access '" + name + "' before initialization");
   return value;
 }
 const a = 1;
 function rest() {
-  var a = _parameterValue;
-  let b = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : _parameterValue(a, 'a');
+  var _uninitialized = {};
+  var a = _uninitialized;
+  let b =
+    arguments.length > 0 && arguments[0] !== void 0
+      ? arguments[0]
+      : _parameterValue(a, 'a', _uninitialized);
   for (var _len = arguments.length, a = [], _key = 1; _key < _len; _key++) {
     a[_key - 1] = arguments[_key];
   }
@@ -896,19 +921,27 @@ function rest() {
 }
 rest(undefined, 2);
 function rest2() {
-  var a = _parameterValue;
-  let b = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : _parameterValue(a, 'a');
-  for (var _len9 = arguments.length, a = [], _key10 = 1; _key10 < _len9; _key10++) {
-    a[_key10 - 1] = arguments[_key10];
+  var _uninitialized10 = {};
+  var a = _uninitialized10;
+  let b =
+    arguments.length > 0 && arguments[0] !== void 0
+      ? arguments[0]
+      : _parameterValue(a, 'a', _uninitialized10);
+  for (var _len11 = arguments.length, a = [], _key12 = 1; _key12 < _len11; _key12++) {
+    a[_key12 - 1] = arguments[_key12];
   }
   expect(a[0]).toBe(2);
 }
 rest2(undefined, 2);
 function rest3() {
-  var a = _parameterValue;
-  let b = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : _parameterValue(a, 'a');
-  for (var _len11 = arguments.length, a = [], _key12 = 1; _key12 < _len11; _key12++) {
-    a[_key12 - 1] = arguments[_key12];
+  var _uninitialized13 = {};
+  var a = _uninitialized13;
+  let b =
+    arguments.length > 0 && arguments[0] !== void 0
+      ? arguments[0]
+      : _parameterValue(a, 'a', _uninitialized13);
+  for (var _len14 = arguments.length, a = [], _key15 = 1; _key15 < _len14; _key15++) {
+    a[_key15 - 1] = arguments[_key15];
   }
   expect(a).toHaveLength(1);
 }

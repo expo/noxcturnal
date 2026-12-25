@@ -2029,7 +2029,7 @@ const additionalComplianceCases: {
     `,
     plan: { transforms: { parameters: true } },
     expected: 'ReferenceError',
-    knownFailure: true,
+    knownFailure: false,
   },
   {
     name: 'earlier defaults reject uninitialized array rest pattern bindings',
@@ -2406,3 +2406,104 @@ describe.each(additionalComplianceCases)(
     });
   },
 );
+
+test.each(['parameters', 'combined', 'split'])(
+  'guarded parameter writes preserve evaluation order (%s)',
+  mode => {
+    const source = `
+    const events = [];
+    function attempt(f) { try { return f(); } catch (e) { return e.name; } }
+    function mixed(a = (b = events.push('rhs'), b), b = 2) { return [a,b]; }
+    function compound(a = (b += events.push('skipped')), get = () => b, b = 2) { return a; }
+    function deferred(set = v => b = v, get = () => b, b = 2) { return [get(), set(3), get()]; }
+    function update(a = b++, get = () => b, b = 2) { return a; }
+    function pattern(a = ({b} = {b: 1}), get = () => b, b = 2) { return a; }
+    globalThis.result = [attempt(mixed),attempt(compound),attempt(update),attempt(pattern),deferred(),events];
+  `;
+    const input = mode === 'split' ? compile(source, { transforms: { parameters: true } }) : source;
+    expect(
+      execute(input, {
+        transforms: { parameters: mode !== 'split', blockScoping: mode !== 'parameters' },
+      }).result,
+    ).toEqual([
+      'ReferenceError',
+      'ReferenceError',
+      'ReferenceError',
+      'ReferenceError',
+      [2, 3, 3],
+      ['rhs'],
+    ]);
+  },
+);
+
+test('delete of a parameter reference never reads the binding', () => {
+  const source = `
+    const read = (get = () => delete (b), early = get(), later = () => b, b = 1) => [early,get(),later()];
+    globalThis.result = read();
+  `;
+  expect(execute(source, { transforms: { parameters: true } }).result).toEqual([false, false, 1]);
+});
+
+test('guard helper is a valid initialized parameter value', () => {
+  const code = compile('function read(get = () => b, b = get()) { return get(); }', {
+    transforms: { parameters: true },
+  });
+  expect(
+    new Function(code + ';return read(undefined, _parameterValue) === _parameterValue')(),
+  ).toBe(true);
+});
+
+test('delete in a parameter default cannot resolve a body binding', () => {
+  const source = `
+    function read(a = delete local) { let local; return a; }
+    globalThis.result = read();
+  `;
+  expect(execute(source, { transforms: { parameters: true } }).result).toBe(true);
+});
+
+test.each(['parameters', 'combined', 'split'])(
+  'guarded assignments infer names before class static initialization (%s)',
+  mode => {
+    const source = `
+    function initial() { return undefined; }
+    function read(set = () => b = function () { return b; },
+                  logical = () => b ||= () => {},
+                  setClass = () => b = class { static initial = this.name; },
+                  pattern = () => ({ b = function() {} } = {}),
+                  array = () => [b = () => {}] = [], b = initial()) {
+      const first = logical().name;
+      const f = set();
+      const c = setClass();
+      const live = f() === c;
+      pattern();
+      const fromObject = b.name;
+      array();
+      return [first, f.name, c.initial, live, fromObject, b.name];
+    }
+    globalThis.result = read();
+  `;
+    const input = mode === 'split' ? compile(source, { transforms: { parameters: true } }) : source;
+    const { result } = execute(input, {
+      transforms: { parameters: mode !== 'split', blockScoping: mode !== 'parameters' },
+    });
+    expect(result).toEqual(['b', 'b', 'b', true, 'b', 'b']);
+  },
+);
+
+test('guarded writes in one signature use their own binding and keep RHS evaluation order', () => {
+  const source = `
+    function read(set = v => a = b = v, inc = () => [a++, ++b], assign = () => ({a,b} = {a:6,b:8}), a = set(1), b) {
+      const result = [set(3), inc(), a, b];
+      assign();
+      return [...result, a, b];
+    }
+    function fail(set = () => a = (() => { throw new RangeError(); })(), a = set()) {}
+    let error;
+    try { fail(); } catch (e) { error = e.name; }
+    globalThis.result = [read(undefined, undefined, undefined, 0), error];
+  `;
+  expect(execute(source, { transforms: { parameters: true, blockScoping: true } }).result).toEqual([
+    [3, [3, 4], 4, 4, 6, 8],
+    'RangeError',
+  ]);
+});

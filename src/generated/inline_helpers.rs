@@ -158,13 +158,13 @@ pub(crate) const fn custom_helper_spec(helper: CustomHelper) -> CustomHelperSpec
         CustomHelper::ParameterValue => CustomHelperSpec {
             name: "_parameterValue",
             owner: "parameter lowering",
-            rationale: "Use the private helper itself as the initial value until each parameter binding initializes",
+            rationale: "Check a fresh per-binding marker until the parameter initializes",
             behavioral_tests: &[
                 "parameter defaults respect initialization order after block scoping",
             ],
-            compact: r#"function _parameterValue(e,r){if(e===_parameterValue)throw new ReferenceError("Cannot access '"+r+"' before initialization");return e}"#,
-            pretty: r#"function _parameterValue(value, name) {
-	if (value === _parameterValue) throw new ReferenceError("Cannot access '" + name + "' before initialization");
+            compact: r#"function _parameterValue(e,r,n,i){if(e===n||i===n)throw new ReferenceError("Cannot access '"+r+"' before initialization");return e}"#,
+            pretty: r#"function _parameterValue(value, name, marker, target) {
+	if (value === marker || target === marker) throw new ReferenceError("Cannot access '" + name + "' before initialization");
 	return value;
 }
 "#,

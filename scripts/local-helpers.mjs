@@ -83,11 +83,10 @@ export const localHelpers = {
   },
   ParameterValue: {
     owner: 'parameter lowering',
-    rationale:
-      'Use the private helper itself as the initial value until each parameter binding initializes',
+    rationale: 'Check a fresh per-binding marker until the parameter initializes',
     test: 'parameter defaults respect initialization order after block scoping',
-    source: `function _parameterValue(value, name) {
-  if (value === _parameterValue) throw new ReferenceError("Cannot access '" + name + "' before initialization");
+    source: `function _parameterValue(value, name, marker, target) {
+  if (value === marker || target === marker) throw new ReferenceError("Cannot access '" + name + "' before initialization");
   return value;
 }`,
   },

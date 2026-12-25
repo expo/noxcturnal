@@ -176,6 +176,7 @@ describe('parameter baseline settlement', () => {
     },
     {
       name: 'write to earlier rest binding',
+      repaired: true,
       source: `function read(first=(rest=2),...rest){return first;}try{globalThis.result=read();}catch(error){globalThis.result=error.name;}`,
       native: 'ReferenceError',
       baseline: 2,

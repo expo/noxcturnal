@@ -14,10 +14,8 @@ use oxc_ast::{
     builder::AstBuilder,
 };
 use oxc_ast_visit::{Visit, VisitMut, walk_mut};
-#[cfg(test)]
 use oxc_parser::Parser;
-use oxc_semantic::{NodeId, Scoping, Semantic};
-#[cfg(test)]
+use oxc_semantic::{NodeId, Semantic};
 use oxc_span::SourceType;
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::operator::{
@@ -192,11 +190,14 @@ fn prepare_selected(
                     .scope_id
                     .get()
                     .is_some_and(|scope_id| scoping.scope_flags(scope_id).is_set_accessor());
-                let param_bindings = parameter_binding_names(&function.params);
-                let references =
-                    ParameterReferenceCollector::collect(&function.params, scoping, &mut guards);
+                let references = ParameterReferenceCollector::collect(
+                    &function.params,
+                    semantic,
+                    &mut guards,
+                    &mut reserved,
+                );
                 let (wrapper, wrapper_arguments) =
-                    body_scope_wrapper_plan(&references, body, &param_bindings);
+                    body_scope_wrapper_plan(&references, body, &function.params);
                 // Oxc can lower a single flat rest parameter without moving
                 // initializers across parameter/body environments. Keep scope
                 // collisions, eval, generators, and ordered parameter lists here.
@@ -209,7 +210,7 @@ fn prepare_selected(
                     && !guards
                         .bindings
                         .contains_key(&function.params.items[0].node_id.get())
-                    && !param_bindings.contains("arguments")
+                    && !binds_arguments(&function.params)
                     && !reserved.contains("eval")
                     && super::destructuring::is_simple_object_rest(
                         &function.params.items[0].pattern,
@@ -288,17 +289,15 @@ fn prepare_selected(
                     plan_arrow_capture(facts, &mut reserved)
                 };
                 let boundary = non_simple(&arrow.params).expect("non-simple arrow");
-                let references =
-                    ParameterReferenceCollector::collect(&arrow.params, scoping, &mut guards);
+                let references = ParameterReferenceCollector::collect(
+                    &arrow.params,
+                    semantic,
+                    &mut guards,
+                    &mut reserved,
+                );
                 let (wrapper, wrapper_arguments) = arrow.body.as_function_body().map_or_else(
                     || (false, Vec::new()),
-                    |body| {
-                        body_scope_wrapper_plan(
-                            &references,
-                            body,
-                            &parameter_binding_names(&arrow.params),
-                        )
-                    },
+                    |body| body_scope_wrapper_plan(&references, body, &arrow.params),
                 );
                 let rest_names = arrow.params.rest.as_ref().map(|rest| {
                     let array =
@@ -358,7 +357,7 @@ fn prepare_selected(
     );
     Ok(AstPlan {
         forward_names,
-        tdz_helper: (!guards.reads.is_empty())
+        tdz_helper: (!guards.bindings.is_empty())
             .then(|| reserve_name("_parameterValue", &mut reserved)),
         guards,
         rest_helper,
@@ -762,14 +761,29 @@ impl<'a> OrdinaryParameterLowerer<'a> {
         // Seed only forward-referenced names. Each actual binding operation
         // overwrites its marker, including midway through destructuring.
         if let Some(helper) = &self.tdz_helper {
+            let mut writes = FxHashMap::default();
             let ids = params
                 .items
                 .iter()
                 .map(|p| p.node_id.get())
                 .chain(params.rest.iter().map(|r| r.node_id.get()));
             for id in ids {
-                if let Some(names) = self.guards.bindings.get(&id) {
-                    for name in names {
+                let Some(bindings) = self.guards.bindings.get(&id) else {
+                    continue;
+                };
+                for guard in bindings {
+                    let marker = guard.marker.as_str();
+                    let initial = if guard.writes.is_empty() {
+                        Expression::new_object_expression(anchor, [], ast.builder())
+                    } else {
+                        let cell: &'a str = self.allocator.alloc_str(marker);
+                        writes.extend(guard.writes.iter().map(|&id| (id, cell)));
+                        guard.write_cell(self.allocator, helper, anchor)
+                    };
+                    for (name, value) in [
+                        (marker, initial),
+                        (guard.name.as_str(), self.id(anchor, marker)),
+                    ] {
                         let pattern = BindingPattern::new_binding_identifier(
                             anchor,
                             self.allocator.alloc_str(name),
@@ -778,11 +792,14 @@ impl<'a> OrdinaryParameterLowerer<'a> {
                         statements.push(self.parameter_statement(
                             VariableDeclarationKind::Var,
                             pattern,
-                            self.id(anchor, helper),
+                            value,
                             anchor,
                         ));
                     }
                 }
+            }
+            if !writes.is_empty() {
+                super::arguments::redirect_parameter_writes(self.allocator, params, &writes);
             }
         }
         for input in inputs {
@@ -1223,9 +1240,49 @@ impl<'a> VisitMut<'a> for OrdinaryParameterLowerer<'a> {
         }
     }
 
+    fn visit_assignment_expression(
+        &mut self,
+        assignment: &mut oxc_ast::ast::AssignmentExpression<'a>,
+    ) {
+        // A plain assignment checks the destination only after the RHS.
+        // Pass the current binding last, leaving the original target in place
+        // and avoiding an accessor allocation for ordinary deferred setters.
+        if let Some(marker) = self.guards.checks.get(&assignment.node_id.get())
+            && let oxc_ast::ast::AssignmentTarget::AssignmentTargetIdentifier(id) = &assignment.left
+        {
+            let ast = self.ast();
+            let span = id.span;
+            let name = Expression::new_string_literal(span, id.name, None, ast.builder());
+            let mut value = assignment.right.take_in(&ast);
+            if value
+                .get_inner_expression()
+                .is_anonymous_function_definition()
+            {
+                super::arguments::name_value(&ast, &mut value, name.clone_in(self.allocator));
+            }
+            assignment.right = Expression::new_call_expression(
+                span,
+                self.id(
+                    span,
+                    self.tdz_helper.as_deref().expect("guarded parameter write"),
+                ),
+                None::<ArenaBox<'a, TSTypeParameterInstantiation<'a>>>,
+                [
+                    Argument::from(value),
+                    Argument::from(name),
+                    Argument::from(self.id(span, marker)),
+                    Argument::from(self.id(span, id.name.as_str())),
+                ],
+                false,
+                ast.builder(),
+            );
+        }
+        walk_mut::walk_assignment_expression(self, assignment);
+    }
+
     fn visit_expression(&mut self, expression: &mut Expression<'a>) {
         if let Expression::Identifier(id) = expression
-            && self.guards.reads.contains(&id.node_id.get())
+            && let Some(marker) = self.guards.checks.get(&id.node_id.get())
         {
             let ast = self.ast();
             let span = id.span;
@@ -1241,6 +1298,7 @@ impl<'a> VisitMut<'a> for OrdinaryParameterLowerer<'a> {
                     [
                         Argument::from(expression.take_in(&ast)),
                         Argument::from(name),
+                        Argument::from(self.id(span, marker)),
                     ],
                     &ast,
                 ),
@@ -1591,7 +1649,7 @@ fn collect_lexical_facts_selected(
             AstKind::ArrowFunctionExpression(arrow) => {
                 let selected = non_simple(&arrow.params).is_some()
                     && (!only_object_rest || parameters_have_object_rest(&arrow.params));
-                if parameter_binding_names(&arrow.params).contains("arguments") {
+                if binds_arguments(&arrow.params) {
                     argument_shadows.push(node_id);
                 }
                 if selected {
@@ -1804,27 +1862,26 @@ fn non_simple(params: &FormalParameters<'_>) -> Option<usize> {
         .or_else(|| params.rest.as_ref().map(|_| params.items.len()))
 }
 
-fn parameter_binding_names(params: &FormalParameters<'_>) -> FxHashSet<String> {
-    let mut names = FxHashSet::default();
-    let mut collect = |identifier: &BindingIdentifier<'_>| {
-        names.insert(identifier.name.to_string());
-        true
-    };
-    for parameter in &params.items {
-        parameter.pattern.all_binding_identifiers(&mut collect);
-    }
-    if let Some(rest) = &params.rest {
-        rest.rest.argument.all_binding_identifiers(&mut collect);
-    }
-    names
+fn parameter_patterns<'p, 'a>(
+    params: &'p FormalParameters<'a>,
+) -> impl Iterator<Item = &'p BindingPattern<'a>> {
+    params
+        .items
+        .iter()
+        .map(|item| &item.pattern)
+        .chain(params.rest.iter().map(|rest| &rest.rest.argument))
+}
+
+fn binds_arguments(params: &FormalParameters<'_>) -> bool {
+    parameter_patterns(params)
+        .any(|pattern| !pattern.all_binding_identifiers(&mut |id| id.name != "arguments"))
 }
 
 fn body_scope_wrapper_plan(
     references: &ParameterReferenceCollector<'_>,
     body: &FunctionBody<'_>,
-    param_bindings: &FxHashSet<String>,
+    params: &FormalParameters<'_>,
 ) -> (bool, Vec<String>) {
-    let mut body_names: FxHashSet<&str> = FxHashSet::default();
     // Semantic analysis merges `var` and function declarations with a
     // same-named non-simple parameter and retains only the parameter's symbol
     // span. Collect body bindings from the AST as well so those declarations
@@ -1832,13 +1889,20 @@ fn body_scope_wrapper_plan(
     // specification.
     let mut collector = BodyBindingCollector::default();
     collector.visit_function_body(body);
-    body_names.extend(collector.names);
-    let mut wrapper_arguments = param_bindings
-        .iter()
-        .filter(|name| body_names.contains(name.as_str()))
-        .cloned()
-        .collect::<Vec<_>>();
-    wrapper_arguments.sort_unstable();
+    let body_names = collector.names;
+    let mut wrapper_arguments = Vec::new();
+    if !body_names.is_empty() {
+        for pattern in parameter_patterns(params) {
+            pattern.all_binding_identifiers(&mut |id| {
+                if body_names.contains(id.name.as_str()) {
+                    wrapper_arguments.push(id.name.to_string());
+                }
+                true
+            });
+        }
+        wrapper_arguments.sort_unstable();
+        wrapper_arguments.dedup();
+    }
     let initializer_uses_body_name = references.has_eval
         || references
             .names
@@ -1857,8 +1921,37 @@ fn body_scope_wrapper_plan(
 // the parameter declarations into hoisted vars.
 #[derive(Default)]
 struct ParameterGuards {
-    reads: FxHashSet<NodeId>,
-    bindings: FxHashMap<NodeId, Vec<String>>,
+    checks: FxHashMap<NodeId, String>,
+    bindings: FxHashMap<NodeId, Vec<GuardedBinding>>,
+}
+
+struct GuardedBinding {
+    name: String,
+    marker: String,
+    writes: Vec<NodeId>,
+}
+
+impl GuardedBinding {
+    // Compound assignments, updates and patterns can check a binding at
+    // different points during evaluation.
+    // Accessors let the engine perform GetValue/PutValue at those exact points.
+    fn write_cell<'a>(
+        &self,
+        allocator: &'a Allocator,
+        helper: &str,
+        anchor: Span,
+    ) -> Expression<'a> {
+        let Self { name, marker, .. } = self;
+        let value = if name == "v" { "w" } else { "v" };
+        let source = allocator.alloc_str(&format!(
+            "((get,set)=>({{get value(){{return get()}},set value(v){{get();set(v)}}}}))(()=>{helper}({name},'{name}',{marker}),{value}=>{name}={value})"
+        ));
+        let mut cell = Parser::new(allocator, source, SourceType::cjs())
+            .parse_expression()
+            .expect("generated parameter write cell must parse");
+        super::arguments::Anchors(anchor).visit_expression(&mut cell);
+        cell
+    }
 }
 
 impl ParameterGuards {
@@ -1876,16 +1969,35 @@ struct ParameterReferenceCollector<'a> {
     names: FxHashSet<&'a str>,
     has_eval: bool,
     snapshot_from: usize,
+    track_order: bool,
     order: FxHashMap<NodeId, usize>,
 }
 
 impl<'a> ParameterReferenceCollector<'a> {
     fn collect(
         params: &FormalParameters<'a>,
-        scoping: &Scoping,
+        semantic: &Semantic<'_>,
         guards: &mut ParameterGuards,
+        reserved: &mut FxHashSet<String>,
     ) -> Self {
+        // With only plain bindings and inert defaults no initializer can
+        // invoke a closure before all the parameters have been initialized.
+        // Still collect free names for parameter/body scope isolation.
+        let track_order = params.rest.is_some()
+            || params.items.iter().any(|param| {
+                !param.pattern.is_binding_identifier()
+                    || param.initializer.as_ref().is_some_and(|init| {
+                        let value = init.get_inner_expression();
+                        !value.is_literal()
+                            && !matches!(
+                                value,
+                                Expression::ArrowFunctionExpression(_)
+                                    | Expression::FunctionExpression(_)
+                            )
+                    })
+            });
         let mut references = Self {
+            track_order,
             snapshot_from: params.items.len(),
             ..Self::default()
         };
@@ -1893,30 +2005,41 @@ impl<'a> ParameterReferenceCollector<'a> {
             if let Some(initializer) = &param.initializer {
                 references.visit_expression(initializer);
             }
+            if !track_order {
+                continue;
+            }
             references.visit_binding_pattern(&param.pattern);
-            references.guard_earlier_reads(&param.pattern, param.node_id.get(), scoping, guards);
+            references.guard_earlier_references(
+                &param.pattern,
+                param.node_id.get(),
+                semantic,
+                guards,
+                reserved,
+            );
             if references.has_eval || references.names.contains("arguments") {
                 references.snapshot_from = references.snapshot_from.min(index + 1);
             }
         }
         if let Some(rest) = &params.rest {
             references.visit_formal_parameter_rest(rest);
-            references.guard_earlier_reads(
+            references.guard_earlier_references(
                 &rest.rest.argument,
                 rest.node_id.get(),
-                scoping,
+                semantic,
                 guards,
+                reserved,
             );
         }
         references
     }
 
-    fn guard_earlier_reads(
+    fn guard_earlier_references(
         &self,
         pattern: &BindingPattern<'a>,
         target: NodeId,
-        scoping: &Scoping,
+        semantic: &Semantic<'_>,
         guards: &mut ParameterGuards,
+        reserved: &mut FxHashSet<String>,
     ) {
         if self.order.is_empty() {
             return;
@@ -1925,24 +2048,33 @@ impl<'a> ParameterReferenceCollector<'a> {
             if let Some(position) = self.order.get(&id.node_id.get())
                 && let Some(symbol) = id.symbol_id.get()
             {
-                let before = guards.reads.len();
-                for reference in scoping.get_resolved_references(symbol) {
-                    if reference.is_read()
-                        && !reference.is_write()
-                        && self
-                            .order
-                            .get(&reference.node_id())
-                            .is_some_and(|read| read < position)
+                let mut guard = None;
+                for reference in semantic.scoping().get_resolved_references(symbol) {
+                    let node = reference.node_id();
+                    if !self.order.get(&node).is_some_and(|read| *read < *position) {
+                        continue;
+                    }
+                    let binding = guard.get_or_insert_with(|| GuardedBinding {
+                        name: id.name.to_string(),
+                        marker: reserve_name("_uninitialized", reserved),
+                        writes: Vec::new(),
+                    });
+                    if !reference.is_write() {
+                        guards.checks.insert(node, binding.marker.clone());
+                    } else if let AstKind::AssignmentExpression(assignment) =
+                        semantic.nodes().parent_kind(node)
+                        && assignment.operator.is_assign()
+                        && assignment.left.node_id() == node
                     {
-                        guards.reads.insert(reference.node_id());
+                        guards
+                            .checks
+                            .insert(assignment.node_id.get(), binding.marker.clone());
+                    } else {
+                        binding.writes.push(node);
                     }
                 }
-                if guards.reads.len() != before {
-                    guards
-                        .bindings
-                        .entry(target)
-                        .or_default()
-                        .push(id.name.to_string());
+                if let Some(binding) = guard {
+                    guards.bindings.entry(target).or_default().push(binding);
                 }
             }
             true
@@ -1951,6 +2083,18 @@ impl<'a> ParameterReferenceCollector<'a> {
 }
 
 impl<'a> Visit<'a> for ParameterReferenceCollector<'a> {
+    fn visit_unary_expression(&mut self, unary: &oxc_ast::ast::UnaryExpression<'a>) {
+        // Deleting a binding tests its deletability without reading its value.
+        if unary.operator == UnaryOperator::Delete
+            && let Expression::Identifier(id) = unary.argument.get_inner_expression()
+        {
+            // The reference still participates in parameter/body scope isolation.
+            self.names.insert(id.name.as_str());
+            return;
+        }
+        self.visit_expression(&unary.argument);
+    }
+
     fn visit_assignment_pattern(&mut self, pattern: &oxc_ast::ast::AssignmentPattern<'a>) {
         // A default expression runs before the binding on its left.
         self.visit_expression(&pattern.right);
@@ -1958,13 +2102,15 @@ impl<'a> Visit<'a> for ParameterReferenceCollector<'a> {
     }
 
     fn visit_binding_identifier(&mut self, id: &BindingIdentifier<'a>) {
-        if self.names.contains(id.name.as_str()) {
+        if self.track_order && self.names.contains(id.name.as_str()) {
             self.order.insert(id.node_id.get(), self.order.len());
         }
     }
 
     fn visit_identifier_reference(&mut self, reference: &oxc_ast::ast::IdentifierReference<'a>) {
-        self.order.insert(reference.node_id.get(), self.order.len());
+        if self.track_order {
+            self.order.insert(reference.node_id.get(), self.order.len());
+        }
         self.names.insert(reference.name.as_str());
         self.has_eval |= reference.name == "eval";
     }

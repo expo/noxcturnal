@@ -52,3 +52,20 @@ test('destructures comparator inputs directly from named formals', async () => {
     };"
   `);
 });
+
+test('defers checks only when a parameter initializer can observe a later binding', async () => {
+  const options = { transforms: { parameters: true, blockScoping: true } };
+  const deferred = await transformSource(
+    'function read(get = () => x, set = v => x = v, x = 1) { return [get(), set(2), get()]; }',
+    'input.js',
+    options,
+  );
+  expect(deferred).not.toContain('_parameterValue');
+  expect(new Function(deferred + ';return read()')()).toEqual([1, 2, 2]);
+  const early = await transformSource(
+    'function read(get = () => x, x = get()) { return get(); }',
+    'input.js',
+    options,
+  );
+  expect(new Function(early + ';return read()')).toThrow(ReferenceError);
+});
