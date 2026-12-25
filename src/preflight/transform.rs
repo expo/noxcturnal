@@ -662,6 +662,9 @@ fn transform_with_function_map(
                     // mapping boundaries even when we omit the second parse.
                     if !has_decorators
                         && !ReferencePath::Materialize.selected()
+                        // TypeScript permits module declarations in .cts files
+                        // which the CommonJS JavaScript parser must reject.
+                        && !active_source_type.is_commonjs()
                         && !merged
                         && layer.names.is_empty()
                         && can_keep_language_tree(&program, &options, plain)
@@ -4042,18 +4045,21 @@ mod tests {
 
     #[test]
     fn language_shortcut_preserves_printed_javascript_errors() {
-        for source in [
-            "export {missing};",
-            "let a: number; export {a}; export {a};",
-            "export default 1; export default 2;",
-            "export var x; export var x;",
-            "function x(){} export function x(){}",
-            "export function x(){} var x;",
+        for (filename, source) in [
+            ("input.ts", "export {missing};"),
+            ("input.ts", "let a: number; export {a}; export {a};"),
+            ("input.ts", "export default 1; export default 2;"),
+            ("input.ts", "export var x; export var x;"),
+            ("input.ts", "function x(){} export function x(){}"),
+            ("input.ts", "export function x(){} var x;"),
+            ("input.cts", "export default function f() {}"),
+            ("input.cts", "const z: number = 1; export default z;"),
+            ("input.cts", "import {x} from 'm'; x();"),
         ] {
             let run = || {
                 transform(
                     source.into(),
-                    "input.ts".into(),
+                    filename.into(),
                     NativePreflightOptions {
                         typescript: Some("strip".into()),
                         parameters: Some(true),
