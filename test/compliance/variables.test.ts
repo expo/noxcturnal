@@ -800,6 +800,61 @@ test('destructured formals count through nested defaults and stop at a top-level
   });
 });
 
+test.each([false, true])(
+  'parameter defaults respect initialization order after block scoping (split phases: %s)',
+  split => {
+    const source = `
+    function read({ x = y, ...obj }, [y, ...arr], ...tail) {
+      return [x, y, {...obj}, [...arr, ...tail]];
+    }
+    const deferred = (get = () => ({ y }), [y, z = get()]) => [z, get()];
+    const shadow = (x = (y => y)(4), y = 5) => x;
+    function errorOf(call) {
+      try { return call(); } catch (error) { return error.name; }
+    }
+    globalThis.result = {
+      early: errorOf(() => read({}, [2], 3)),
+      supplied: read({ x: 1, k: 4 }, [2, 3], 5),
+      deferred: deferred(undefined, [6]),
+      shadow: shadow(),
+      plain: errorOf(() => ((a = b, b = 1) => a)()),
+      immediate: errorOf(() => ((a = () => b, b = a()) => b)()),
+      nested: errorOf(() => (({ a = b, b }) => a)({ b: 2 })),
+      self: errorOf(() => ((x = x) => x)()),
+      rest: errorOf(() => ((x = typeof tail, ...tail) => x)()),
+    };
+  `;
+    const syntax = { parameters: true, destructuring: true };
+    const block = { blockScoping: true, objectRestSpread: { loose: true, useBuiltIns: true } };
+    const input = split ? compile(source, { transforms: syntax }) : source;
+    const { result } = execute(input, { transforms: split ? block : { ...syntax, ...block } });
+    expect(result).toEqual({
+      early: 'ReferenceError',
+      supplied: [1, 2, { k: 4 }, [3, 5]],
+      deferred: [{ y: 6 }, { y: 6 }],
+      shadow: 4,
+      plain: 'ReferenceError',
+      immediate: 'ReferenceError',
+      nested: 'ReferenceError',
+      self: 'ReferenceError',
+      rest: 'ReferenceError',
+    });
+  },
+);
+
+test('object-rest parameter lowering guards early reads without the parameters option', () => {
+  const source = `
+    const _parameterValue = 42;
+    const read = ({x = y, ...rest}, y) => [x, rest, _parameterValue];
+    globalThis.result = read({}, 1);
+  `;
+  expect(() =>
+    execute(source, {
+      transforms: { blockScoping: true, objectRestSpread: { loose: true, useBuiltIns: true } },
+    }),
+  ).toThrow(ReferenceError);
+});
+
 test('a nested default can mutate arguments without replacing a later input', () => {
   const { result } = execute(
     `
@@ -1942,7 +1997,7 @@ const additionalComplianceCases: {
     `,
     plan: { transforms: { parameters: true } },
     expected: 'ReferenceError',
-    knownFailure: true,
+    knownFailure: false,
   },
   {
     name: 'typeof uninitialized rest bindings throws during defaults',
@@ -1958,7 +2013,7 @@ const additionalComplianceCases: {
     `,
     plan: { transforms: { parameters: true } },
     expected: 'ReferenceError',
-    knownFailure: true,
+    knownFailure: false,
   },
   {
     name: 'earlier defaults cannot assign to uninitialized rest bindings',

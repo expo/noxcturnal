@@ -169,6 +169,7 @@ describe('parameter baseline settlement', () => {
     },
     {
       name: 'typeof earlier rest binding',
+      repaired: true,
       source: `function read(first=typeof rest,...rest){return first;}try{globalThis.result=read();}catch(error){globalThis.result=error.name;}`,
       native: 'ReferenceError',
       baseline: 'undefined',
@@ -197,7 +198,7 @@ describe('parameter baseline settlement', () => {
     })!.code!;
     expect(observe(reference)).toEqual(baseline);
     const code = compile(source, { transforms: { parameters: true } });
-    expect(code).not.toMatch(/\(value\s*=|\.\.\.rest|function read\(first\s*=/);
+    expect(code).not.toMatch(/\(value\s*=(?!=)|\.\.\.rest|function read\(first\s*=(?!=)/);
     expect(code).not.toContain('@babel/runtime');
     expect(observe(code)).toEqual('repaired' in entry ? native : baseline);
   });

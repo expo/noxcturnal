@@ -13,6 +13,7 @@ pub(crate) enum CustomHelper {
     IteratorResult,
     LegacyDecorate,
     LegacyDecorateParam,
+    ParameterValue,
     RestArgs,
     FinishConstructor,
     LockPrototype,
@@ -31,6 +32,7 @@ pub(crate) const LOCAL_HELPERS: &[CustomHelper] = &[
     CustomHelper::IteratorResult,
     CustomHelper::LegacyDecorate,
     CustomHelper::LegacyDecorateParam,
+    CustomHelper::ParameterValue,
     CustomHelper::RestArgs,
     CustomHelper::FinishConstructor,
     CustomHelper::LockPrototype,
@@ -152,6 +154,21 @@ pub(crate) const fn custom_helper_spec(helper: CustomHelper) -> CustomHelperSpec
 }
 "#,
             globals: &[],
+        },
+        CustomHelper::ParameterValue => CustomHelperSpec {
+            name: "_parameterValue",
+            owner: "parameter lowering",
+            rationale: "Use the private helper itself as the initial value until each parameter binding initializes",
+            behavioral_tests: &[
+                "parameter defaults respect initialization order after block scoping",
+            ],
+            compact: r#"function _parameterValue(e,r){if(e===_parameterValue)throw new ReferenceError("Cannot access '"+r+"' before initialization");return e}"#,
+            pretty: r#"function _parameterValue(value, name) {
+	if (value === _parameterValue) throw new ReferenceError("Cannot access '" + name + "' before initialization");
+	return value;
+}
+"#,
+            globals: &["ReferenceError"],
         },
         CustomHelper::RestArgs => CustomHelperSpec {
             name: "_restArgs",

@@ -15,7 +15,7 @@ use oxc_ast::{
 use oxc_ast_visit::{Visit, VisitMut, walk_mut};
 #[cfg(test)]
 use oxc_parser::Parser;
-use oxc_semantic::{NodeId, Semantic};
+use oxc_semantic::{NodeId, Scoping, Semantic};
 #[cfg(test)]
 use oxc_span::SourceType;
 use oxc_span::{GetSpan, Span};
@@ -26,6 +26,8 @@ use rustc_hash::{FxHashMap, FxHashSet};
 
 pub(super) struct AstPlan {
     pub(super) rest_helper: Option<String>,
+    pub(super) tdz_helper: Option<String>,
+    guards: ParameterGuards,
     functions: FxHashMap<NodeId, AstFunctionPlan>,
     arrows: FxHashMap<NodeId, AstArrowPlan>,
     hoists: FxHashMap<NodeId, Vec<CaptureAliases>>,
@@ -119,6 +121,8 @@ fn prepare_selected(
     }) {
         return Ok(AstPlan {
             rest_helper: None,
+            tdz_helper: None,
+            guards: ParameterGuards::default(),
             functions: FxHashMap::default(),
             arrows: FxHashMap::default(),
             hoists: FxHashMap::default(),
@@ -129,6 +133,7 @@ fn prepare_selected(
     let mut arrows: FxHashMap<NodeId, AstArrowPlan> = FxHashMap::default();
     let mut hoists: FxHashMap<NodeId, Vec<CaptureAliases>> = FxHashMap::default();
     let mut reserved = super::reserved_names(scoping);
+    let mut guards = ParameterGuards::default();
     let mut planning_nodes = Vec::new();
     let mut needs_lexical_facts = false;
     for (node_id, node) in semantic.nodes().iter_enumerated() {
@@ -184,7 +189,8 @@ fn prepare_selected(
                     .get()
                     .is_some_and(|scope_id| scoping.scope_flags(scope_id).is_set_accessor());
                 let param_bindings = parameter_binding_names(&function.params);
-                let references = ParameterReferenceCollector::collect(&function.params);
+                let references =
+                    ParameterReferenceCollector::collect(&function.params, scoping, &mut guards);
                 let (wrapper, wrapper_arguments) =
                     body_scope_wrapper_plan(&references, body, &param_bindings);
                 // Oxc can lower a single flat rest parameter without moving
@@ -196,6 +202,9 @@ fn prepare_selected(
                     && !function.generator
                     && function.params.rest.is_none()
                     && function.params.items.len() == 1
+                    && !guards
+                        .bindings
+                        .contains_key(&function.params.items[0].node_id.get())
                     && !param_bindings.contains("arguments")
                     && !reserved.contains("eval")
                     && super::destructuring::is_simple_object_rest(
@@ -269,11 +278,13 @@ fn prepare_selected(
                     plan_arrow_capture(facts, &mut reserved)
                 };
                 let boundary = non_simple(&arrow.params).expect("non-simple arrow");
+                let references =
+                    ParameterReferenceCollector::collect(&arrow.params, scoping, &mut guards);
                 let (wrapper, wrapper_arguments) = arrow.body.as_function_body().map_or_else(
                     || (false, Vec::new()),
                     |body| {
                         body_scope_wrapper_plan(
-                            &ParameterReferenceCollector::collect(&arrow.params),
+                            &references,
                             body,
                             &parameter_binding_names(&arrow.params),
                         )
@@ -328,6 +339,9 @@ fn prepare_selected(
         .count();
     let rest_helper = (rest_count >= 10).then(|| reserve_name("_restArgs", &mut reserved));
     Ok(AstPlan {
+        tdz_helper: (!guards.reads.is_empty())
+            .then(|| reserve_name("_parameterValue", &mut reserved)),
+        guards,
         rest_helper,
         functions,
         arrows,
@@ -342,6 +356,8 @@ pub(super) fn run_ast<'a>(
 ) -> Result<bool, &'static str> {
     let mut pass = OrdinaryParameterLowerer {
         rest_helper: plan.rest_helper,
+        guards: plan.guards,
+        tdz_helper: plan.tdz_helper,
         allocator,
         functions: plan.functions,
         arrows: plan.arrows,
@@ -357,6 +373,8 @@ pub(super) fn run_ast<'a>(
 }
 
 struct OrdinaryParameterLowerer<'a> {
+    guards: ParameterGuards,
+    tdz_helper: Option<String>,
     rest_helper: Option<String>,
     allocator: &'a Allocator,
     functions: FxHashMap<NodeId, AstFunctionPlan>,
@@ -486,6 +504,7 @@ impl<'a> OrdinaryParameterLowerer<'a> {
 
     fn parameter_statement(
         &self,
+        kind: VariableDeclarationKind,
         pattern: BindingPattern<'a>,
         value: Expression<'a>,
         anchor: Span,
@@ -503,7 +522,7 @@ impl<'a> OrdinaryParameterLowerer<'a> {
         declarations.push(declarator);
         Statement::VariableDeclaration(oxc_ast::ast::VariableDeclaration::boxed(
             anchor,
-            VariableDeclarationKind::Let,
+            kind,
             declarations,
             false,
             ast.builder(),
@@ -524,6 +543,7 @@ impl<'a> OrdinaryParameterLowerer<'a> {
             key: key_name,
             array: array_name,
         } = names;
+        let kind = self.guards.kind(rest.node_id.get());
         let rest_pattern = rest.rest.argument;
 
         let target_name = match (&rest_pattern, array_name.as_ref()) {
@@ -546,10 +566,10 @@ impl<'a> OrdinaryParameterLowerer<'a> {
                 false,
                 ast.builder(),
             );
-            let kind = if matches!(rest_pattern, BindingPattern::BindingIdentifier(_)) {
+            let kind = if rest_pattern.is_binding_identifier() {
                 VariableDeclarationKind::Var
             } else {
-                VariableDeclarationKind::Let
+                kind
             };
             let declaration = oxc_ast::ast::VariableDeclarator::new(
                 anchor,
@@ -690,24 +710,12 @@ impl<'a> OrdinaryParameterLowerer<'a> {
             body,
             ast.builder(),
         ));
-        if !matches!(&rest_pattern, BindingPattern::BindingIdentifier(_)) {
-            let mut declarations = ArenaVec::new_in(&ast);
-            declarations.push(oxc_ast::ast::VariableDeclarator::new(
-                anchor,
+        if !rest_pattern.is_binding_identifier() {
+            statements.push(self.parameter_statement(
+                kind,
                 rest_pattern,
-                None::<ArenaBox<'a, TSTypeAnnotation<'a>>>,
-                Some(self.id(anchor, &target_name)),
-                false,
-                ast.builder(),
-            ));
-            statements.push(Statement::VariableDeclaration(
-                oxc_ast::ast::VariableDeclaration::boxed(
-                    anchor,
-                    VariableDeclarationKind::Let,
-                    declarations,
-                    false,
-                    ast.builder(),
-                ),
+                self.id(anchor, &target_name),
+                anchor,
             ));
         }
         statements
@@ -724,6 +732,33 @@ impl<'a> OrdinaryParameterLowerer<'a> {
         let ast = self.ast();
         let total = params.items.len();
         let mut statements = ArenaVec::new_in(&ast);
+        // A whole pattern can initialize several bindings at different times.
+        // Seed only forward-referenced names. Each actual binding operation
+        // overwrites its marker, including midway through destructuring.
+        if let Some(helper) = &self.tdz_helper {
+            let ids = params
+                .items
+                .iter()
+                .map(|p| p.node_id.get())
+                .chain(params.rest.iter().map(|r| r.node_id.get()));
+            for id in ids {
+                if let Some(names) = self.guards.bindings.get(&id) {
+                    for name in names {
+                        let pattern = BindingPattern::new_binding_identifier(
+                            anchor,
+                            self.allocator.alloc_str(name),
+                            ast.builder(),
+                        );
+                        statements.push(self.parameter_statement(
+                            VariableDeclarationKind::Var,
+                            pattern,
+                            self.id(anchor, helper),
+                            anchor,
+                        ));
+                    }
+                }
+            }
+        }
         for input in inputs {
             if let Some(name) = &input.snapshot {
                 let pattern = BindingPattern::new_binding_identifier(
@@ -732,6 +767,7 @@ impl<'a> OrdinaryParameterLowerer<'a> {
                     ast.builder(),
                 );
                 statements.push(self.parameter_statement(
+                    VariableDeclarationKind::Let,
                     pattern,
                     self.id(anchor, &input.formal),
                     anchor,
@@ -745,7 +781,12 @@ impl<'a> OrdinaryParameterLowerer<'a> {
                 boundary + offset,
                 anchor,
             );
-            statements.push(self.parameter_statement(parameter.pattern, value, anchor));
+            statements.push(self.parameter_statement(
+                self.guards.kind(parameter.node_id.get()),
+                parameter.pattern,
+                value,
+                anchor,
+            ));
         }
         for input in inputs {
             params
@@ -1128,7 +1169,39 @@ impl<'a> VisitMut<'a> for OrdinaryParameterLowerer<'a> {
         }
     }
 
-    fn visit_expression(&mut self, expression: &mut oxc_ast::ast::Expression<'a>) {
+    fn visit_object_property(&mut self, property: &mut oxc_ast::ast::ObjectProperty<'a>) {
+        walk_mut::walk_object_property(self, property);
+        if property.shorthand && !matches!(property.value, Expression::Identifier(_)) {
+            property.shorthand = false;
+        }
+    }
+
+    fn visit_expression(&mut self, expression: &mut Expression<'a>) {
+        if let Expression::Identifier(id) = expression
+            && self.guards.reads.contains(&id.node_id.get())
+        {
+            let ast = self.ast();
+            let span = id.span;
+            let name = Expression::new_string_literal(span, id.name, None, ast.builder());
+            *expression = Expression::new_call_expression(
+                span,
+                self.id(
+                    span,
+                    self.tdz_helper.as_deref().expect("guarded parameter read"),
+                ),
+                None::<ArenaBox<'a, TSTypeParameterInstantiation<'a>>>,
+                ArenaVec::from_array_in(
+                    [
+                        Argument::from(expression.take_in(&ast)),
+                        Argument::from(name),
+                    ],
+                    &ast,
+                ),
+                false,
+                ast.builder(),
+            );
+            return;
+        }
         if let oxc_ast::ast::Expression::ArrowFunctionExpression(arrow) = expression
             && non_simple(&arrow.params).is_some()
             && let Some(plan) = self.arrows.remove(&arrow.node_id.get())
@@ -1731,38 +1804,124 @@ fn body_scope_wrapper_plan(
     )
 }
 
+// Reads in an earlier initializer may be deferred by a closure. Track the
+// actual binding and check at execution time, even when a later phase turns
+// the parameter declarations into hoisted vars.
+#[derive(Default)]
+struct ParameterGuards {
+    reads: FxHashSet<NodeId>,
+    bindings: FxHashMap<NodeId, Vec<String>>,
+}
+
+impl ParameterGuards {
+    fn kind(&self, target: NodeId) -> VariableDeclarationKind {
+        if self.bindings.contains_key(&target) {
+            VariableDeclarationKind::Var
+        } else {
+            VariableDeclarationKind::Let
+        }
+    }
+}
+
 #[derive(Default)]
 struct ParameterReferenceCollector<'a> {
     names: FxHashSet<&'a str>,
     has_eval: bool,
     snapshot_from: usize,
+    order: FxHashMap<NodeId, usize>,
 }
 
 impl<'a> ParameterReferenceCollector<'a> {
-    fn collect(params: &FormalParameters<'a>) -> Self {
+    fn collect(
+        params: &FormalParameters<'a>,
+        scoping: &Scoping,
+        guards: &mut ParameterGuards,
+    ) -> Self {
         let mut references = Self {
             snapshot_from: params.items.len(),
             ..Self::default()
         };
         for (index, param) in params.items.iter().enumerate() {
-            references.visit_formal_parameter(param);
+            if let Some(initializer) = &param.initializer {
+                references.visit_expression(initializer);
+            }
+            references.visit_binding_pattern(&param.pattern);
+            references.guard_earlier_reads(&param.pattern, param.node_id.get(), scoping, guards);
             if references.has_eval || references.names.contains("arguments") {
                 references.snapshot_from = references.snapshot_from.min(index + 1);
             }
         }
         if let Some(rest) = &params.rest {
             references.visit_formal_parameter_rest(rest);
+            references.guard_earlier_reads(
+                &rest.rest.argument,
+                rest.node_id.get(),
+                scoping,
+                guards,
+            );
         }
         references
+    }
+
+    fn guard_earlier_reads(
+        &self,
+        pattern: &BindingPattern<'a>,
+        target: NodeId,
+        scoping: &Scoping,
+        guards: &mut ParameterGuards,
+    ) {
+        if self.order.is_empty() {
+            return;
+        }
+        pattern.all_binding_identifiers(&mut |id| {
+            if let Some(position) = self.order.get(&id.node_id.get())
+                && let Some(symbol) = id.symbol_id.get()
+            {
+                let before = guards.reads.len();
+                for reference in scoping.get_resolved_references(symbol) {
+                    if reference.is_read()
+                        && !reference.is_write()
+                        && self
+                            .order
+                            .get(&reference.node_id())
+                            .is_some_and(|read| read < position)
+                    {
+                        guards.reads.insert(reference.node_id());
+                    }
+                }
+                if guards.reads.len() != before {
+                    guards
+                        .bindings
+                        .entry(target)
+                        .or_default()
+                        .push(id.name.to_string());
+                }
+            }
+            true
+        });
     }
 }
 
 impl<'a> Visit<'a> for ParameterReferenceCollector<'a> {
+    fn visit_assignment_pattern(&mut self, pattern: &oxc_ast::ast::AssignmentPattern<'a>) {
+        // A default expression runs before the binding on its left.
+        self.visit_expression(&pattern.right);
+        self.visit_binding_pattern(&pattern.left);
+    }
+
+    fn visit_binding_identifier(&mut self, id: &BindingIdentifier<'a>) {
+        if self.names.contains(id.name.as_str()) {
+            self.order.insert(id.node_id.get(), self.order.len());
+        }
+    }
+
     fn visit_identifier_reference(&mut self, reference: &oxc_ast::ast::IdentifierReference<'a>) {
+        self.order.insert(reference.node_id.get(), self.order.len());
         self.names.insert(reference.name.as_str());
         self.has_eval |= reference.name == "eval";
     }
 }
+
 pub(super) fn parameters_have_object_rest(params: &FormalParameters<'_>) -> bool {
     fn has_rest(pattern: &BindingPattern<'_>) -> bool {
         match pattern {
@@ -1908,7 +2067,7 @@ mod tests {
                 *span = Span::default();
             }
         }
-        let source = "function a(x,y=1){return y;} function b(z=2){return z;} const c=(w,q=3)=>q; const d=(r=4)=>r;";
+        let source = "function a(x,y=1){return y;} function b(z=2){return z;} const c=(w,q=3)=>q; const d=(r=4)=>r; function e({x=y},y){} function f({x=y}){}";
         let allocator = Allocator::default();
         let mut parsed = Parser::new(&allocator, source, SourceType::default()).parse();
         SharedAnchors.visit_program(&mut parsed.program);
@@ -1920,10 +2079,13 @@ mod tests {
         // Moving nodes must not associate them with a sibling's plan.
         parsed.program.body.swap(0, 1);
         parsed.program.body.swap(2, 3);
+        parsed.program.body.swap(4, 5);
         assert!(run_ast(&allocator, &mut parsed.program, plan).unwrap());
         let code = Codegen::new().build(&parsed.program).code;
         assert!(code.contains("function b()"), "{code}");
         assert!(!code.contains("function a()"), "{code}");
+        assert_eq!(code.matches("_parameterValue(y,").count(), 1, "{code}");
+        assert!(code.contains("let { x = y }"), "{code}");
         for fallback in [" : 1", " : 2", " : 3", " : 4"] {
             assert!(code.contains(fallback), "{code}");
         }

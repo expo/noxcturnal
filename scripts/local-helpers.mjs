@@ -81,6 +81,16 @@ export const localHelpers = {
   };
 }`,
   },
+  ParameterValue: {
+    owner: 'parameter lowering',
+    rationale:
+      'Use the private helper itself as the initial value until each parameter binding initializes',
+    test: 'parameter defaults respect initialization order after block scoping',
+    source: `function _parameterValue(value, name) {
+  if (value === _parameterValue) throw new ReferenceError("Cannot access '" + name + "' before initialization");
+  return value;
+}`,
+  },
   RestArgs: {
     owner: 'parameter lowering',
     rationale: 'Copy arguments into a literal array without consulting Array or its iterator',

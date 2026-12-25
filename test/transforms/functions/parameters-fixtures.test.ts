@@ -348,9 +348,15 @@ function rest3(b = a, ...a) {
 rest3(undefined, 2)
 `,
     filename: 'exec.js',
-    output: `const a = 1;
+    output: `function _parameterValue(value, name) {
+  if (value === _parameterValue)
+    throw new ReferenceError("Cannot access '" + name + "' before initialization");
+  return value;
+}
+const a = 1;
 function rest() {
-  let b = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : a;
+  var a = _parameterValue;
+  let b = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : _parameterValue(a, 'a');
   for (var _len = arguments.length, a = [], _key = 1; _key < _len; _key++) {
     a[_key - 1] = arguments[_key];
   }
@@ -358,7 +364,8 @@ function rest() {
 }
 rest(undefined, 2);
 function rest2() {
-  let b = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : a;
+  var a = _parameterValue;
+  let b = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : _parameterValue(a, 'a');
   for (var _len9 = arguments.length, a = [], _key10 = 1; _key10 < _len9; _key10++) {
     a[_key10 - 1] = arguments[_key10];
   }
@@ -366,7 +373,8 @@ function rest2() {
 }
 rest2(undefined, 2);
 function rest3() {
-  let b = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : a;
+  var a = _parameterValue;
+  let b = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : _parameterValue(a, 'a');
   for (var _len11 = arguments.length, a = [], _key12 = 1; _key12 < _len11; _key12++) {
     a[_key12 - 1] = arguments[_key12];
   }
@@ -862,9 +870,15 @@ function rest3(b = a, ...a) {
 rest3(undefined, 2)
 `,
     filename: 'input.js',
-    output: `const a = 1;
+    output: `function _parameterValue(value, name) {
+  if (value === _parameterValue)
+    throw new ReferenceError("Cannot access '" + name + "' before initialization");
+  return value;
+}
+const a = 1;
 function rest() {
-  let b = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : a;
+  var a = _parameterValue;
+  let b = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : _parameterValue(a, 'a');
   for (var _len = arguments.length, a = [], _key = 1; _key < _len; _key++) {
     a[_key - 1] = arguments[_key];
   }
@@ -872,7 +886,8 @@ function rest() {
 }
 rest(undefined, 2);
 function rest2() {
-  let b = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : a;
+  var a = _parameterValue;
+  let b = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : _parameterValue(a, 'a');
   for (var _len9 = arguments.length, a = [], _key10 = 1; _key10 < _len9; _key10++) {
     a[_key10 - 1] = arguments[_key10];
   }
@@ -880,7 +895,8 @@ function rest2() {
 }
 rest2(undefined, 2);
 function rest3() {
-  let b = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : a;
+  var a = _parameterValue;
+  let b = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : _parameterValue(a, 'a');
   for (var _len11 = arguments.length, a = [], _key12 = 1; _key12 < _len11; _key12++) {
     a[_key12 - 1] = arguments[_key12];
   }
