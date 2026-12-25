@@ -1,3 +1,4 @@
+import { NativeTransformSession } from '../session';
 import { expect, test, vi } from 'vitest';
 import * as events from '../../protocol/events';
 import { defineNativePipeline, defineNativePlugin, defineVisitor, transform } from '../../index';
@@ -221,4 +222,32 @@ test('alternating predicates in one session agree with independently packed deli
   expect(replay.modes).toContain('replay');
   expect(replay.result).toEqual(packed.result);
   expect(replay.visits).toEqual(packed.visits);
+});
+
+test('scalar replay retains a separate node cache only when a phase can query it', () => {
+  const spy = vi.spyOn(NativeTransformSession.prototype, 'replaceProjectedEvent');
+  try {
+    for (const scope of [false, true]) {
+      spy.mockClear();
+      const phases = [0, 1, 2].map(i => ({
+        name: 'read' + i,
+        plugins: [
+          defineNativePlugin({
+            name: 'p' + i,
+            visitors: [
+              defineVisitor('Identifier', { fields: ['name'], scope: scope && i === 2 }, p => {
+                expect(p.node.name).toBe('a');
+              }),
+            ],
+          }),
+        ],
+      }));
+      expect(transform('a;'.repeat(40), 'input.js', defineNativePipeline({ phases })).status).toBe(
+        'complete',
+      );
+      expect(spy.mock.calls.length > 0).toBe(scope);
+    }
+  } finally {
+    spy.mockRestore();
+  }
 });

@@ -135,7 +135,14 @@ export function assertNativePhaseCompleted(
   }
 }
 
+// An index retained solely to project later scalar routes does not need a
+// second JS graph of delivered nodes. Include every consumer of this session.
+function needsEventCache(phase: PreparedPhase): boolean {
+  return phase.requiresIndexBase || phase.includeParent || phase.includeScope;
+}
+
 interface RetainedPlan {
+  cacheEvents: boolean;
   futureSubscriptions: ReadonlySet<string>;
   retentionManifest: Buffer;
 }
@@ -190,15 +197,18 @@ function buildRetainedPlan(
   const retainedRoutes: CompiledRouteTemplate[] = [...prepared.compiledRoutes];
   let futureRetentionCapabilities = 0;
   let retainScope = prepared.includeScope;
+  let cacheEvents = needsEventCache(prepared);
   accumulateRetention(facts, prepared.activePlugins, prepared.plans);
   for (const future of lookahead) {
     for (const subscription of future.subscriptions) futureSubscriptions.add(subscription);
     retainedRoutes.push(...future.compiledRoutes);
     futureRetentionCapabilities |= future.retentionCapabilities;
     retainScope ||= future.includeScope;
+    cacheEvents ||= needsEventCache(future);
     accumulateRetention(facts, future.activePlugins, future.plans);
   }
   return {
+    cacheEvents,
     futureSubscriptions,
     retentionManifest: shareManifest(
       packRouteManifest(
@@ -437,6 +447,7 @@ export function transform(
   let openSession: NativeTransformSession | null = null;
   let reusableSession: NativeTransformSession | null = null;
   let retainedThroughPhase = -1;
+  let retainedNeedsEvents = true;
   const usesSyntax = pipeline.phases.some(phase =>
     phase.plugins?.some(plugin => plugin.contract?.syntax != null),
   );
@@ -650,7 +661,7 @@ export function transform(
           retainedThroughPhase = futureIndex;
         }
         const retained = (chain.plan ??= buildRetainedPlan(prepared, lookahead));
-        ({ futureSubscriptions, retentionManifest } = retained);
+        ({ futureSubscriptions, retentionManifest, cacheEvents: retainedNeedsEvents } = retained);
       } else {
         // The retained session was opened with the capabilities through retainedThroughPhase.
         // Later phases reuse that native index and do not rebuild progressively
@@ -770,7 +781,7 @@ export function transform(
         edits,
         metadata,
         diagnostics,
-        requiresIndex || includeParent || includeScope,
+        requiresIndex && (!batch.staticProjection || retainedNeedsEvents),
         compiledRoutes,
         dispatchRoutes,
         intents,
