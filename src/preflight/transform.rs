@@ -2016,6 +2016,10 @@ fn can_keep_language_tree(program: &Program<'_>, options: &NativePreflightOption
     struct Simple(bool);
     impl<'a> Visit<'a> for Simple {
         fn enter_node(&mut self, kind: AstKind<'a>) {
+            // The eraser can synthesize an empty export to keep module status.
+            if matches!(kind,AstKind::ExportNamedDeclaration(d) if d.specifiers.is_empty()) {
+                self.0 = false;
+            }
             self.0 &= matches!(
                 kind,
                 AstKind::Program(_)
@@ -3811,7 +3815,7 @@ mod tests {
     fn language_only_output_avoids_second_parse() {
         for (source, expected) in [
             ("const x: number = 1;", 0),
-            ("export type A = number",1),
+            ("export type A = number", 1),
             ("function add(x: number) {return x+1}", 0),
             ("function read({x}: Input) {return x}", 1),
             ("const x = (v: number) => v", 1),
