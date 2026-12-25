@@ -782,7 +782,7 @@ export function createDispatcher(
       for (const entry of entries) resetSkippedTraversal(entry.skipped);
       const onEvent = !cacheEvents
         ? undefined
-        : batch.replay
+        : batch.staticProjection
           ? (event: NativeEvent) => session.replaceProjectedEvent(event)
           : (event: NativeEvent) => session.cacheEvent(event);
       if (batch.routeDeliveryCount === 0) {

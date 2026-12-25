@@ -34,6 +34,7 @@ const EMPTY_FIELDS = Object.freeze([]) as unknown as NativeEvent['fields'];
 
 export interface RoutedEventBatch {
   // Owned by one retained projection. Store templates before plugins see them.
+  staticProjection?: boolean;
   recordReplay?: boolean;
   replay?: { events: NativeEvent[]; offsets: Uint32Array };
   data: Buffer;

@@ -738,11 +738,7 @@ export function transform(
       // Only identical, static routes may reuse a decoded projection. Each
       // delivery gets a fresh node view. Never retain paths or callbacks.
       if (
-        (repeatProjection || batch.replay) &&
-        // Small tapes are cheaper to decode than to snapshot and copy.
-        batch.nodeRecordCount >= 32 &&
-        batch.nodeRecordCount <= 8192 &&
-        batch.recordBytes <= 512 * 1024 &&
+        (repeatProjection || batch.staticProjection) &&
         !batch.includeParent &&
         !batch.includeComments &&
         !batch.includeTraversal &&
@@ -750,8 +746,15 @@ export function transform(
         dispatchRoutes.every(r => r.fast) &&
         activePlugins.every(p => !p.pre && !p.post && !p.analyze && !p.apply)
       ) {
-        batch.recordReplay = true;
-      } else if (batch.replay) {
+        // A repeated projection needs no field merges even when its tape is
+        // cheaper to decode again or too large to retain as JS objects.
+        batch.staticProjection = true;
+        batch.recordReplay =
+          batch.nodeRecordCount >= 32 &&
+          batch.nodeRecordCount <= 8192 &&
+          batch.recordBytes <= 512 * 1024;
+      } else if (batch.staticProjection) {
+        batch.staticProjection = false;
         batch.replay = undefined;
         batch.recordReplay = false;
       }
@@ -865,6 +868,7 @@ export function transform(
       // The rendered source stays resident; a following native phase reads it
       // without a crossing, and a following visitor phase materializes it lazily.
       if (!codeChanged) {
+        batch.staticProjection = false;
         batch.replay = undefined;
         batch.recordReplay = false;
         if (canReuseForNextPhase) {
