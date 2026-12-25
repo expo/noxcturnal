@@ -3887,6 +3887,38 @@ mod tests {
     }
 
     #[test]
+    fn folded_type_references_do_not_keep_dead_bindings_alive() {
+        use crate::semantic::analysis::TRACE;
+        for (expr, value, refresh) in [
+            ("(1 as typeof dead) + 2", 3, true),
+            ("2 + (<typeof dead>1)", 3, true),
+            ("+(1 satisfies typeof dead)", 1, true),
+            ("((1)) + 2", 3, false),
+        ] {
+            TRACE.with_borrow_mut(Vec::clear);
+            let result = transform(
+                format!("function f(){{const dead=7;return {expr}}} globalThis.result=f();"),
+                "input.ts".into(),
+                NativePreflightOptions {
+                    constant_folding: Some(true),
+                    dead_code_elimination: Some(true),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            assert_eq!(result.status, "complete");
+            let code = result.code.unwrap();
+            assert!(code.contains(&format!("return {value}")), "{expr}: {code}");
+            assert!(!code.contains("dead"), "{expr}: {code}");
+            assert_eq!(
+                TRACE.take().iter().any(|event| event.0 == Build::Dce),
+                refresh,
+                "{expr}"
+            );
+        }
+    }
+
+    #[test]
     fn fold_reuses_validation_until_a_binding_edit() {
         use crate::semantic::analysis::TRACE;
         for (expr, expected) in [

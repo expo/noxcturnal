@@ -248,16 +248,16 @@ impl<'a, const FOLDING: bool, const DEAD_CODE: bool> VisitMut<'a>
                     self.failed.insert(address);
                 } else if let Some(value) = evaluate_expression(expression) {
                     if let Some(literal) = self.literal(span, value) {
-                        // Primitive operands own no scopes or references.
-                        // Be conservative for wrappers and short-circuited
-                        // operands whose discarded subtrees can carry IDs.
+                        // Only discard literals and parentheses without refreshing
+                        // DCE. A type wrapper can own references even when its
+                        // runtime value is primitive (e.g. 1 as typeof dead).
                         self.invalidated |= !match expression {
                             Expression::UnaryExpression(unary) => {
-                                primitive_initializer(&unary.argument)
+                                unary.argument.without_parentheses().is_literal()
                             }
                             Expression::BinaryExpression(binary) => {
-                                primitive_initializer(&binary.left)
-                                    && primitive_initializer(&binary.right)
+                                binary.left.without_parentheses().is_literal()
+                                    && binary.right.without_parentheses().is_literal()
                             }
                             _ => false,
                         };

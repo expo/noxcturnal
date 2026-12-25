@@ -468,3 +468,14 @@ test.each([
   expect(output).toContain('var visible');
   expect(output).not.toContain('fail');
 });
+
+test('DCE drops references erased by folding TypeScript assertions and preserves live reads', async () => {
+  const output = await transformSource(
+    'function f(){ const dead = 7; const live = 11; return [((1 as typeof dead)!) + 2, live] } globalThis.result = f();',
+    'input.ts',
+    { optimize: { constantFolding: true, deadCodeElimination: true } },
+  );
+  expect(output).not.toContain('dead');
+  expect(output).toContain('const live = 11');
+  expect(output).toContain('return [3, live]');
+});
