@@ -43,6 +43,7 @@ struct HeaderBinding {
 struct CapturedLoop {
     parent: Option<NodeId>,
     serial: bool,
+    jumps: bool,
     node_id: NodeId,
     body_node_id: NodeId,
     span: Span,
@@ -80,6 +81,7 @@ pub(super) struct CapturedLoopAstPlan {
 
 struct CapturedLoopMutation {
     nested_capture: bool,
+    rewrite_body: bool,
     extract_body: bool,
     inline_copies: Option<Vec<String>>,
     loop_id: NodeId,
@@ -246,6 +248,63 @@ struct CapturedLoopAstLowerer<'a, 'g> {
 }
 
 impl<'a> CapturedLoopAstLowerer<'a, '_> {
+    // Batched children are direct statements of a moved synchronous body.
+    // Walk only those slots. Visiting each generated helper recursively would
+    // also traverse its parameters and dispatch and grow the call stack.
+    fn lower_children(&mut self, generated: &mut [Statement<'a>]) -> Result<(), &'static str> {
+        let mut pending = vec![generated.last_mut().ok_or("capture-helper-missing")?];
+        let mut descend = Vec::new();
+        while let Some(helper) = pending.pop() {
+            let Statement::VariableDeclaration(decl) = helper else {
+                return Err("capture-helper-missing");
+            };
+            let Some(Expression::ArrowFunctionExpression(arrow)) = &mut decl.declarations[0].init
+            else {
+                return Err("capture-helper-body-missing");
+            };
+            let oxc_ast::ast::ArrowFunctionBody::FunctionBody(body) = &mut arrow.body else {
+                return Err("capture-helper-body-missing");
+            };
+            let statements = &mut body.statements;
+            let mut i = 0;
+            while i < statements.len() {
+                if let Some(mut plans) = self.roots.remove(&statements[i].node_id()) {
+                    let [plan] = plans.as_slice() else {
+                        return Err("capture-child-plan-conflict");
+                    };
+                    let nested = plan.nested_capture;
+                    let helpers = mutate_captured_loop(
+                        self.allocator,
+                        &mut statements[i],
+                        plans.pop().unwrap(),
+                    )?;
+                    let count = helpers.len();
+                    statements.splice(i..i, helpers);
+                    i += count;
+                    if nested {
+                        descend.push(i - 1);
+                    }
+                    #[cfg(feature = "semantic_trace")]
+                    eprintln!("rewrite block_scoping");
+                }
+                i += 1;
+            }
+            // Borrow after splicing so no reference survives reallocation.
+            if !descend.is_empty() {
+                for (index, statement) in statements.iter_mut().enumerate().rev() {
+                    if descend.last() == Some(&index) {
+                        descend.pop();
+                        pending.push(statement);
+                        if descend.is_empty() {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn lower_root(&mut self, root: &mut Statement<'a>) -> Option<ArenaVec<'a, Statement<'a>>> {
         let mut mutations = self.roots.remove(&root.node_id())?;
         mutations.sort_unstable_by_key(|mutation| std::cmp::Reverse(mutation.loop_id.index()));
@@ -268,8 +327,9 @@ impl<'a> CapturedLoopAstLowerer<'a, '_> {
                     }
                     // Descend only after moving the original body. Otherwise the
                     // outer extraction would hoist the inner helper declarations.
-                    if nested {
-                        self.visit_statements(&mut generated);
+                    if nested && let Err(error) = self.lower_children(&mut generated) {
+                        self.error = Some(error);
+                        return None;
                     }
                     helpers.append(&mut generated);
                 }
@@ -365,7 +425,11 @@ fn mutate_captured_loop<'a>(
         }
     };
     prepend_header(&ast, &mutation, header_expressions, &mut helper_body);
-    let hoisted = body::rewrite(AstBuilder::new(allocator), &mut helper_body, &mutation);
+    let hoisted = if mutation.rewrite_body {
+        body::rewrite(AstBuilder::new(allocator), &mut helper_body, &mutation)
+    } else {
+        Vec::new()
+    };
     protect_const_bindings(&ast, &mutation, &mut helper_body);
     helper_body.push(oxc_ast::ast::Statement::new_return_statement(
         mutation.anchor,
@@ -1212,28 +1276,28 @@ fn capture_batch_depths(
     {
         return None;
     }
-    for captured in loops.values() {
+    let eligible = |captured: &CapturedLoop| {
         use oxc_ast::ast::{BindingPattern, ForStatementInit, ForStatementLeft};
         let declaration = match nodes.kind(captured.node_id) {
             AstKind::ForStatement(statement) => {
                 let Some(ForStatementInit::VariableDeclaration(decl)) = &statement.init else {
-                    return None;
+                    return false;
                 };
                 decl
             }
             AstKind::ForInStatement(statement) => {
                 let ForStatementLeft::VariableDeclaration(decl) = &statement.left else {
-                    return None;
+                    return false;
                 };
                 decl
             }
             AstKind::ForOfStatement(statement) if !statement.r#await => {
                 let ForStatementLeft::VariableDeclaration(decl) = &statement.left else {
-                    return None;
+                    return false;
                 };
                 decl
             }
-            _ => return None,
+            _ => return false,
         };
         if captured.init_capture
             || captured.header_capture
@@ -1250,7 +1314,7 @@ fn capture_batch_depths(
             || captured.header_bindings.len() != 1
             || captured.header_bindings[0].protect_writes
         {
-            return None;
+            return false;
         }
         if let Some(parent) = parents.get(&captured.node_id) {
             // All direct statements move together in their original order.
@@ -1260,8 +1324,17 @@ fn capture_batch_depths(
                 && (nodes.parent_id(captured.node_id) != body
                     || !matches!(nodes.kind(body), AstKind::BlockStatement(_)))
             {
-                return None;
+                return false;
             }
+        }
+        true
+    };
+    // A non-movable child only invalidates its own enclosing chain. Do
+    // not discard independent roots whose UID order can still be preserved.
+    let mut blocked = FxHashSet::default();
+    for captured in loops.values() {
+        if !eligible(captured) {
+            blocked.insert(captured.node_id);
         }
     }
     let mut depths = FxHashMap::default();
@@ -1272,7 +1345,17 @@ fn capture_batch_depths(
             depths.insert(id, depths.get(parent).copied().unwrap_or(0) + 1);
         }
     }
-    if parents.values().any(|id| loops[id].serial) {
+    if !blocked.is_empty() {
+        for id in order.iter().rev() {
+            if blocked.contains(id)
+                && let Some(parent) = parents.get(id)
+            {
+                blocked.insert(*parent);
+            }
+        }
+    }
+    let serial = |id: &NodeId| loops[id].serial || blocked.contains(id);
+    if parents.values().any(serial) {
         let indices: FxHashMap<_, _> = order.iter().enumerate().map(|(i, &id)| (id, i)).collect();
         let mut edges = vec![Vec::new(); order.len()];
         for (i, id) in order.iter().enumerate() {
@@ -1280,10 +1363,10 @@ fn capture_batch_depths(
             if let Some(parent) = fact.parent {
                 let owner = indices[&parent];
                 edges[owner].push(i);
-                if fact.serial {
+                if serial(id) {
                     edges[i].push(owner);
                 }
-            } else if fact.serial {
+            } else if serial(id) {
                 edges[i].push(i);
             }
         }
@@ -1377,11 +1460,12 @@ fn captured_loop_mutations(
                 .end
                 .saturating_sub(u32::from(body_is_block))
                 .max(content_start);
-            let local_var_declarations = if captured.body_capture || captured.header_capture {
-                body::local_declarations(semantic, captured.body_node_id)
-            } else {
-                Vec::new()
-            };
+            let local_var_declarations =
+                if captured.serial && (captured.body_capture || captured.header_capture) {
+                    body::local_declarations(semantic, captured.body_node_id)
+                } else {
+                    Vec::new()
+                };
             PendingCapturedLoop {
                 captured,
                 direct_eval: false,
@@ -1421,6 +1505,118 @@ fn captured_loop_mutations(
     } else {
         FxHashSet::default()
     };
+    // The initial preorder already saw all possible exits and hoists.
+    // An arguments alias is needed only for a yielding body.
+    if pending
+        .iter()
+        .any(|p| p.captured.serial || p.captured.jumps || p.captured.captures_eval)
+    {
+        collect_body_context(semantic, &mut pending);
+    }
+    let mut reserved = super::reserved_names(scoping);
+    let mut roots: FxHashMap<NodeId, Vec<CapturedLoopMutation>> = FxHashMap::default();
+    for loop_plan in pending {
+        let PendingCapturedLoop {
+            mut captured,
+            direct_eval,
+            statement_root,
+            exit_labels,
+            content_start,
+            content_end,
+            returns,
+            breaks,
+            continues,
+            has_await,
+            has_yield,
+            has_finally,
+            has_yielding_finally,
+            arguments_references,
+            local_var_declarations,
+        } = loop_plan;
+        let arguments_alias = (has_yield && !arguments_references.is_empty())
+            .then(|| reserve_name("_arguments", &mut reserved));
+        for binding in &mut captured.header_bindings {
+            if binding.protect_writes {
+                binding.parameter_alias =
+                    Some(reserve_name(&format!("_{}", binding.name), &mut reserved));
+            }
+        }
+        let defer_bindings = has_finally
+            && !(returns.is_empty() && breaks.is_empty() && continues.is_empty())
+            && captured
+                .header_bindings
+                .iter()
+                .any(|binding| !binding.protect_writes);
+        let extract_body = captured.body_capture || captured.header_capture;
+        let header = (captured.header_capture || captured.init_capture).then(|| header::Plan {
+            first: captured
+                .header_capture
+                .then(|| reserve_name("_first", &mut reserved)),
+            initial: captured
+                .init_capture
+                .then(|| reserve_name("_initial", &mut reserved)),
+        });
+        // A sibling direct eval must stay in its original variable environment.
+        // For a classic let loop, carry writes across the iteration boundary.
+        // A separately captured body local still requires the ordinary helper.
+        let inline_copies = (direct_eval && !captured.captures_body_local).then(|| {
+            if matches!(nodes.kind(captured.node_id), AstKind::ForStatement(_)) {
+                captured
+                    .header_bindings
+                    .iter()
+                    .filter(|binding| !binding.is_const)
+                    .map(|_| reserve_name("_next", &mut reserved))
+                    .collect()
+            } else {
+                Vec::new()
+            }
+        });
+        roots
+            .entry(statement_root)
+            .or_default()
+            .push(CapturedLoopMutation {
+                rewrite_body: captured.serial
+                    || header.is_some()
+                    || !breaks.is_empty()
+                    || !continues.is_empty(),
+                nested_capture: nested_parents.contains(&captured.node_id),
+                extract_body,
+                inline_copies,
+                loop_id: captured.node_id,
+                insertion_anchor: Span::new(captured.span.start, captured.span.start),
+                anchor: Span::new(content_start, content_start),
+                dispatch_anchor: Span::new(content_end, content_end),
+                defer_bindings,
+                bindings: captured.header_bindings,
+                helper: if extract_body {
+                    reserve_name("_loop", &mut reserved)
+                } else {
+                    String::new()
+                },
+                result: if extract_body {
+                    reserve_name("_loopResult", &mut reserved)
+                } else {
+                    String::new()
+                },
+                record: has_yielding_finally.then(|| reserve_name("_loopRecord", &mut reserved)),
+                exit_labels,
+                returns,
+                breaks,
+                continues,
+                has_await,
+                has_yield,
+                arguments_alias,
+                arguments_references,
+                local_var_declarations,
+                header,
+            });
+    }
+    (!roots.is_empty()).then_some(roots)
+}
+
+fn collect_body_context(semantic: &Semantic<'_>, pending: &mut [PendingCapturedLoop]) {
+    let nodes = semantic.nodes();
+    let scoping = semantic.scoping();
     // Regions are the subtrees moved into helpers, including relocated headers.
     // Semantic preorder follows the live AST, whose spans may overlap or run
     // backwards after an earlier transform.
@@ -1563,101 +1759,6 @@ fn captured_loop_mutations(
             _ => {}
         }
     }
-    let mut reserved = super::reserved_names(scoping);
-    let mut roots: FxHashMap<NodeId, Vec<CapturedLoopMutation>> = FxHashMap::default();
-    for loop_plan in pending {
-        let PendingCapturedLoop {
-            mut captured,
-            direct_eval,
-            statement_root,
-            exit_labels,
-            content_start,
-            content_end,
-            returns,
-            breaks,
-            continues,
-            has_await,
-            has_yield,
-            has_finally,
-            has_yielding_finally,
-            arguments_references,
-            local_var_declarations,
-        } = loop_plan;
-        let arguments_alias = (has_yield && !arguments_references.is_empty())
-            .then(|| reserve_name("_arguments", &mut reserved));
-        for binding in &mut captured.header_bindings {
-            if binding.protect_writes {
-                binding.parameter_alias =
-                    Some(reserve_name(&format!("_{}", binding.name), &mut reserved));
-            }
-        }
-        let defer_bindings = has_finally
-            && !(returns.is_empty() && breaks.is_empty() && continues.is_empty())
-            && captured
-                .header_bindings
-                .iter()
-                .any(|binding| !binding.protect_writes);
-        let extract_body = captured.body_capture || captured.header_capture;
-        let header = (captured.header_capture || captured.init_capture).then(|| header::Plan {
-            first: captured
-                .header_capture
-                .then(|| reserve_name("_first", &mut reserved)),
-            initial: captured
-                .init_capture
-                .then(|| reserve_name("_initial", &mut reserved)),
-        });
-        // A sibling direct eval must stay in its original variable environment.
-        // For a classic let loop, carry writes across the iteration boundary.
-        // A separately captured body local still requires the ordinary helper.
-        let inline_copies = (direct_eval && !captured.captures_body_local).then(|| {
-            if matches!(nodes.kind(captured.node_id), AstKind::ForStatement(_)) {
-                captured
-                    .header_bindings
-                    .iter()
-                    .filter(|binding| !binding.is_const)
-                    .map(|_| reserve_name("_next", &mut reserved))
-                    .collect()
-            } else {
-                Vec::new()
-            }
-        });
-        roots
-            .entry(statement_root)
-            .or_default()
-            .push(CapturedLoopMutation {
-                nested_capture: nested_parents.contains(&captured.node_id),
-                extract_body,
-                inline_copies,
-                loop_id: captured.node_id,
-                insertion_anchor: Span::new(captured.span.start, captured.span.start),
-                anchor: Span::new(content_start, content_start),
-                dispatch_anchor: Span::new(content_end, content_end),
-                defer_bindings,
-                bindings: captured.header_bindings,
-                helper: if extract_body {
-                    reserve_name("_loop", &mut reserved)
-                } else {
-                    String::new()
-                },
-                result: if extract_body {
-                    reserve_name("_loopResult", &mut reserved)
-                } else {
-                    String::new()
-                },
-                record: has_yielding_finally.then(|| reserve_name("_loopRecord", &mut reserved)),
-                exit_labels,
-                returns,
-                breaks,
-                continues,
-                has_await,
-                has_yield,
-                arguments_alias,
-                arguments_references,
-                local_var_declarations,
-                header,
-            });
-    }
-    (!roots.is_empty()).then_some(roots)
 }
 
 /// Classify loop declarations and references by their semantic AST ancestry.
@@ -1673,6 +1774,7 @@ fn classify_captured_loops(semantic: &Semantic<'_>) -> FxHashMap<NodeId, Capture
         id: NodeId,
         child: NodeId,
         serial: bool,
+        jumps: bool,
     }
     let mut active = Vec::<Frame>::new();
     let mut functions = Vec::<NodeId>::new();
@@ -1691,7 +1793,9 @@ fn classify_captured_loops(semantic: &Semantic<'_>) -> FxHashMap<NodeId, Capture
             .is_some_and(|frame| parent.index() < frame.id.index())
         {
             let frame = active.pop().unwrap();
-            loop_facts.get_mut(&frame.id).unwrap().serial = frame.serial;
+            let fact = loop_facts.get_mut(&frame.id).unwrap();
+            fact.serial = frame.serial;
+            fact.jumps = frame.jumps;
         }
         while functions
             .last()
@@ -1712,6 +1816,10 @@ fn classify_captured_loops(semantic: &Semantic<'_>) -> FxHashMap<NodeId, Capture
             if frame.id == parent {
                 frame.child = node_id;
             }
+            frame.jumps |= matches!(
+                kind,
+                AstKind::BreakStatement(_) | AstKind::ContinueStatement(_)
+            );
             frame.serial |= match kind {
                 AstKind::VariableDeclaration(d) => d.kind.is_var(),
                 AstKind::BreakStatement(s) => s.label.is_some(),
@@ -1732,6 +1840,7 @@ fn classify_captured_loops(semantic: &Semantic<'_>) -> FxHashMap<NodeId, Capture
                 id: node_id,
                 child: node_id,
                 serial: false,
+                jumps: false,
             });
             order.push(node_id);
             loop_facts.insert(
@@ -1739,6 +1848,7 @@ fn classify_captured_loops(semantic: &Semantic<'_>) -> FxHashMap<NodeId, Capture
                 CapturedLoop {
                     parent: enclosing,
                     serial: false,
+                    jumps: false,
                     node_id,
                     body_node_id: body.node_id(),
                     span: node.kind().span(),
@@ -1848,7 +1958,9 @@ fn classify_captured_loops(semantic: &Semantic<'_>) -> FxHashMap<NodeId, Capture
         }
     }
     for frame in active {
-        loop_facts.get_mut(&frame.id).unwrap().serial = frame.serial;
+        let fact = loop_facts.get_mut(&frame.id).unwrap();
+        fact.serial = frame.serial;
+        fact.jumps = frame.jumps;
     }
     // A direct eval can close over a header without an identifier reference.
     // Use the existing per-iteration lowering, including its handling of
@@ -1897,10 +2009,11 @@ fn classify_captured_loops(semantic: &Semantic<'_>) -> FxHashMap<NodeId, Capture
     // intervening iteration remains visible to the direct-child check.
     for &id in order.iter().rev() {
         let fact = &loop_facts[&id];
-        if fact.serial
-            && let Some(parent) = fact.parent
-        {
-            loop_facts.get_mut(&parent).unwrap().serial = true;
+        if let Some(parent) = fact.parent {
+            let (serial, jumps) = (fact.serial, fact.jumps);
+            let enclosing = loop_facts.get_mut(&parent).unwrap();
+            enclosing.serial |= serial;
+            enclosing.jumps |= jumps;
         }
     }
     for id in order {
@@ -3377,6 +3490,7 @@ mod tests {
         for (body, expected) in [
             ("save(()=>[x,y])", 2),
             ("var z = y; save(()=>[x,y,z])", 1),
+            ("let z = y; save(()=>[x,y,z])", 1),
             ("save(()=>[x,y]); if (y) return x", 1),
             ("save(()=>[x,y]); break", 2),
             ("save(()=>[x,y]); continue", 2),
