@@ -174,6 +174,29 @@ pub(crate) fn declare_temp(
     symbol
 }
 
+/// Replace a flat formal with a fresh input and initialize the original
+/// bindings in the body. The planner has excluded changes of environment.
+pub(crate) fn move_parameter(
+    graph: &mut Scoping,
+    scope: ScopeId,
+    input: &oxc_ast::ast::BindingIdentifier<'_>,
+    pattern: &oxc_ast::ast::BindingPattern<'_>,
+    value: &oxc_ast::ast::IdentifierReference<'_>,
+) {
+    let formal = declare_temp(
+        graph,
+        input,
+        scope,
+        oxc_ast::ast::VariableDeclarationKind::Var,
+    );
+    read(graph, value, scope, Some(formal));
+    for binding in pattern.get_binding_identifiers() {
+        let symbol = binding.symbol_id.get().unwrap();
+        debug_assert_eq!(graph.symbol_scope_id(symbol), scope);
+        *graph.symbol_flags_mut(symbol) = SymbolFlags::BlockScopedVariable;
+    }
+}
+
 /// A generated read is either a known fresh local or an unresolved helper.
 pub(crate) fn read(
     graph: &mut Scoping,

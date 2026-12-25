@@ -1103,6 +1103,11 @@ fn transform_with_function_map(
         } else {
             None
         };
+        let edit_parameters = parameters_pending
+            && !had_block_scoping_syntax
+            && !loops_pending
+            && !force_semantic_rebuild()
+            && parameters_ast_plan.as_ref().is_some_and(|plan| plan.editable(&semantic.semantic));
         let mut scoping = semantic.semantic.into_scoping();
         if let Some((stamp, plan, reads)) = delayed_heads {
             assert!(analysis.accepts(stamp), "loop guards outlived their planning graph");
@@ -1120,7 +1125,9 @@ fn transform_with_function_map(
                 if let Some(binding) = &plan.rest_helper {
                     structural_custom_helper_requests.materialize_custom(CustomHelper::RestArgs, binding);
                 }
-                match super::parameters::run_ast(allocator, &mut program, plan) {
+                match super::parameters::run_with_graph(
+                    allocator, &mut program, plan, edit_parameters.then_some(&mut scoping),
+                ) {
                     Ok(changed) => changed,
                     Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
                 }
@@ -1177,7 +1184,10 @@ fn transform_with_function_map(
             false
         };
         if had_parameters_ast_syntax {
-            analysis.change(Change::Parameters, Effect::Invalidated);
+            analysis.change(
+                Change::Parameters,
+                if edit_parameters { Effect::Updated } else { Effect::Invalidated },
+            );
         }
         if had_for_of_syntax {
             analysis.change(Change::Iteration, Effect::Invalidated);
@@ -1201,8 +1211,13 @@ fn transform_with_function_map(
             let _operation = crate::semantic::analysis::Timing::start("live-pattern-plan");
             match super::destructuring::prepare_live(
                 &program, pattern_names, classes_custom_helper_requests.scope_names(),
-                options.helpers_mode.as_deref() == Some("inline"),
-                options.destructuring != Some(true), object_rest_loose, had_for_of_syntax,
+                super::destructuring::LiveOptions {
+                    inline: options.helpers_mode.as_deref() == Some("inline"),
+                    only_rest: options.destructuring != Some(true),
+                    loose: object_rest_loose,
+                    check_loops: had_for_of_syntax,
+                },
+                (edit_parameters && !analysis.needs(Demand::Bindings)).then_some(&scoping),
             ) {
                 Ok((plan, syntax)) => {
                     simple_parameters = syntax.simple_parameters;
@@ -1249,8 +1264,8 @@ fn transform_with_function_map(
                         Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
                     };
                 }
-                scoping = semantic.semantic.into_scoping();
             }
+            scoping = semantic.semantic.into_scoping();
             Some(plan)
         } else {
             early_destructuring_ast_plan
@@ -1262,7 +1277,7 @@ fn transform_with_function_map(
             .take()
             .filter(|plan| !plan.is_empty())
         {
-            let graph = (!late_patterns && !had_block_scoping_syntax && !analysis.needs(Demand::Bindings)
+            let graph = (!had_block_scoping_syntax && !analysis.needs(Demand::Bindings)
                 && !force_semantic_rebuild()).then_some(&mut scoping);
             let (changed, requests, effect) = {
                 match super::destructuring::run_with_graph(allocator, &mut program, plan, graph) {
@@ -3848,6 +3863,37 @@ mod tests {
     }
 
     #[test]
+    fn parameter_inputs_keep_current_bindings_until_the_compiler() {
+        use crate::semantic::analysis::TRACE;
+        for (source, refresh) in [
+            ("function f({x},[y]){return x?.p+y}", false),
+            ("function f({x=1}){return x?.p}", true),
+            ("function f({x},y=2){return x?.p+y}", true),
+            ("function f({x}){eval('x');return x?.p}", true),
+        ] {
+            TRACE.with_borrow_mut(Vec::clear);
+            let result = transform(
+                source.into(),
+                "input.js".into(),
+                NativePreflightOptions {
+                    parameters: Some(true),
+                    destructuring: Some(true),
+                    optional_chaining: Some(true),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            assert_eq!(result.status, "complete");
+            let events = TRACE.take();
+            assert_eq!(
+                events.iter().any(|e| e.0 == Build::Downstream),
+                refresh || force_semantic_rebuild(),
+                "{source} {events:?}"
+            );
+        }
+    }
+
+    #[test]
     fn flat_pattern_edits_avoid_downstream_reanalysis() {
         use crate::semantic::analysis::{EDITS, TRACE};
         for (source, refresh) in [
@@ -3855,7 +3901,7 @@ mod tests {
             ("const [x,...y]=o; use(x,y)", false),
             ("for(var {x} of xs){use(x)}", false),
             ("const {x=1}=o; use(x)", true),
-            ("for(let {x} of xs){use(x)}", true),
+            ("for(let {x} of xs){use(x)}", false),
         ] {
             TRACE.with_borrow_mut(Vec::clear);
             EDITS.with_borrow_mut(Vec::clear);

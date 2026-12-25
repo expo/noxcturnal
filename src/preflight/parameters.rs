@@ -36,6 +36,40 @@ pub(super) struct AstPlan {
 }
 
 impl AstPlan {
+    // A flat, counted parameter moves to a let in the very same function
+    // scope. Its reads keep their identities. Only the new formal and the
+    // generated read require new graph entries.
+    pub(super) fn editable(&self, semantic: &Semantic<'_>) -> bool {
+        let graph = semantic.scoping();
+        self.arrows.is_empty()
+            && self.hoists.is_empty()
+            && self.tdz_helper.is_none()
+            && !semantic.has_with_statement()
+            && !graph.root_scope_flags().contains_direct_eval()
+            && !semantic.source_type().is_typescript()
+            && self.functions.iter().all(|(&id, plan)| {
+                let AstKind::Function(f) = semantic.nodes().kind(id) else {
+                    return false;
+                };
+                !plan.wrapper
+                    && plan.rest_names.is_none()
+                    && plan.inputs.len() == f.params.items.len()
+                    && plan.inputs.iter().all(|input| input.snapshot.is_none())
+                    && f.params.items.iter().all(|p| {
+                        p.initializer.is_none()
+                            && (p.pattern.is_binding_identifier()
+                                || super::destructuring::flat_binding(&p.pattern))
+                            && p.pattern.get_binding_identifiers().iter().all(|binding| {
+                                binding.symbol_id.get().is_some_and(|symbol| {
+                                    graph.symbol_redeclarations(symbol).is_empty()
+                                        && graph.symbol_flags(symbol)
+                                            == oxc_semantic::SymbolFlags::FunctionScopedVariable
+                                        && Some(graph.symbol_scope_id(symbol)) == f.scope_id.get()
+                                })
+                            })
+                    })
+            })
+    }
     pub(super) fn is_empty(&self) -> bool {
         self.functions.is_empty() && self.arrows.is_empty() && self.hoists.is_empty()
     }
@@ -369,12 +403,23 @@ fn prepare_selected(
     })
 }
 
-pub(super) fn run_ast<'a>(
+#[cfg(test)]
+fn run_ast<'a>(
     allocator: &'a Allocator,
     program: &mut Program<'a>,
     plan: AstPlan,
 ) -> Result<bool, &'static str> {
+    run_with_graph(allocator, program, plan, None)
+}
+
+pub(super) fn run_with_graph<'a>(
+    allocator: &'a Allocator,
+    program: &mut Program<'a>,
+    plan: AstPlan,
+    graph: Option<&mut oxc_semantic::Scoping>,
+) -> Result<bool, &'static str> {
     let mut pass = OrdinaryParameterLowerer {
+        graph,
         forward_names: plan.forward_names,
         forwarders: CallForwarders::default(),
         rest_helper: plan.rest_helper,
@@ -395,7 +440,8 @@ pub(super) fn run_ast<'a>(
     }
 }
 
-struct OrdinaryParameterLowerer<'a> {
+struct OrdinaryParameterLowerer<'a, 'g> {
+    graph: Option<&'g mut oxc_semantic::Scoping>,
     forwarders: CallForwarders<'a>,
     forward_names: ArrowNames,
     guards: ParameterGuards,
@@ -409,7 +455,7 @@ struct OrdinaryParameterLowerer<'a> {
     error: Option<&'static str>,
 }
 
-impl<'a> OrdinaryParameterLowerer<'a> {
+impl<'a> OrdinaryParameterLowerer<'a, '_> {
     fn ast(&self) -> AstBuilder<'a> {
         AstBuilder::new(self.allocator)
     }
@@ -1208,7 +1254,7 @@ impl<'a> VisitMut<'a> for CaptureRewriter<'a, '_> {
     }
 }
 
-impl<'a> VisitMut<'a> for OrdinaryParameterLowerer<'a> {
+impl<'a> VisitMut<'a> for OrdinaryParameterLowerer<'a, '_> {
     fn visit_statements(&mut self, statements: &mut ArenaVec<'a, Statement<'a>>) {
         let mut index = 0;
         while index < statements.len() {
@@ -1359,6 +1405,25 @@ impl<'a> VisitMut<'a> for OrdinaryParameterLowerer<'a> {
                     return;
                 }
             };
+            if let Some(graph) = self.graph.as_deref_mut() {
+                let scope = function.scope_id.get().unwrap();
+                for (param, stmt) in function.params.items.iter().zip(&prologue) {
+                    let Statement::VariableDeclaration(decl) = stmt else {
+                        unreachable!()
+                    };
+                    let binding = &decl.declarations[0];
+                    let Some(Expression::Identifier(read)) = &binding.init else {
+                        unreachable!()
+                    };
+                    crate::semantic::edit::move_parameter(
+                        graph,
+                        scope,
+                        param.pattern.get_binding_identifier().unwrap(),
+                        &binding.id,
+                        read,
+                    );
+                }
+            }
             if plan.wrapper {
                 if !plan.captures.is_empty() {
                     let mut capture_rewriter = CaptureRewriter {
@@ -2182,6 +2247,58 @@ impl<'a> Visit<'a> for BodyBindingCollector<'a> {
 mod tests {
     use super::*;
     use oxc_codegen::Codegen;
+
+    #[test]
+    fn moved_formals_and_late_patterns_match_reanalysis() {
+        use crate::semantic::edit::{Effect, snapshot};
+        for src in [
+            "function f({x},y){return ()=>x+y}",
+            "function f([a,,b],{x,...y}){return [a,b,x,y]}",
+            "function f({x}){function g({x}){return x}return g(x)}",
+            "function f(a,{x}){a++;return a+x+free}",
+        ] {
+            for lower in [false, true] {
+                let allocator = Allocator::default();
+                let mut program = Parser::new(&allocator, src, SourceType::mjs())
+                    .parse()
+                    .program;
+                let built = oxc_semantic::SemanticBuilder::new()
+                    .with_build_nodes(true)
+                    .build(&program);
+                let plan = prepare_ast(src, &built.semantic).unwrap();
+                assert!(plan.editable(&built.semantic), "{src}");
+                let mut graph = built.semantic.into_scoping();
+                run_with_graph(&allocator, &mut program, plan, Some(&mut graph)).unwrap();
+                if lower {
+                    let (patterns, _) = super::super::destructuring::prepare_live(
+                        &program,
+                        None,
+                        std::iter::empty(),
+                        Default::default(),
+                        Some(&graph),
+                    )
+                    .unwrap();
+                    let (_, _, effect) = super::super::destructuring::run_with_graph(
+                        &allocator,
+                        &mut program,
+                        patterns,
+                        Some(&mut graph),
+                    )
+                    .unwrap();
+                    assert_eq!(effect, Effect::Updated);
+                }
+                let incremental = snapshot(&program, &graph);
+                let rebuilt = oxc_semantic::SemanticBuilder::new()
+                    .with_build_nodes(true)
+                    .build(&program);
+                assert_eq!(
+                    incremental,
+                    snapshot(&program, rebuilt.semantic.scoping()),
+                    "{src}, lower={lower}"
+                );
+            }
+        }
+    }
 
     #[test]
     fn ordinary_default_parameter_mutates_in_place() {
