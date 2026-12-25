@@ -83,35 +83,74 @@ pub(crate) fn number_literal(value: f64) -> String {
     value.to_js_string()
 }
 
+/// Keep transport tags and host escapes separate from optimizer values.
+/// Number formatting is deferred until the first request for its text.
 #[derive(Clone, Debug)]
-pub(crate) struct TransportConstant {
-    pub kind: &'static str,
-    pub encoded: String,
+pub(crate) enum TransportConstant {
+    Null,
+    Boolean(bool),
+    Number(f64),
+    EncodedNumber(String),
+    String(String),
+}
+
+impl TransportConstant {
+    pub(crate) fn kind(&self) -> &'static str {
+        match self {
+            Self::Null => "null",
+            Self::Boolean(_) => "boolean",
+            Self::Number(_) | Self::EncodedNumber(_) => "number",
+            Self::String(_) => "string",
+        }
+    }
+
+    fn encoded_number(value: f64) -> String {
+        let mut encoded = number_literal(value);
+        encoded.insert(0, 'n');
+        encoded
+    }
+
+    pub(crate) fn into_encoded(self) -> String {
+        match self {
+            Self::Null => "z".into(),
+            Self::Boolean(true) => "btrue".into(),
+            Self::Boolean(false) => "bfalse".into(),
+            Self::Number(value) => Self::encoded_number(value),
+            Self::EncodedNumber(encoded) | Self::String(encoded) => encoded,
+        }
+    }
+
+    pub(crate) fn query_encoded(&mut self) -> String {
+        if let Self::Number(value) = *self {
+            *self = Self::EncodedNumber(Self::encoded_number(value));
+        }
+        self.clone().into_encoded()
+    }
+
+    pub(crate) fn allocated_bytes(&self) -> usize {
+        match self {
+            Self::String(encoded) | Self::EncodedNumber(encoded) => encoded.capacity(),
+            _ => 0,
+        }
+    }
 }
 
 pub(crate) fn constant(kind: AstKind<'_>) -> Option<TransportConstant> {
     // A literal can be transported faithfully even when the optimizer deliberately
     // refuses to evaluate expressions involving Oxc's isolated-surrogate encoding.
     if let AstKind::StringLiteral(literal) = kind {
-        return Some(TransportConstant {
-            kind: "string",
-            encoded: format!("s{}", literal_string(literal)),
-        });
+        return Some(TransportConstant::String(format!(
+            "s{}",
+            literal_string(literal)
+        )));
     }
-    let value = constant_for_kind(kind)?;
-    let encoded = match &value {
-        EvaluatedConstant::Null => "z".into(),
-        EvaluatedConstant::Boolean(value) => format!("b{value}"),
-        EvaluatedConstant::Number(value) => {
-            let mut encoded = number_literal(*value);
-            encoded.insert(0, 'n');
-            encoded
+    Some(match constant_for_kind(kind)? {
+        EvaluatedConstant::Null => TransportConstant::Null,
+        EvaluatedConstant::Boolean(value) => TransportConstant::Boolean(value),
+        EvaluatedConstant::Number(value) => TransportConstant::Number(value),
+        EvaluatedConstant::String(value) => {
+            TransportConstant::String(format!("s{}", plain_string(&value)))
         }
-        EvaluatedConstant::String(value) => format!("s{}", plain_string(value)),
-    };
-    Some(TransportConstant {
-        kind: value.kind(),
-        encoded,
     })
 }
 

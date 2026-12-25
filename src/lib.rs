@@ -118,8 +118,8 @@ pub fn is_binding_identifier(
     if !parsed.diagnostics.is_empty() {
         return Ok(false);
     }
-    Ok(oxc_semantic::SemanticBuilder::new_compiler()
-        .build(&parsed.program)
+    Ok(crate::semantic::analysis::Build::Binding
+        .run(&parsed.program, Default::default())
         .diagnostics
         .is_empty())
 }

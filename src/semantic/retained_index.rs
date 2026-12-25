@@ -20,6 +20,13 @@ use crate::protocol::manifest::ChildRoleMask;
 mod declaration_index;
 use declaration_index::DeclarationBindingIndex;
 
+/// Most AST nodes have no constant. Store only an offset for each node and
+/// allocate payloads in traversal order, independently of semantic ID order.
+struct ConstantIndex {
+    offsets: Vec<u32>,
+    values: Vec<TransportConstant>,
+}
+
 struct RenameNameCandidate {
     id: u32,
     class: bool,
@@ -89,7 +96,7 @@ pub struct RetainedIndex {
     redeclarations: Vec<Vec<u32>>,
     globals: FxHashMap<u32, ReferenceList>,
     reference_links: Vec<ReferenceLink>,
-    constants: Option<Vec<Option<TransportConstant>>>,
+    constants: Option<ConstantIndex>,
     calls: Vec<CallRecord>,
     scalar_field_ranges: Option<Vec<(u32, u32)>>,
     scalar_fields: Vec<RetainedField>,
@@ -477,6 +484,10 @@ impl RetainedIndex {
         retain_constants: bool,
         retain_scalar_fields: bool,
     ) -> Self {
+        #[cfg(feature = "semantic_trace")]
+        eprintln!(
+            "retained nodes={node_count} constants={retain_constants} scalars={retain_scalar_fields}"
+        );
         Self {
             rename_name_index: OnceCell::new(),
             extraction: Default::default(),
@@ -513,7 +524,10 @@ impl RetainedIndex {
             redeclarations: Vec::new(),
             globals: FxHashMap::default(),
             reference_links: Vec::new(),
-            constants: retain_constants.then(|| vec![None; node_count]),
+            constants: retain_constants.then(|| ConstantIndex {
+                offsets: vec![ABSENT_ID; node_count],
+                values: Vec::new(),
+            }),
             calls: Vec::new(),
             scalar_field_ranges: retain_scalar_fields.then(|| vec![(0, 0); node_count]),
             scalar_fields: Vec::new(),
@@ -553,6 +567,22 @@ impl RetainedIndex {
                     .flat_map(|names| names.iter().cloned()),
             )
             .collect()
+    }
+
+    /// Counts from a previous traversal are capacity hints. Only live entries
+    /// determine the length and IDs of a syntax-only index.
+    pub(crate) fn reserve_syntax_nodes(&mut self, count: usize) {
+        self.type_ids.reserve_exact(count);
+        self.starts.reserve_exact(count);
+        self.ends.reserve_exact(count);
+        self.parent_ids.reserve_exact(count);
+        self.scope_ids.reserve_exact(count);
+        if let Some(values) = &mut self.constants {
+            values.offsets.reserve_exact(count);
+        }
+        if let Some(values) = &mut self.scalar_field_ranges {
+            values.reserve_exact(count);
+        }
     }
 
     pub(crate) fn reserve_reference_count(&mut self, reference_count: usize) {
@@ -886,8 +916,11 @@ impl RetainedIndex {
     }
 
     pub fn record_constant(&mut self, kind: AstKind<'_>, node_id: u32) {
-        if let Some(constants) = &mut self.constants {
-            constants[node_id as usize] = constant(kind);
+        if let Some(constants) = &mut self.constants
+            && let Some(value) = constant(kind)
+        {
+            constants.offsets[node_id as usize] = constants.values.len() as u32;
+            constants.values.push(value);
         }
     }
 
@@ -1600,19 +1633,20 @@ impl RetainedIndex {
             .collect()
     }
 
-    pub fn constant_facts(&self, node_ids: &[u32]) -> Vec<NativeConstantFact> {
+    pub fn constant_facts(&mut self, node_ids: &[u32]) -> Vec<NativeConstantFact> {
+        let Some(constants) = &mut self.constants else {
+            return Vec::new();
+        };
         node_ids
             .iter()
-            .filter_map(|&node_id| {
-                self.constants
-                    .as_ref()?
-                    .get(node_id as usize)?
-                    .as_ref()
-                    .map(|constant| NativeConstantFact {
-                        id: node_id,
-                        kind: constant.kind.to_owned(),
-                        value: constant.encoded.clone(),
-                    })
+            .filter_map(|&id| {
+                let offset = *constants.offsets.get(id as usize)?;
+                let value = constants.values.get_mut(offset as usize)?;
+                Some(NativeConstantFact {
+                    id,
+                    kind: value.kind().to_owned(),
+                    value: value.query_encoded(),
+                })
             })
             .collect()
     }
@@ -1651,7 +1685,13 @@ impl RetainedIndex {
         ranges[node_id as usize] = (start, (words.len() / 2) as u32);
     }
 
-    pub fn set_scalar_strings(&mut self, ids: FxHashMap<String, u32>) {
+    pub(crate) fn finish_collection(&mut self, ids: FxHashMap<String, u32>) {
+        self.finalize_child_edges();
+        // Collection is the only phase that appends values. Formatting a
+        // requested number updates its slot without moving any offsets.
+        if let Some(constants) = &mut self.constants {
+            constants.values.shrink_to_fit();
+        }
         let mut strings = vec![String::new(); ids.len()];
         for (value, id) in ids {
             strings[id as usize] = value;
@@ -1860,6 +1900,29 @@ impl RetainedIndex {
         self.collect_node(node_id, type_id, start, end, parent_id, scope_id);
     }
 
+    /// Syntax collection assigns dense IDs in traversal order. Semantic
+    /// collection writes existing IDs into an already sized index instead.
+    pub(crate) fn push_syntax_node(
+        &mut self,
+        type_id: u32,
+        start: u32,
+        end: u32,
+        parent_id: Option<u32>,
+    ) {
+        debug_assert!(self.node_type_index.get().is_none());
+        self.type_ids.push(type_id);
+        self.starts.push(start);
+        self.ends.push(end);
+        self.parent_ids.push(parent_id.unwrap_or(ABSENT_ID));
+        self.scope_ids.push(0);
+        if let Some(values) = &mut self.constants {
+            values.offsets.push(ABSENT_ID);
+        }
+        if let Some(values) = &mut self.scalar_field_ranges {
+            values.push((0, 0));
+        }
+    }
+
     /// Initial collection precedes all derived queries; mutation uses `record`.
     pub(crate) fn collect_node(
         &mut self,
@@ -1883,7 +1946,7 @@ impl RetainedIndex {
             self.parent_ids.resize(new_len, ABSENT_ID);
             self.scope_ids.resize(new_len, 0);
             if let Some(values) = &mut self.constants {
-                values.resize(new_len, None);
+                values.offsets.resize(new_len, ABSENT_ID);
             }
             if let Some(values) = &mut self.scalar_field_ranges {
                 values.resize(new_len, (0, 0));
@@ -2606,11 +2669,12 @@ impl RetainedIndex {
                 .sum::<usize>()
             + self.globals.capacity() * size_of::<(u32, ReferenceList)>()
             + self.constants.as_ref().map_or(0, |constants| {
-                constants.capacity() * size_of::<Option<TransportConstant>>()
+                constants.offsets.capacity() * size_of::<u32>()
+                    + constants.values.capacity() * size_of::<TransportConstant>()
                     + constants
+                        .values
                         .iter()
-                        .flatten()
-                        .map(|constant| constant.encoded.capacity())
+                        .map(TransportConstant::allocated_bytes)
                         .sum::<usize>()
             })
             + self.calls.capacity() * size_of::<CallRecord>()
@@ -3828,6 +3892,57 @@ mod tests {
                 assert_eq!(response.as_ref(), previous);
             }
             previous = Some(response.to_vec());
+        }
+    }
+
+    #[test]
+    fn sparse_constants_cache_only_requested_numbers_in_node_id_order() {
+        let mut index = RetainedIndex::with_node_count(1000, None, true, false);
+        let allocator = oxc_allocator::Allocator::default();
+        let parsed =
+            oxc_parser::Parser::new(&allocator, "42; 13;", oxc_span::SourceType::default()).parse();
+        for (statement, id) in parsed.program.body.iter().zip([900, 2]) {
+            let oxc_ast::ast::Statement::ExpressionStatement(stmt) = statement else {
+                panic!()
+            };
+            let oxc_ast::ast::Expression::NumericLiteral(number) = &stmt.expression else {
+                panic!()
+            };
+            index.record_constant(AstKind::NumericLiteral(number), id);
+        }
+        index.finish_collection(FxHashMap::default());
+        assert_eq!(index.constants.as_ref().unwrap().values.len(), 2);
+        let before = index.memory_usage();
+        let facts = index.constant_facts(&[2, 500, 2, 1000]);
+        assert_eq!(facts.len(), 2);
+        assert!(facts.iter().all(|fact| fact.id == 2 && fact.value == "n13"));
+        let cached = index.memory_usage();
+        assert!(cached > before);
+        assert_eq!(index.constant_facts(&[2])[0].kind, "number");
+        assert_eq!(index.memory_usage(), cached);
+        assert!(matches!(
+            index.constants.unwrap().values.as_slice(),
+            [
+                TransportConstant::Number(42.0),
+                TransportConstant::EncodedNumber(_)
+            ]
+        ));
+    }
+
+    #[test]
+    fn syntax_capacity_does_not_publish_unused_nodes() {
+        for hint in [0, 1, 128] {
+            let mut index = RetainedIndex::with_node_count(0, None, true, true);
+            index.reserve_syntax_nodes(hint);
+            assert_eq!(index.len(), 0);
+            for id in 0u32..3 {
+                index.push_syntax_node(id + 1, 0, 0, id.checked_sub(1));
+            }
+            assert_eq!(index.len(), 3);
+            assert_eq!(index.parent_ids, [ABSENT_ID, 0, 1]);
+            assert_eq!(index.type_ids, [1, 2, 3]);
+            assert_eq!(index.constants.unwrap().offsets.len(), 3);
+            assert_eq!(index.scalar_field_ranges.unwrap().len(), 3);
         }
     }
 

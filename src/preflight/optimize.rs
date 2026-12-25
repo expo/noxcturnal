@@ -1,3 +1,5 @@
+use crate::semantic::analysis::{Analysis, Build, Change};
+use crate::semantic::edit::Effect;
 use oxc_allocator::GetAllocator;
 use oxc_allocator::{Address, Allocator, GetAddress, TakeIn};
 use oxc_ast::builder::GetAstBuilder;
@@ -11,13 +13,17 @@ use oxc_ast::{
     builder::AstBuilder,
 };
 use oxc_ast_visit::{Visit, VisitMut, walk, walk_mut};
-use oxc_semantic::{Scoping, SemanticBuilder, SymbolId};
+use oxc_semantic::{Scoping, SymbolId};
 use oxc_span::GetSpan;
 use oxc_syntax::scope::{ScopeFlags, ScopeId};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::cell::Cell;
 
 use crate::semantic::constant_eval::{EvaluatedConstant, evaluate_expression};
+
+/// DCE may remove declarations after analysis. Only the remaining live
+/// identifiers can be consulted for helper protection.
+pub(super) struct SurvivingBindings(pub(super) Scoping);
 
 /// Run the deliberately small optimization surface used by Metro after its
 /// source transforms. This is not a general compressor: retaining Metro's
@@ -29,17 +35,15 @@ pub(super) fn run<'a>(
     dead_code_elimination: bool,
     module_context: bool,
     checked_scoping: Option<Scoping>,
-) -> Option<Scoping> {
-    debug_assert!(
-        !constant_folding || checked_scoping.is_none(),
-        "folding invalidates checked scoping"
-    );
+    builds: &mut Analysis,
+) -> Option<SurvivingBindings> {
     let mut checked_scoping = checked_scoping;
     if constant_folding {
         if dead_code_elimination {
             let mut folder = ConstantFolder::<true, true>::new(allocator);
             folder.visit_program(program);
-            if folder.changed {
+            if folder.invalidated {
+                builds.change(Change::Folding, Effect::Invalidated);
                 checked_scoping = None;
             }
         } else {
@@ -52,8 +56,10 @@ pub(super) fn run<'a>(
             program,
             module_context,
             checked_scoping,
+            builds,
             !constant_folding,
         )
+        .map(SurvivingBindings)
     } else {
         None
     }
@@ -67,7 +73,7 @@ struct ConstantFolder<'a, const FOLDING: bool, const DEAD_CODE: bool> {
     addition_depth: usize,
     // Scopes nested inside the outermost strict scope are strict too.
     strict_depth: usize,
-    changed: bool,
+    invalidated: bool,
 }
 
 impl<'a, const FOLDING: bool, const DEAD_CODE: bool> ConstantFolder<'a, FOLDING, DEAD_CODE> {
@@ -77,7 +83,7 @@ impl<'a, const FOLDING: bool, const DEAD_CODE: bool> ConstantFolder<'a, FOLDING,
             failed: FxHashSet::default(),
             addition_depth: 0,
             strict_depth: 0,
-            changed: false,
+            invalidated: false,
         }
     }
 
@@ -150,7 +156,7 @@ impl<'a, const FOLDING: bool, const DEAD_CODE: bool> ConstantFolder<'a, FOLDING,
             // The for initializer retains its lexical scope and executes once.
             Statement::new_block_statement(span, replacement, &self.ast)
         };
-        self.changed = true;
+        self.invalidated = true;
     }
 
     // Conditional/logical evaluation performs GetValue and does not trigger
@@ -242,6 +248,18 @@ impl<'a, const FOLDING: bool, const DEAD_CODE: bool> VisitMut<'a>
                     self.failed.insert(address);
                 } else if let Some(value) = evaluate_expression(expression) {
                     if let Some(literal) = self.literal(span, value) {
+                        if DEAD_CODE && !self.invalidated {
+                            self.invalidated = !match expression {
+                                Expression::UnaryExpression(unary) => {
+                                    fold_operand_preserves_scoping(&unary.argument)
+                                }
+                                Expression::BinaryExpression(binary) => {
+                                    fold_operand_preserves_scoping(&binary.left)
+                                        && fold_operand_preserves_scoping(&binary.right)
+                                }
+                                _ => false,
+                            };
+                        }
                         *expression = literal;
                     }
                 } else {
@@ -269,6 +287,7 @@ impl<'a, const FOLDING: bool, const DEAD_CODE: bool> VisitMut<'a>
                 } else {
                     logical.left.take_in(&self.ast)
                 };
+                self.invalidated = true;
                 *expression = self.value(selected);
             }
             Expression::ConditionalExpression(conditional) => {
@@ -285,6 +304,7 @@ impl<'a, const FOLDING: bool, const DEAD_CODE: bool> VisitMut<'a>
                 } else {
                     conditional.alternate.take_in(&self.ast)
                 };
+                self.invalidated = true;
                 *expression = self.value(selected);
             }
             Expression::ParenthesizedExpression(_)
@@ -398,7 +418,7 @@ impl<'a, const FOLDING: bool, const DEAD_CODE: bool> VisitMut<'a>
                     }
                 }
             }
-            self.changed = true;
+            self.invalidated = true;
         }
     }
 
@@ -452,6 +472,7 @@ impl<'a, const FOLDING: bool, const DEAD_CODE: bool> VisitMut<'a>
         } else {
             oxc_ast::ast::Statement::new_empty_statement(if_statement.span, self.ast.builder())
         };
+        self.invalidated = true;
         *statement = if bindings.declarations.is_empty() {
             selected
         } else {
@@ -525,6 +546,44 @@ impl<'a> Visit<'a> for HoistedBindingCollector<'_, 'a> {
     fn visit_class(&mut self, _class: &Class<'a>) {}
 }
 
+/// A literal's runtime value alone cannot prove the discarded syntax has
+/// no semantic edges. In particular, `1 as typeof dead` references `dead`.
+fn fold_operand_preserves_scoping(mut operand: &Expression<'_>) -> bool {
+    struct TypeFacts(bool);
+    impl<'a> Visit<'a> for TypeFacts {
+        fn enter_scope(&mut self, _: ScopeFlags, _: &Cell<Option<ScopeId>>) {
+            self.0 = true;
+        }
+        fn visit_identifier_reference(&mut self, _: &IdentifierReference<'a>) {
+            self.0 = true;
+        }
+        fn visit_binding_identifier(&mut self, _: &BindingIdentifier<'a>) {
+            self.0 = true;
+        }
+    }
+
+    loop {
+        let (inner, annotation) = match operand.without_parentheses() {
+            Expression::TSNonNullExpression(assertion) => {
+                operand = &assertion.expression;
+                continue;
+            }
+            Expression::TSAsExpression(a) => (&a.expression, &a.type_annotation),
+            Expression::TSSatisfiesExpression(a) => (&a.expression, &a.type_annotation),
+            Expression::TSTypeAssertion(a) => (&a.expression, &a.type_annotation),
+            other => return other.is_literal(),
+        };
+        if !annotation.is_keyword() {
+            let mut facts = TypeFacts(false);
+            facts.visit_ts_type(annotation);
+            if facts.0 {
+                return false;
+            }
+        }
+        operand = inner;
+    }
+}
+
 fn expression_has_failed_operand(expression: &Expression<'_>, failed: &FxHashSet<Address>) -> bool {
     let failed = |expression: &Expression<'_>| failed.contains(&expression.address());
     match expression {
@@ -545,15 +604,16 @@ fn eliminate_dead_bindings<'a>(
     program: &mut Program<'a>,
     module_context: bool,
     checked_scoping: Option<Scoping>,
+    builds: &mut Analysis,
     control_flow: bool,
 ) -> Option<Scoping> {
     // Follow candidate dependencies from observable roots. Reference-count
     // peeling alone cannot reclaim an unreachable recursive group.
     // Validation's graph is reusable only when no AST pass has run since it.
-    let scoping = if let Some(scoping) = checked_scoping {
+    let mut scoping = if let Some(scoping) = checked_scoping {
         scoping
     } else {
-        let semantic = SemanticBuilder::new().build(program);
+        let semantic = builds.build(Build::Dce, program);
         if !semantic.diagnostics.is_empty() {
             return None;
         }
@@ -580,8 +640,13 @@ fn eliminate_dead_bindings<'a>(
         drop(collector);
         let mut folder = ConstantFolder::<false, true>::new(allocator);
         folder.visit_program(program);
-        let checked = if folder.changed { None } else { Some(scoping) };
-        return eliminate_dead_bindings(allocator, program, module_context, checked, false);
+        let checked = if folder.invalidated {
+            builds.change(Change::Folding, Effect::Invalidated);
+            None
+        } else {
+            Some(scoping)
+        };
+        return eliminate_dead_bindings(allocator, program, module_context, checked, builds, false);
     }
     if collector.candidates.is_empty() {
         return Some(scoping);
@@ -591,6 +656,7 @@ fn eliminate_dead_bindings<'a>(
     analysis.visit_program(program);
     let unused = analysis.unreachable();
     DeadBindingRemover {
+        graph: &mut scoping,
         unused,
         ast: AstBuilder::new(allocator),
     }
@@ -892,12 +958,13 @@ impl<'a> Visit<'a> for DeadBindingDependencyAnalysis<'_> {
     }
 }
 
-struct DeadBindingRemover<'a> {
+struct DeadBindingRemover<'a, 's> {
+    graph: &'s mut Scoping,
     unused: FxHashSet<SymbolId>,
     ast: AstBuilder<'a>,
 }
 
-impl DeadBindingRemover<'_> {
+impl DeadBindingRemover<'_, '_> {
     fn unused_binding<'a>(
         &self,
         declaration: &oxc_ast::ast::VariableDeclarator<'a>,
@@ -922,13 +989,22 @@ impl DeadBindingRemover<'_> {
                 | VariableDeclarationKind::Let
                 | VariableDeclarationKind::Const
         );
-        declaration
-            .declarations
-            .retain(|declarator| !self.unused_binding(declarator, ordinary));
+        declaration.declarations.retain(|declarator| {
+            if !self.unused_binding(declarator, ordinary) {
+                return true;
+            }
+            if ordinary && declarator.init.as_ref().is_none_or(primitive_initializer) {
+                crate::semantic::edit::detach_dead_root(
+                    self.graph,
+                    declarator.id.get_binding_identifier().unwrap(),
+                );
+            }
+            false
+        });
     }
 }
 
-impl<'a> VisitMut<'a> for DeadBindingRemover<'a> {
+impl<'a> VisitMut<'a> for DeadBindingRemover<'a, '_> {
     fn visit_statements(&mut self, statements: &mut oxc_allocator::Vec<'a, Statement<'a>>) {
         walk_mut::walk_statements(self, statements);
         for statement in &mut *statements {
@@ -976,10 +1052,55 @@ mod tests {
         .parse();
         SharedAnchors.visit_program(&mut parsed.program);
         // This pass also accepts parser-only ASTs: semantic IDs are unassigned.
-        run(&allocator, &mut parsed.program, true, false, false, None);
+        run(
+            &allocator,
+            &mut parsed.program,
+            true,
+            false,
+            false,
+            None,
+            &mut Analysis::default(),
+        );
         let code = oxc_codegen::Codegen::new().build(&parsed.program).code;
         assert!(code.contains("a = unknown + 1"), "{code}");
         assert!(code.contains("b = 9"), "{code}");
         assert!(code.contains("c = 4"), "{code}");
+    }
+
+    #[test]
+    fn dead_root_lookup_matches_live_declarations_without_detaching_merged_symbols() {
+        use oxc_parser::Parser;
+        let allocator = Allocator::default();
+        let mut parsed = Parser::new(
+            &allocator,
+            "const TypeError=1; var merged; var merged; const live=2; use(live); function removed(){return old} var old=3;",
+            SourceType::mjs()).parse();
+        let SurvivingBindings(graph) = run(
+            &allocator,
+            &mut parsed.program,
+            false,
+            true,
+            true,
+            None,
+            &mut Analysis::new(None),
+        )
+        .unwrap();
+        let fresh = oxc_semantic::SemanticBuilder::new().build(&parsed.program);
+        for name in ["TypeError", "live"] {
+            assert_eq!(
+                graph.get_root_binding(name.into()).is_some(),
+                fresh
+                    .semantic
+                    .scoping()
+                    .get_root_binding(name.into())
+                    .is_some()
+            );
+        }
+        assert!(graph.get_root_binding("TypeError".into()).is_none());
+        // A second declaration or an edge from a removed function requires
+        // the conservative live-declaration check during helper protection.
+        for name in ["merged", "old"] {
+            assert!(graph.get_root_binding(name.into()).is_some(), "{name}");
+        }
     }
 }

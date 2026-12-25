@@ -1,3 +1,6 @@
+use super::{NameReservations, reserve_generated_name as reserve};
+
+use crate::semantic::edit::{self, Effect};
 use oxc_allocator::{
     Address, Allocator, Box as ArenaBox, CloneIn, GetAddress, TakeIn, Vec as ArenaVec,
 };
@@ -13,10 +16,10 @@ use oxc_ast::{
     },
     builder::AstBuilder,
 };
-use oxc_ast_visit::{VisitMut, walk_mut};
+use oxc_ast_visit::{Visit, VisitMut, walk_mut};
 #[cfg(test)]
 use oxc_parser::Parser;
-use oxc_semantic::{NodeId, Semantic};
+use oxc_semantic::{ScopeId, Scoping, Semantic};
 #[cfg(test)]
 use oxc_span::SourceType;
 use oxc_span::{GetSpan, Span};
@@ -35,10 +38,10 @@ use crate::preflight::helpers::CustomHelperRequests;
 pub(super) struct AstPlan {
     declarations: FxHashMap<Address, AstDeclaratorPlan>,
     oxc_declarations: FxHashSet<Address>,
-    catches: FxHashMap<NodeId, AstCatchPlan>,
-    assignments: FxHashMap<NodeId, AstAssignmentPlan>,
-    loop_assignments: FxHashMap<NodeId, AstAssignmentPlan>,
-    temporary_declarations: FxHashMap<NodeId, Vec<String>>,
+    catches: FxHashMap<Address, AstCatchPlan>,
+    assignments: FxHashMap<Address, AstAssignmentPlan>,
+    loop_assignments: FxHashMap<Address, AstAssignmentPlan>,
+    temporary_declarations: FxHashMap<Owner, Vec<String>>,
     helper_requests: CustomHelperRequests,
     helper_names: HelperNames,
     base_reserved: FxHashSet<String>,
@@ -63,6 +66,7 @@ impl AstPlan {
 }
 
 struct AstDeclaratorPlan {
+    scope: Option<ScopeId>,
     root: String,
     anchor: Span,
     reservation_checkpoint: usize,
@@ -80,12 +84,6 @@ struct AstAssignmentPlan {
     reservation_checkpoint: usize,
 }
 
-trait NameReservations {
-    fn contains(&self, name: &str) -> bool;
-    fn insert(&mut self, name: String) -> bool;
-    fn len(&self) -> usize;
-}
-
 struct PlanningReservations {
     names: FxHashSet<String>,
     base: FxHashSet<String>,
@@ -95,7 +93,7 @@ struct PlanningReservations {
 impl PlanningReservations {
     fn new(base: FxHashSet<String>) -> Self {
         Self {
-            names: base.clone(),
+            names: FxHashSet::default(),
             base,
             allocations: Vec::new(),
         }
@@ -108,11 +106,11 @@ impl PlanningReservations {
 
 impl NameReservations for PlanningReservations {
     fn contains(&self, name: &str) -> bool {
-        self.names.contains(name)
+        self.base.contains(name) || self.names.contains(name)
     }
 
     fn insert(&mut self, name: String) -> bool {
-        if !self.names.insert(name.clone()) {
+        if self.base.contains(&name) || !self.names.insert(name.clone()) {
             return false;
         }
         self.allocations.push(name);
@@ -120,7 +118,7 @@ impl NameReservations for PlanningReservations {
     }
 
     fn len(&self) -> usize {
-        self.names.len()
+        self.base.len() + self.names.len()
     }
 }
 
@@ -160,119 +158,344 @@ pub(super) fn is_simple_object_rest(pattern: &BindingPattern<'_>) -> bool {
             && pattern.properties.iter().all(|property| !property.computed && property.value.is_binding_identifier()))
 }
 
+// The program may move between planning and mutation. Other owners and
+// selected targets are arena boxes that survive statement list edits.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Owner {
+    Program,
+    Boxed(Address),
+}
+
+#[derive(Default)]
+struct Candidates<'a> {
+    focused: Vec<(AstKind<'a>, Option<Owner>)>,
+    delegated: FxHashSet<Address>,
+}
+
+fn simple_assignment(assignment: &oxc_ast::ast::AssignmentExpression<'_>) -> bool {
+    let AssignmentTarget::ObjectAssignmentTarget(pattern) = &assignment.left else {
+        return false;
+    };
+    if !pattern
+        .rest
+        .as_ref()
+        .is_some_and(|rest| matches!(rest.target, AssignmentTarget::AssignmentTargetIdentifier(_)))
+        || !pattern.properties.iter().all(|property| match property {
+            AssignmentTargetProperty::AssignmentTargetPropertyIdentifier(property) => {
+                property.init.is_none()
+            }
+            AssignmentTargetProperty::AssignmentTargetPropertyProperty(property) => {
+                !property.computed
+                    && matches!(
+                        property.binding,
+                        AssignmentTargetMaybeDefault::AssignmentTargetIdentifier(_)
+                    )
+            }
+        })
+    {
+        return false;
+    }
+    true
+}
+
+impl<'a> Candidates<'a> {
+    fn consider(
+        &mut self,
+        kind: AstKind<'a>,
+        mut parents: impl Iterator<Item = AstKind<'a>> + Clone,
+        only_object_rest: bool,
+        loose: bool,
+    ) {
+        let selected = match kind {
+            AstKind::VariableDeclarator(declarator) => {
+                !declarator.id.is_binding_identifier()
+                    && (!only_object_rest || binding_has_object_rest(&declarator.id))
+            }
+            AstKind::CatchClause(clause) => clause.param.as_ref().is_some_and(|param| {
+                !param.pattern.is_binding_identifier()
+                    && (!only_object_rest || binding_has_object_rest(&param.pattern))
+            }),
+            AstKind::AssignmentExpression(assignment) => {
+                assignment.left.is_assignment_target_pattern()
+                    && (!only_object_rest || assignment_has_object_rest(&assignment.left))
+            }
+            AstKind::ForOfStatement(statement) => {
+                statement.left.as_assignment_target().is_some_and(|target| {
+                    target.is_assignment_target_pattern()
+                        && (!only_object_rest || assignment_has_object_rest(target))
+                })
+            }
+            AstKind::ForInStatement(statement) => {
+                statement.left.as_assignment_target().is_some_and(|target| {
+                    target.is_assignment_target_pattern()
+                        && (!only_object_rest || assignment_has_object_rest(target))
+                })
+            }
+            _ => false,
+        };
+
+        if !selected {
+            return;
+        }
+        let delegate = only_object_rest && !loose;
+        let owner = match kind {
+            AstKind::VariableDeclarator(d) => {
+                if d.init.is_none()
+                    && !parents.clone().any(|p| {
+                        matches!(p, AstKind::ForOfStatement(_) | AstKind::ForInStatement(_))
+                    })
+                {
+                    return;
+                }
+                if delegate
+                    && d.init.is_some()
+                    && is_simple_object_rest(&d.id)
+                    && matches!(parents.next(),Some(AstKind::VariableDeclaration(decl)) if decl.declarations.len()==1)
+                    && !matches!(
+                        parents.next(),
+                        Some(
+                            AstKind::ExportNamedDeclaration(_)
+                                | AstKind::ForStatement(_)
+                                | AstKind::ForOfStatement(_)
+                                | AstKind::ForInStatement(_)
+                        )
+                    )
+                {
+                    self.delegated.insert(d.id.address());
+                    return;
+                }
+                None
+            }
+            AstKind::CatchClause(_) => None,
+            _ => {
+                // A field or parameter initializer can use an enclosing
+                // temporary but cannot delegate insertion to Oxc.
+                let mut can_delegate = delegate
+                    && matches!(kind,AstKind::AssignmentExpression(a) if simple_assignment(a));
+                let mut child = kind;
+                let owner = loop {
+                    let parent = parents.next().expect("assignment in a program");
+                    match parent {
+                        AstKind::Program(_) => break Owner::Program,
+                        AstKind::StaticBlock(_) | AstKind::FunctionBody(_) => {
+                            break Owner::Boxed(parent.address());
+                        }
+                        AstKind::ArrowFunctionExpression(arrow)
+                            if arrow.is_expression()
+                                && !matches!(child, AstKind::FormalParameters(_)) =>
+                        {
+                            can_delegate = false;
+                            break Owner::Boxed(parent.address());
+                        }
+                        AstKind::FormalParameters(_)
+                        | AstKind::Function(_)
+                        | AstKind::ArrowFunctionExpression(_)
+                        | AstKind::PropertyDefinition(_)
+                        | AstKind::AccessorProperty(_) => can_delegate = false,
+                        _ => {}
+                    }
+                    child = parent;
+                };
+                if can_delegate {
+                    return;
+                }
+                Some(owner)
+            }
+        };
+        self.focused.push((kind, owner));
+    }
+}
+
+fn editable_declarator(semantic: &Semantic<'_>, kind: AstKind<'_>) -> bool {
+    let nodes = semantic.nodes();
+    let AstKind::VariableDeclarator(d) = kind else {
+        return false;
+    };
+    // Each tail initializer must consist exclusively of generated reads,
+    // member accesses, literals and helper calls. Only the first initializer
+    // may contain user code, and it stays in its original scope.
+    let flat = match &d.id {
+        BindingPattern::ObjectPattern(pattern) => {
+            pattern
+                .properties
+                .iter()
+                .all(|prop| !prop.computed && prop.value.is_binding_identifier())
+                && pattern
+                    .rest
+                    .as_ref()
+                    .is_none_or(|rest| rest.argument.is_binding_identifier())
+        }
+        BindingPattern::ArrayPattern(pattern) => {
+            pattern
+                .elements
+                .iter()
+                .flatten()
+                .all(BindingPattern::is_binding_identifier)
+                && pattern
+                    .rest
+                    .as_ref()
+                    .is_none_or(|rest| rest.argument.is_binding_identifier())
+        }
+        _ => false,
+    };
+    if !flat {
+        return false;
+    }
+    let id = d.node_id.get();
+    let AstKind::VariableDeclaration(decl) = nodes.parent_kind(id) else {
+        return false;
+    };
+    if decl.kind.is_using() {
+        return false;
+    }
+    if d.init.is_some() {
+        return true;
+    }
+    if !decl.kind.is_var() {
+        return false;
+    }
+    let body = match nodes.parent_kind(nodes.parent_id(id)) {
+        AstKind::ForOfStatement(stmt) => &stmt.body,
+        AstKind::ForInStatement(stmt) => &stmt.body,
+        _ => return false,
+    };
+    let Statement::BlockStatement(block) = body else {
+        return false;
+    };
+    block.scope_id.get().is_some_and(|scope| {
+        semantic.scoping().scope_parent_id(scope) == Some(nodes.get_node(id).scope_id())
+    })
+}
+
 pub(super) fn prepare_ast(
     semantic: &Semantic<'_>,
     inline_helpers: bool,
     only_object_rest: bool,
     object_rest_loose: bool,
 ) -> Result<AstPlan, &'static str> {
-    let candidates = semantic
-        .nodes()
-        .iter_enumerated()
-        .filter_map(|(node_id, node)| {
-            let selected = match node.kind() {
-                AstKind::VariableDeclarator(declarator) => {
-                    !declarator.id.is_binding_identifier()
-                        && (!only_object_rest || binding_has_object_rest(&declarator.id))
-                }
-                AstKind::CatchClause(clause) => clause.param.as_ref().is_some_and(|param| {
-                    !param.pattern.is_binding_identifier()
-                        && (!only_object_rest || binding_has_object_rest(&param.pattern))
-                }),
-                AstKind::AssignmentExpression(assignment) => {
-                    assignment.left.is_assignment_target_pattern()
-                        && (!only_object_rest || assignment_has_object_rest(&assignment.left))
-                }
-                AstKind::ForOfStatement(statement) => {
-                    statement.left.as_assignment_target().is_some_and(|target| {
-                        target.is_assignment_target_pattern()
-                            && (!only_object_rest || assignment_has_object_rest(target))
-                    })
-                }
-                AstKind::ForInStatement(statement) => {
-                    statement.left.as_assignment_target().is_some_and(|target| {
-                        target.is_assignment_target_pattern()
-                            && (!only_object_rest || assignment_has_object_rest(target))
-                    })
-                }
-                _ => false,
-            };
-            selected.then_some(node_id)
-        })
-        .collect::<Vec<_>>();
-    if candidates.is_empty() {
-        return Ok(AstPlan::default());
+    let nodes = semantic.nodes();
+    let mut candidates = Candidates::default();
+    for (id, node) in nodes.iter_enumerated() {
+        candidates.consider(
+            node.kind(),
+            nodes.ancestors(id).map(|n| n.kind()),
+            only_object_rest,
+            object_rest_loose,
+        );
     }
-    let oxc_declarations: FxHashSet<Address> = if only_object_rest && !object_rest_loose {
-        candidates
+    // Validate the entire batch before touching a cell. Defaults, nested patterns,
+    // computed keys and lexical loop heads can move references or scopes.
+    let editable = !semantic.has_with_statement()
+        && !semantic.scoping().root_scope_flags().contains_direct_eval()
+        && !semantic.source_type().is_typescript()
+        && candidates
+            .focused
             .iter()
-            .filter_map(|&id| {
-                let AstKind::VariableDeclarator(declarator) = semantic.nodes().kind(id) else {
-                    return None;
-                };
-                let AstKind::VariableDeclaration(declaration) = semantic.nodes().parent_kind(id)
-                else {
-                    return None;
-                };
-                // Keep ordered, nested, exported, and loop patterns on the focused path.
-                let parent = semantic.nodes().parent_kind(semantic.nodes().parent_id(id));
-                (declaration.declarations.len() == 1
-                    && declarator.init.is_some()
-                    && !matches!(
-                        parent,
-                        AstKind::ExportNamedDeclaration(_)
-                            | AstKind::ForStatement(_)
-                            | AstKind::ForOfStatement(_)
-                            | AstKind::ForInStatement(_)
-                    )
-                    && is_simple_object_rest(&declarator.id))
-                .then(|| declarator.id.address())
+            .all(|&(kind, _)| editable_declarator(semantic, kind));
+    allocate(
+        candidates,
+        || super::reserved_names(semantic.scoping()),
+        inline_helpers,
+        object_rest_loose,
+        editable.then_some(nodes),
+    )
+}
+
+/// An edited tree no longer has usable node IDs. Collect only the structural
+/// facts needed by the planner and verify iterator lowering on the same walk.
+pub(super) fn prepare_live<'s>(
+    program: &Program<'_>,
+    names: Option<FxHashSet<String>>,
+    helpers: impl Iterator<Item = &'s str>,
+    inline: bool,
+    only_rest: bool,
+    loose: bool,
+    check_loops: bool,
+) -> Result<(AstPlan, super::for_of::ExpandedSyntax), &'static str> {
+    #[derive(Default)]
+    struct Inputs<'a> {
+        candidates: Candidates<'a>,
+        parents: Vec<AstKind<'a>>,
+        names: Option<FxHashSet<&'a str>>,
+        only_rest: bool,
+        loose: bool,
+    }
+    impl<'a> Visit<'a> for Inputs<'a> {
+        fn enter_node(&mut self, kind: AstKind<'a>) {
+            match kind {
+                AstKind::IdentifierReference(id) => {
+                    if let Some(names) = &mut self.names {
+                        names.insert(id.name.as_str());
+                    }
+                }
+                AstKind::BindingIdentifier(id) => {
+                    if let Some(names) = &mut self.names {
+                        names.insert(id.name.as_str());
+                    }
+                }
+                _ => {
+                    self.candidates.consider(
+                        kind,
+                        self.parents.iter().rev().copied(),
+                        self.only_rest,
+                        self.loose,
+                    );
+                }
+            }
+            self.parents.push(kind);
+        }
+        fn leave_node(&mut self, _: AstKind<'a>) {
+            self.parents.pop();
+        }
+    }
+    let mut inputs = Inputs {
+        names: names.is_none().then(FxHashSet::default),
+        only_rest,
+        loose,
+        ..Inputs::default()
+    };
+    let syntax = super::for_of::inspect_expansion(program, &mut inputs);
+    if check_loops && syntax.remaining_loops {
+        return Err("for-of-postcondition-failed");
+    }
+    let plan = allocate(
+        inputs.candidates,
+        || {
+            names.unwrap_or_else(|| {
+                inputs
+                    .names
+                    .unwrap()
+                    .into_iter()
+                    .map(str::to_owned)
+                    .chain(helpers.map(str::to_owned))
+                    .collect()
             })
-            .collect()
-    } else {
-        FxHashSet::default()
-    };
-    let oxc_assignments: FxHashSet<Address> = if only_object_rest && !object_rest_loose {
-        candidates.iter().filter_map(|&id| {
-            let AstKind::AssignmentExpression(assignment) = semantic.nodes().kind(id) else { return None; };
-            let AssignmentTarget::ObjectAssignmentTarget(pattern) = &assignment.left else { return None; };
-            if !pattern.rest.as_ref().is_some_and(|rest| matches!(rest.target, AssignmentTarget::AssignmentTargetIdentifier(_)))
-                || !pattern.properties.iter().all(|property| match property {
-                    AssignmentTargetProperty::AssignmentTargetPropertyIdentifier(property) => property.init.is_none(),
-                    AssignmentTargetProperty::AssignmentTargetPropertyProperty(property) => !property.computed
-                        && matches!(property.binding, AssignmentTargetMaybeDefault::AssignmentTargetIdentifier(_)),
-                }) { return None; }
-            // Oxc inserts temporaries into the containing statement. Parameter,
-            // field, and concise-arrow expressions require the focused planner.
-            semantic.nodes().ancestor_ids(id).find_map(|ancestor| match semantic.nodes().kind(ancestor) {
-                AstKind::FunctionBody(_) => Some(!matches!(semantic.nodes().parent_kind(ancestor), AstKind::ArrowFunctionExpression(arrow) if arrow.is_expression())),
-                AstKind::StaticBlock(_) | AstKind::Program(_) => Some(true),
-                AstKind::FormalParameters(_) | AstKind::Function(_) | AstKind::ArrowFunctionExpression(_)
-                    | AstKind::PropertyDefinition(_) | AstKind::AccessorProperty(_) => Some(false),
-                _ => None,
-            }).unwrap_or(false).then(|| assignment.left.address())
-        }).collect()
-    } else {
-        FxHashSet::default()
-    };
-    let has_focused_candidate = candidates
-        .iter()
-        .any(|&id| match semantic.nodes().kind(id) {
-            AstKind::VariableDeclarator(declarator) => {
-                !oxc_declarations.contains(&declarator.id.address())
-            }
-            AstKind::AssignmentExpression(assignment) => {
-                !oxc_assignments.contains(&assignment.left.address())
-            }
-            _ => true,
-        });
-    if !has_focused_candidate {
+        },
+        inline,
+        loose,
+        None,
+    )?;
+    Ok((plan, syntax))
+}
+
+fn allocate(
+    candidates: Candidates<'_>,
+    names: impl FnOnce() -> FxHashSet<String>,
+    inline_helpers: bool,
+    object_rest_loose: bool,
+    indexed: Option<&oxc_semantic::AstNodes<'_>>,
+) -> Result<AstPlan, &'static str> {
+    let Candidates {
+        focused,
+        delegated: oxc_declarations,
+    } = candidates;
+    if focused.is_empty() {
         return Ok(AstPlan {
             oxc_declarations,
-            ..AstPlan::default()
+            ..Default::default()
         });
     }
-    let mut reserved = PlanningReservations::new(super::reserved_names(semantic.scoping()));
+    let mut reserved = PlanningReservations::new(names());
     let mut helper_names = HelperNames {
         iter: reserve("_toArray", &mut reserved),
         all: reserve("_toConsumableArray", &mut reserved),
@@ -286,18 +509,14 @@ pub(super) fn prepare_ast(
     let mut catches = FxHashMap::default();
     let mut assignments = FxHashMap::default();
     let mut loop_assignments = FxHashMap::default();
-    let mut temporary_declarations: FxHashMap<NodeId, Vec<String>> = FxHashMap::default();
+    let mut temporary_declarations: FxHashMap<Owner, Vec<String>> = FxHashMap::default();
     let mut helper_usage = HelperUsage::default();
     // Preserve source order while planning only selected patterns against one
     // temporary-name set; unrelated semantic nodes need no further visits.
-    for node_id in candidates {
-        match semantic.nodes().kind(node_id) {
+    for (kind, owner) in focused {
+        let node_id = kind.address();
+        match kind {
             AstKind::VariableDeclarator(declarator) => {
-                if oxc_declarations.contains(&declarator.id.address())
-                    || !ast_eligible_declarator(semantic.nodes(), node_id, declarator)
-                {
-                    continue;
-                }
                 // Preserve the live initializer expression rather than recovering it
                 // from its span. Earlier structural passes may have moved or generated
                 // it, in which case its source coordinates intentionally no longer
@@ -311,6 +530,8 @@ pub(super) fn prepare_ast(
                 declarations.insert(
                     declarator.id.address(),
                     AstDeclaratorPlan {
+                        scope: indexed
+                            .map(|nodes| nodes.get_node(declarator.node_id.get()).scope_id()),
                         root,
                         anchor: declarator.span,
                         reservation_checkpoint,
@@ -334,9 +555,6 @@ pub(super) fn prepare_ast(
                 );
             }
             AstKind::AssignmentExpression(assignment) => {
-                if oxc_assignments.contains(&assignment.left.address()) {
-                    continue;
-                }
                 let before = reserved.checkpoint();
                 let root = reserve("_ref", &mut reserved);
                 let reservation_checkpoint = reserved.checkpoint();
@@ -349,7 +567,7 @@ pub(super) fn prepare_ast(
                         reservation_checkpoint,
                     },
                 );
-                let scope_id = assignment_temporary_scope(semantic, node_id);
+                let scope_id = owner.expect("assignment owner");
                 temporary_declarations
                     .entry(scope_id)
                     .or_default()
@@ -376,7 +594,7 @@ pub(super) fn prepare_ast(
                         reservation_checkpoint,
                     },
                 );
-                let scope_id = assignment_temporary_scope(semantic, node_id);
+                let scope_id = owner.expect("assignment owner");
                 temporary_declarations
                     .entry(scope_id)
                     .or_default()
@@ -442,9 +660,9 @@ pub(super) fn prepare_ast(
     }
     let planned_allocations = reserved
         .allocations
-        .iter()
+        .into_iter()
         .enumerate()
-        .map(|(index, name)| (name.clone(), index))
+        .map(|(index, name)| (name, index))
         .collect();
     Ok(AstPlan {
         declarations,
@@ -460,12 +678,33 @@ pub(super) fn prepare_ast(
     })
 }
 
-pub(super) fn run_ast<'a>(
+#[cfg(test)]
+fn run_ast<'a>(
     allocator: &'a Allocator,
     program: &mut Program<'a>,
     plan: AstPlan,
 ) -> Result<(bool, CustomHelperRequests), &'static str> {
+    run_with_graph(allocator, program, plan, None).map(|(changed, requests, _)| (changed, requests))
+}
+
+pub(super) fn run_with_graph<'a>(
+    allocator: &'a Allocator,
+    program: &mut Program<'a>,
+    plan: AstPlan,
+    graph: Option<&mut Scoping>,
+) -> Result<(bool, CustomHelperRequests, Effect), &'static str> {
+    let graph = graph.filter(|_| {
+        !plan.declarations.is_empty() && plan.declarations.values().all(|plan| plan.scope.is_some())
+    });
+    let effect = if plan.preserves_bindings() {
+        Effect::Preserved
+    } else if graph.is_some() {
+        Effect::Updated
+    } else {
+        Effect::Invalidated
+    };
     let mut pass = DestructuringDeclaratorLowerer {
+        graph,
         allocator,
         declarations: plan.declarations,
         oxc_declarations: plan.oxc_declarations,
@@ -483,38 +722,18 @@ pub(super) fn run_ast<'a>(
     if let Some(error) = pass.error {
         return Err(error);
     }
-    Ok((pass.changed, plan.helper_requests))
+    Ok((pass.changed, plan.helper_requests, effect))
 }
 
-fn assignment_temporary_scope(semantic: &Semantic<'_>, node_id: NodeId) -> NodeId {
-    let nodes = semantic.nodes();
-    let mut child = node_id;
-    for ancestor in nodes.ancestor_ids(node_id) {
-        match nodes.kind(ancestor) {
-            AstKind::FunctionBody(_) => return ancestor,
-            AstKind::ArrowFunctionExpression(arrow)
-                if arrow.is_expression()
-                    && !matches!(nodes.kind(child), AstKind::FormalParameters(_)) =>
-            {
-                return ancestor;
-            }
-            AstKind::StaticBlock(_) => return ancestor,
-            AstKind::Program(_) => return ancestor,
-            _ => {}
-        }
-        child = ancestor;
-    }
-    unreachable!("destructuring assignment has an enclosing scope")
-}
-
-struct DestructuringDeclaratorLowerer<'a> {
+struct DestructuringDeclaratorLowerer<'a, 'g> {
+    graph: Option<&'g mut Scoping>,
     allocator: &'a Allocator,
     declarations: FxHashMap<Address, AstDeclaratorPlan>,
     oxc_declarations: FxHashSet<Address>,
-    catches: FxHashMap<NodeId, AstCatchPlan>,
-    assignments: FxHashMap<NodeId, AstAssignmentPlan>,
-    loop_assignments: FxHashMap<NodeId, AstAssignmentPlan>,
-    temporary_declarations: FxHashMap<NodeId, Vec<String>>,
+    catches: FxHashMap<Address, AstCatchPlan>,
+    assignments: FxHashMap<Address, AstAssignmentPlan>,
+    loop_assignments: FxHashMap<Address, AstAssignmentPlan>,
+    temporary_declarations: FxHashMap<Owner, Vec<String>>,
     helper_names: HelperNames,
     base_reserved: FxHashSet<String>,
     planned_allocations: FxHashMap<String, usize>,
@@ -522,7 +741,58 @@ struct DestructuringDeclaratorLowerer<'a> {
     error: Option<&'static str>,
 }
 
-impl<'a> DestructuringDeclaratorLowerer<'a> {
+/// Leave the original initializer untouched. Only walk the generated tail
+/// of a flat pattern, including calls for rest and skipped array slots.
+fn register_pattern(
+    graph: &mut Scoping,
+    scope: ScopeId,
+    kind: VariableDeclarationKind,
+    decls: &[VariableDeclarator<'_>],
+    source: Option<oxc_semantic::SymbolId>,
+) {
+    let (temp, bindings) = decls.split_first().unwrap();
+    let symbol = edit::declare_temp(
+        graph,
+        temp.id.get_binding_identifier().unwrap(),
+        scope,
+        kind,
+    );
+    let Some(Expression::CallExpression(call)) = &temp.init else {
+        unreachable!()
+    };
+    let Expression::Identifier(helper) = &call.callee else {
+        unreachable!()
+    };
+    edit::read(graph, helper, scope, None);
+    if let Some(source) = source {
+        let Argument::Identifier(id) = &call.arguments[0] else {
+            unreachable!()
+        };
+        edit::read(graph, id, scope, Some(source));
+    }
+    struct Reads<'g> {
+        graph: &'g mut Scoping,
+        scope: ScopeId,
+        temp: oxc_semantic::SymbolId,
+    }
+    impl<'a> Visit<'a> for Reads<'_> {
+        fn visit_identifier_reference(&mut self, id: &oxc_ast::ast::IdentifierReference<'a>) {
+            let local =
+                (self.graph.symbol_name(self.temp) == id.name.as_str()).then_some(self.temp);
+            edit::read(self.graph, id, self.scope, local);
+        }
+    }
+    let mut reads = Reads {
+        graph,
+        scope,
+        temp: symbol,
+    };
+    for binding in bindings {
+        reads.visit_expression(binding.init.as_ref().unwrap());
+    }
+}
+
+impl<'a> DestructuringDeclaratorLowerer<'a, '_> {
     fn ast(&self) -> AstBuilder<'a> {
         AstBuilder::new(self.allocator)
     }
@@ -1045,10 +1315,10 @@ impl<'a> DestructuringDeclaratorLowerer<'a> {
     }
 }
 
-impl<'a> DestructuringDeclaratorLowerer<'a> {
+impl<'a> DestructuringDeclaratorLowerer<'a, '_> {
     fn lower_loop_head(
         &mut self,
-        node_id: NodeId,
+        node_id: Address,
         left: &mut ForStatementLeft<'a>,
         body: &mut Statement<'a>,
     ) {
@@ -1166,13 +1436,39 @@ impl<'a> DestructuringDeclaratorLowerer<'a> {
                 ast.builder(),
             );
         }
+        if let Some(graph) = self.graph.as_deref_mut() {
+            let parent = plan.scope.unwrap();
+            let root = edit::declare_temp(
+                graph,
+                declarator.id.get_binding_identifier().unwrap(),
+                parent,
+                declaration_kind,
+            );
+            let Statement::BlockStatement(wrapper) = body else {
+                unreachable!()
+            };
+            let Statement::BlockStatement(old) = &wrapper.body[1] else {
+                unreachable!()
+            };
+            let scope = edit::wrap_block(graph, parent, old.scope_id.get().unwrap(), wrapper);
+            let Statement::VariableDeclaration(bindings) = &wrapper.body[0] else {
+                unreachable!()
+            };
+            register_pattern(
+                graph,
+                scope,
+                declaration_kind,
+                &bindings.declarations,
+                Some(root),
+            );
+        }
         self.changed = true;
     }
 }
 
-impl<'a> VisitMut<'a> for DestructuringDeclaratorLowerer<'a> {
+impl<'a> VisitMut<'a> for DestructuringDeclaratorLowerer<'a, '_> {
     fn visit_program(&mut self, program: &mut Program<'a>) {
-        if let Some(names) = self.temporary_declarations.remove(&program.node_id.get()) {
+        if let Some(names) = self.temporary_declarations.remove(&Owner::Program) {
             match parse_var_declaration(self.allocator, &names, program.span) {
                 Ok(declaration) => program.body.insert(0, declaration),
                 Err(error) => {
@@ -1185,7 +1481,10 @@ impl<'a> VisitMut<'a> for DestructuringDeclaratorLowerer<'a> {
     }
 
     fn visit_static_block(&mut self, block: &mut oxc_ast::ast::StaticBlock<'a>) {
-        if let Some(names) = self.temporary_declarations.remove(&block.node_id.get()) {
+        if let Some(names) = self
+            .temporary_declarations
+            .remove(&Owner::Boxed(AstKind::StaticBlock(block).address()))
+        {
             match parse_var_declaration(self.allocator, &names, block.span) {
                 Ok(declaration) => block.body.insert(0, declaration),
                 Err(error) => {
@@ -1263,6 +1562,15 @@ impl<'a> VisitMut<'a> for DestructuringDeclaratorLowerer<'a> {
                 self.error = Some(error);
                 return;
             }
+            if let Some(graph) = self.graph.as_deref_mut() {
+                register_pattern(
+                    graph,
+                    plan.scope.unwrap(),
+                    declaration.kind,
+                    &replacements,
+                    None,
+                );
+            }
             let count = replacements.len();
             declaration.declarations.splice(index..=index, replacements);
             index += count;
@@ -1273,7 +1581,7 @@ impl<'a> VisitMut<'a> for DestructuringDeclaratorLowerer<'a> {
 
     fn visit_for_of_statement(&mut self, statement: &mut oxc_ast::ast::ForOfStatement<'a>) {
         self.lower_loop_head(
-            statement.node_id.get(),
+            AstKind::ForOfStatement(statement).address(),
             &mut statement.left,
             &mut statement.body,
         );
@@ -1282,7 +1590,7 @@ impl<'a> VisitMut<'a> for DestructuringDeclaratorLowerer<'a> {
 
     fn visit_for_in_statement(&mut self, statement: &mut oxc_ast::ast::ForInStatement<'a>) {
         self.lower_loop_head(
-            statement.node_id.get(),
+            AstKind::ForInStatement(statement).address(),
             &mut statement.left,
             &mut statement.body,
         );
@@ -1290,7 +1598,7 @@ impl<'a> VisitMut<'a> for DestructuringDeclaratorLowerer<'a> {
     }
 
     fn visit_catch_clause(&mut self, clause: &mut oxc_ast::ast::CatchClause<'a>) {
-        if let Some(plan) = self.catches.remove(&clause.node_id.get()) {
+        if let Some(plan) = self.catches.remove(&AstKind::CatchClause(clause).address()) {
             let Some(old_param) = clause.param.take() else {
                 self.error = Some("destructuring-catch-parameter-missing");
                 return;
@@ -1344,7 +1652,9 @@ impl<'a> VisitMut<'a> for DestructuringDeclaratorLowerer<'a> {
         arrow: &mut oxc_ast::ast::ArrowFunctionExpression<'a>,
     ) {
         if arrow.is_expression()
-            && let Some(names) = self.temporary_declarations.remove(&arrow.node_id.get())
+            && let Some(names) = self.temporary_declarations.remove(&Owner::Boxed(
+                AstKind::ArrowFunctionExpression(arrow).address(),
+            ))
         {
             let ast = self.ast();
             let span = arrow.body.span();
@@ -1370,7 +1680,10 @@ impl<'a> VisitMut<'a> for DestructuringDeclaratorLowerer<'a> {
     }
 
     fn visit_function_body(&mut self, body: &mut FunctionBody<'a>) {
-        if let Some(names) = self.temporary_declarations.remove(&body.node_id.get()) {
+        if let Some(names) = self
+            .temporary_declarations
+            .remove(&Owner::Boxed(AstKind::FunctionBody(body).address()))
+        {
             match parse_var_declaration(self.allocator, &names, body.span) {
                 Ok(declaration) => body.statements.insert(0, declaration),
                 Err(error) => {
@@ -1387,7 +1700,7 @@ impl<'a> VisitMut<'a> for DestructuringDeclaratorLowerer<'a> {
         let Expression::AssignmentExpression(assignment) = expression else {
             return;
         };
-        let Some(plan) = self.assignments.remove(&assignment.node_id.get()) else {
+        let Some(plan) = self.assignments.remove(&assignment.address()) else {
             return;
         };
         let ast = self.ast();
@@ -1459,21 +1772,6 @@ fn parse_var_declaration<'a>(
             ast.builder(),
         ),
     ))
-}
-
-fn ast_eligible_declarator(
-    nodes: &oxc_semantic::AstNodes<'_>,
-    node_id: oxc_semantic::NodeId,
-    declarator: &VariableDeclarator<'_>,
-) -> bool {
-    !declarator.id.is_binding_identifier()
-        && (declarator.init.is_some()
-            || nodes.ancestor_ids(node_id).any(|ancestor| {
-                matches!(
-                    nodes.kind(ancestor),
-                    AstKind::ForOfStatement(_) | AstKind::ForInStatement(_)
-                )
-            }))
 }
 
 #[derive(Default)]
@@ -1677,24 +1975,59 @@ fn assignment_maybe_has_object_rest(
     }
 }
 
-fn reserve(base: &str, reserved: &mut impl NameReservations) -> String {
-    if reserved.insert(base.to_owned()) {
-        return base.to_owned();
-    }
-    for suffix in reserved.len().max(2).. {
-        let candidate = format!("{base}{suffix}");
-        if reserved.insert(candidate.clone()) {
-            return candidate;
-        }
-    }
-    unreachable!()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use oxc_codegen::Codegen;
     use oxc_semantic::SemanticBuilder;
+
+    #[test]
+    fn live_and_indexed_planners_agree_without_node_cells() {
+        for src in [
+            "let {a,b:[c]}=items;try{}catch({a}){sink(a)}",
+            "var a; const f=x=>({a}=x); class C{static {({a}=obj)}}",
+            "let a,rest; function f(x=({a,...rest}=source)){for({a} of items) sink(a)}",
+            "let _ref,_obj; export const {a,...rest}=source; const f=()=>({a,...rest}=value)",
+            "function f(){for(let [a] of xs) {try{use(a)}catch([e]){sink(e)}}}",
+        ] {
+            for (only, loose) in [(false, false), (true, false), (true, true)] {
+                let lower = |indexed| {
+                    let allocator = Allocator::default();
+                    let mut parsed = Parser::new(&allocator, src, SourceType::mjs()).parse();
+                    assert!(parsed.diagnostics.is_empty());
+                    let plan = if indexed {
+                        let built = SemanticBuilder::new()
+                            .with_build_nodes(true)
+                            .build(&parsed.program);
+                        prepare_ast(&built.semantic, true, only, loose).unwrap()
+                    } else {
+                        prepare_live(
+                            &parsed.program,
+                            None,
+                            std::iter::empty(),
+                            true,
+                            only,
+                            loose,
+                            false,
+                        )
+                        .unwrap()
+                        .0
+                    };
+                    let (changed, requests) =
+                        run_ast(&allocator, &mut parsed.program, plan).unwrap();
+                    (
+                        changed,
+                        Codegen::new().build(&parsed.program).code,
+                        requests
+                            .scope_names()
+                            .map(str::to_owned)
+                            .collect::<Vec<_>>(),
+                    )
+                };
+                assert_eq!(lower(true), lower(false), "{src}");
+            }
+        }
+    }
 
     #[test]
     fn assignment_catch_and_loop_plans_distinguish_shared_source_anchors() {
@@ -1881,5 +2214,72 @@ mod tests {
             .build(&parsed.program);
         let plan = prepare_ast(&semantic.semantic, true, false, false).unwrap();
         assert_eq!(plan.declarations.len(), 128);
+    }
+
+    #[test]
+    fn generated_bindings_and_block_parents_match_reanalysis() {
+        for source in [
+            "const {a,b:c}=input; sink(a,c)",
+            "const [first,,third,...rest]=input; sink(first,third,rest)",
+            "var {...copy}=input; use(copy)",
+            "const {'a':a,1:b,...rest}=o;use(a,b,rest)",
+            "for(var [first,...rest] of input){use(first,rest)}",
+            "function f(source){ let _obj; { var {x}=source; const {y}=source; sink(x,y,_obj); } }",
+            "for (var {item} of items) { let local=item; sink(local); }",
+            "function f(o){for(var {x} in o){use(x)}}",
+            "var {a}=o; function f(){const {a}=p; return ()=>a} sink(a)",
+            "const {a}=source, [b,,...c]=a; sink(a,b,c)",
+            "function f(items){ for(var {x} of items){ for(var [y] of x){save(()=>[x,y])} } }",
+            "try { run() } catch(e) { const {x}=e; sink(x) }",
+            "function f(a){const [x]=arguments;return [x,a,new.target]}",
+            "import {data} from 'm'; const {x}=data; export {x}",
+        ] {
+            let allocator = Allocator::default();
+            let mut parsed = Parser::new(&allocator, source, SourceType::mjs()).parse();
+            let built = SemanticBuilder::new()
+                .with_build_nodes(true)
+                .build(&parsed.program);
+            let plan = prepare_ast(&built.semantic, false, false, false).unwrap();
+            let mut graph = built.semantic.into_scoping();
+            let (_, _, effect) =
+                run_with_graph(&allocator, &mut parsed.program, plan, Some(&mut graph)).unwrap();
+            assert_eq!(effect, Effect::Updated, "{source}");
+            let actual = edit::snapshot(&parsed.program, &graph);
+            let printed = Codegen::new().build(&parsed.program).code;
+            let fresh = Parser::new(&allocator, &printed, SourceType::mjs()).parse();
+            assert!(fresh.diagnostics.is_empty(), "{printed}");
+            let rebuilt = SemanticBuilder::new().build(&fresh.program);
+            assert_eq!(
+                actual,
+                edit::snapshot(&fresh.program, rebuilt.semantic.scoping()),
+                "{printed}"
+            );
+        }
+    }
+
+    #[test]
+    fn unsupported_patterns_reject_the_whole_graph_edit() {
+        for source in [
+            "for (let {x} of xs) { use(x) }",
+            "for (var {x} of xs) use(x)",
+            "const {a}=o,{b=1}=p;",
+            "var {[key]:x}=o;",
+            "const [[a]]=matrix;",
+            "let [a,b=f()]=array;",
+            "var {x}=o;eval('x');",
+        ] {
+            let allocator = Allocator::default();
+            let mut parsed = Parser::new(&allocator, source, SourceType::mjs()).parse();
+            let built = SemanticBuilder::new()
+                .with_build_nodes(true)
+                .build(&parsed.program);
+            let plan = prepare_ast(&built.semantic, false, false, false).unwrap();
+            let mut graph = built.semantic.into_scoping();
+            let count = graph.symbols_len();
+            let (_, _, effect) =
+                run_with_graph(&allocator, &mut parsed.program, plan, Some(&mut graph)).unwrap();
+            assert_eq!(effect, Effect::Invalidated, "{source}");
+            assert_eq!(graph.symbols_len(), count);
+        }
     }
 }

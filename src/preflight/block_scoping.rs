@@ -1,3 +1,5 @@
+use super::reserve_generated_name as reserve_name;
+
 use oxc_allocator::{Address, GetAddress, GetAllocator};
 use oxc_allocator::{Allocator, Box as ArenaBox, CloneIn, TakeIn, Vec as ArenaVec};
 use oxc_ast::builder::GetAstBuilder;
@@ -71,6 +73,7 @@ pub(super) struct CapturedLoopAstPlan {
 }
 
 struct CapturedLoopMutation {
+    nested_capture: bool,
     extract_body: bool,
     inline_copies: Option<Vec<String>>,
     loop_id: NodeId,
@@ -146,8 +149,16 @@ impl<'a> CapturedLoopAstLowerer<'a> {
         mutations.sort_unstable_by_key(|mutation| std::cmp::Reverse(mutation.loop_id.index()));
         let mut helpers = ArenaVec::new_in(&self.allocator);
         for mutation in mutations {
+            let nested = mutation.nested_capture;
             match mutate_captured_loop(self.allocator, root, mutation) {
-                Ok(mut generated) => helpers.append(&mut generated),
+                Ok(mut generated) => {
+                    // Descend only after moving the original body. Otherwise the
+                    // outer extraction would hoist the inner helper declarations.
+                    if nested {
+                        self.visit_statements(&mut generated);
+                    }
+                    helpers.append(&mut generated);
+                }
                 Err(error) => {
                     self.error = Some(error);
                     return None;
@@ -1068,6 +1079,116 @@ fn captured_loop_dispatch<'a>(
     oxc_ast::ast::Statement::new_block_statement(anchor, body, ast.builder())
 }
 
+/// Batch direct children of synchronous loops. Each outer helper
+/// shadows its original header with the same name and moves the child intact.
+/// No intervening statement may change ownership, introduce a new binding name
+/// or turn an exit into a return before the child plan is applied.
+fn capture_batch_depths(
+    semantic: &Semantic<'_>,
+    loops: &FxHashMap<NodeId, CapturedLoop>,
+    parents: &FxHashMap<NodeId, NodeId>,
+) -> Option<FxHashMap<NodeId, usize>> {
+    let nodes = semantic.nodes();
+    if parents.is_empty()
+        || super::transform::force_semantic_rebuild()
+        || semantic.has_with_statement()
+        || semantic.scoping().root_scope_flags().contains_direct_eval()
+    {
+        return None;
+    }
+    for captured in loops.values() {
+        use oxc_ast::ast::{BindingPattern, ForStatementInit, ForStatementLeft};
+        let declaration = match nodes.kind(captured.node_id) {
+            AstKind::ForStatement(statement) => {
+                let Some(ForStatementInit::VariableDeclaration(decl)) = &statement.init else {
+                    return None;
+                };
+                decl
+            }
+            AstKind::ForInStatement(statement) => {
+                let ForStatementLeft::VariableDeclaration(decl) = &statement.left else {
+                    return None;
+                };
+                decl
+            }
+            AstKind::ForOfStatement(statement) if !statement.r#await => {
+                let ForStatementLeft::VariableDeclaration(decl) = &statement.left else {
+                    return None;
+                };
+                decl
+            }
+            _ => return None,
+        };
+        if captured.init_capture
+            || captured.header_capture
+            || captured.captures_body_local
+            || !matches!(
+                declaration.kind,
+                VariableDeclarationKind::Let | VariableDeclarationKind::Const
+            )
+            || declaration.declarations.len() != 1
+            || !matches!(
+                declaration.declarations[0].id,
+                BindingPattern::BindingIdentifier(_)
+            )
+            || captured.header_bindings.len() != 1
+            || captured.header_bindings[0].protect_writes
+        {
+            return None;
+        }
+        if let Some(parent) = parents.get(&captured.node_id) {
+            // All direct statements move together in their original order.
+            // Reject intervening branches, labels and other scope boundaries.
+            let body = loops[parent].body_node_id;
+            if body != captured.node_id
+                && (nodes.parent_id(captured.node_id) != body
+                    || !matches!(nodes.kind(body), AstKind::BlockStatement(_)))
+            {
+                return None;
+            }
+        }
+    }
+    let mut depths = FxHashMap::default();
+    let mut outer = None;
+    for (id, node) in nodes.iter_enumerated() {
+        // In semantic preorder the first node outside the outermost capture
+        // has a parent preceding that loop. Nested captures stay inside the
+        // same region, so no per-statement ancestor search is needed.
+        if outer.is_some_and(|root| nodes.parent_id(id).index() < root) {
+            outer = None;
+        }
+        if outer.is_none() {
+            if node.kind().is_iteration_statement() && loops.contains_key(&id) {
+                outer = Some(id.index());
+            }
+            continue;
+        }
+        match node.kind() {
+            AstKind::VariableDeclaration(decl) if decl.kind != VariableDeclarationKind::Var => {}
+            AstKind::VariableDeclaration(_)
+            | AstKind::ReturnStatement(_)
+            | AstKind::BreakStatement(_)
+            | AstKind::ContinueStatement(_)
+            | AstKind::AwaitExpression(_)
+            | AstKind::YieldExpression(_) => return None,
+            kind if kind.is_iteration_statement() => {
+                if let Some(parent) = parents.get(&id) {
+                    // Semantic preorder visits the directly enclosing loop first.
+                    let depth = depths.get(parent).copied().unwrap_or(0) + 1;
+                    // Bound recursive visits into generated helpers. Deeper
+                    // chains retain the ordinary iterative extraction path.
+                    if depth >= 16 {
+                        return None;
+                    }
+                    depths.insert(id, depth);
+                }
+            }
+            _ => {}
+        }
+    }
+    Some(depths)
+}
+
 fn captured_loop_mutations(
     _source: &str,
     semantic: &Semantic<'_>,
@@ -1078,14 +1199,19 @@ fn captured_loop_mutations(
     if loops.is_empty() {
         return None;
     }
-    let loop_ids: FxHashSet<NodeId> = loops.keys().copied().collect();
+    let parents = loops
+        .keys()
+        .filter_map(|&id| {
+            nodes
+                .ancestor_ids(id)
+                .find(|ancestor| loops.contains_key(ancestor))
+                .map(|parent| (id, parent))
+        })
+        .collect::<FxHashMap<_, _>>();
+    let depths = capture_batch_depths(semantic, &loops, &parents);
     let mut pending = loops
         .into_values()
-        .filter(|candidate| {
-            !nodes
-                .ancestor_ids(candidate.node_id)
-                .any(|ancestor| loop_ids.contains(&ancestor))
-        })
+        .filter(|candidate| depths.is_some() || !parents.contains_key(&candidate.node_id))
         .map(|captured| {
             let mut statement_root = captured.node_id;
             // Prefix the complete label chain at this exact statement slot.
@@ -1136,7 +1262,23 @@ fn captured_loop_mutations(
             }
         })
         .collect::<Vec<_>>();
-    pending.sort_unstable_by_key(|plan| plan.captured.node_id.index());
+    // Allocate names in the same breadth-first rounds as separate rebuilds.
+    pending.sort_unstable_by_key(|plan| {
+        let id = plan.captured.node_id;
+        (
+            depths
+                .as_ref()
+                .and_then(|d| d.get(&id))
+                .copied()
+                .unwrap_or(0),
+            id.index(),
+        )
+    });
+    let nested_parents = if depths.is_some() {
+        parents.into_values().collect::<FxHashSet<_>>()
+    } else {
+        FxHashSet::default()
+    };
     // Regions are the subtrees moved into helpers, including relocated headers.
     // Semantic preorder follows the live AST, whose spans may overlap or run
     // backwards after an earlier transform.
@@ -1338,6 +1480,7 @@ fn captured_loop_mutations(
             .entry(statement_root)
             .or_default()
             .push(CapturedLoopMutation {
+                nested_capture: nested_parents.contains(&captured.node_id),
                 extract_body,
                 inline_copies,
                 loop_id: captured.node_id,
@@ -1559,19 +1702,38 @@ fn loop_body(kind: AstKind<'_>) -> Option<&Statement<'_>> {
     }
 }
 
-fn reserve_name(base: &str, used: &mut FxHashSet<String>) -> String {
-    super::reserve_generated_name(base, used)
-}
-
 /// Lower lexical declarations whose bindings do not require per-iteration loop
 /// environments. Captured loops are handled by the structural half of this pass;
 /// keeping name planning here symbol-based ensures block collisions never depend
 /// on source-text heuristics.
-pub(super) fn prepare(semantic: &Semantic<'_>) -> Result<BlockScopingPlan, &'static str> {
+#[cfg(test)]
+fn prepare(semantic: &Semantic<'_>) -> Result<BlockScopingPlan, &'static str> {
     prepare_with_reserved(semantic, std::iter::empty::<&str>())
 }
 
-pub(super) fn prepare_with_reserved<'a>(
+/// Keep generated IDs local to the analysis that issued them. No caller
+/// can apply an old plan to a newer graph with coincident symbol indices.
+pub(super) fn prepare_live<'a>(
+    semantic: &mut Semantic<'_>,
+    reserved: impl IntoIterator<Item = &'a str>,
+    downstream: impl FnOnce(&Semantic<'_>) -> bool,
+) -> Result<(BlockScopingPlan, crate::semantic::edit::Effect), &'static str> {
+    use crate::semantic::edit::Effect;
+    let plan = prepare_with_reserved(semantic, reserved)?;
+    let effect = if super::transform::force_semantic_rebuild()
+        || plan.has_read_only_writes()
+        || (!plan.binding_renames.is_empty() && semantic.has_with_statement())
+    {
+        Effect::Invalidated
+    } else if !plan.invalidates_scoping() || downstream(semantic) {
+        plan.update_scoping(semantic.scoping_mut())
+    } else {
+        Effect::Unused
+    };
+    Ok((plan, effect))
+}
+
+fn prepare_with_reserved<'a>(
     semantic: &Semantic<'_>,
     reserved_names: impl IntoIterator<Item = &'a str>,
 ) -> Result<BlockScopingPlan, &'static str> {
@@ -1580,14 +1742,14 @@ pub(super) fn prepare_with_reserved<'a>(
         return Err("captured-loop-block-scoping-postcondition-failed");
     }
     let mut groups: FxHashMap<(ScopeId, &str), Vec<SymbolId>> = FxHashMap::default();
-    let mut used_names: FxHashSet<String> = scoping.symbol_names().map(str::to_owned).collect();
-    used_names.extend(reserved_names.into_iter().map(str::to_owned));
-    let unresolved_names = scoping
-        .root_unresolved_references()
-        .keys()
-        .map(|name| name.to_string())
-        .collect::<FxHashSet<_>>();
-    used_names.extend(unresolved_names.iter().cloned());
+    // Most blocks need no generated name. Test free references in the live
+    // graph and build the full reservation set only on the first allocation.
+    let unresolved_names = scoping.root_unresolved_references();
+    let mut used_names = std::cell::LazyCell::new(|| {
+        let mut names = super::reserved_names(scoping);
+        names.extend(reserved_names.into_iter().map(str::to_owned));
+        names
+    });
     let scope_preorder = scoping.scope_descendants_from_root().collect::<Vec<_>>();
     let mut scope_index = FxHashMap::default();
     let mut scope_end = FxHashMap::default();
@@ -1706,12 +1868,12 @@ pub(super) fn prepare_with_reserved<'a>(
     }
 
     let mut renames = FxHashMap::default();
-    let mut next_rename_suffix = FxHashMap::<String, u32>::default();
+    let mut next_rename_suffix = FxHashMap::<&str, u32>::default();
     for ((_scope_id, name), mut symbols) in groups {
         if symbols.len() < 2
             && !symbols.iter().any(|symbol_id| {
                 ancestor_collisions.contains(symbol_id)
-                    || unresolved_names.contains(scoping.symbol_name(*symbol_id))
+                    || unresolved_names.contains_key(scoping.symbol_name(*symbol_id))
             })
         {
             continue;
@@ -1740,13 +1902,13 @@ pub(super) fn prepare_with_reserved<'a>(
                     .contains(SymbolFlags::BlockScopedVariable)
                     && (*index > 0
                         || ancestor_collisions.contains(symbol_id)
-                        || unresolved_names.contains(scoping.symbol_name(*symbol_id)))
+                        || unresolved_names.contains_key(scoping.symbol_name(*symbol_id)))
             })
         {
             let _ = index;
             let base = name.trim_end_matches(|character: char| character.is_ascii_digit());
             let base = if base.is_empty() { name } else { base };
-            let suffix = next_rename_suffix.entry(base.to_owned()).or_default();
+            let suffix = next_rename_suffix.entry(base).or_default();
             let replacement = loop {
                 let candidate = if *suffix == 0 {
                     format!("_{base}")
@@ -1754,7 +1916,7 @@ pub(super) fn prepare_with_reserved<'a>(
                     format!("_{base}{}", *suffix + 1)
                 };
                 *suffix += 1;
-                if used_names.insert(candidate.clone()) {
+                if std::cell::LazyCell::force_mut(&mut used_names).insert(candidate.clone()) {
                     break candidate;
                 }
             };
@@ -1802,9 +1964,10 @@ pub(super) fn prepare_with_reserved<'a>(
     let (read_only_helper, read_only_temp) = if const_write_expressions.is_empty() {
         (None, None)
     } else {
+        let names = std::cell::LazyCell::force_mut(&mut used_names);
         (
-            Some(reserve_name("_readOnlyError", &mut used_names)),
-            Some(reserve_name("_readOnlyValue", &mut used_names)),
+            Some(reserve_name("_readOnlyError", names)),
+            Some(reserve_name("_readOnlyValue", names)),
         )
     };
     Ok(BlockScopingPlan {
@@ -2287,37 +2450,20 @@ impl BlockScopingPlan {
         true
     }
 
-    pub(super) fn has_read_only_writes(&self) -> bool {
+    fn has_read_only_writes(&self) -> bool {
         !self.const_write_expressions.is_empty()
     }
 
-    // The collision plan renames bindings that would shadow another
-    // declaration or capture an unresolved reference. Without such renames
-    // the same references still resolve to the same symbols after hoisting.
-    // Only use this on the snapshot that produced the plan.
-    pub(super) fn try_apply_hoists(&self, scoping: &mut Scoping) -> bool {
-        if !self.binding_renames.is_empty() || self.has_read_only_writes() {
-            return false;
+    fn update_scoping(&self, graph: &mut Scoping) -> crate::semantic::edit::Effect {
+        use crate::semantic::edit::{Effect, lower_lexicals};
+        if self.lexical_bindings.is_empty() && self.binding_renames.is_empty() {
+            return Effect::Preserved;
         }
-        for &(symbol, target) in &self.lexical_bindings {
-            let from = scoping.symbol_scope_id(symbol);
-            if from != target {
-                debug_assert!(
-                    !scoping
-                        .get_bindings(target)
-                        .contains_key(scoping.symbol_name(symbol))
-                );
-                scoping.move_binding_by_symbol_id(from, target, symbol);
-            }
-            let flags = scoping.symbol_flags_mut(symbol);
-            flags.remove(SymbolFlags::BlockScopedVariable | SymbolFlags::ConstVariable);
-            flags.insert(SymbolFlags::FunctionScopedVariable);
-        }
-        true
+        lower_lexicals(graph, &self.lexical_bindings, &self.binding_renames)
     }
 
-    pub(super) fn invalidates_scoping(&self) -> bool {
-        self.hoists_bindings || !self.binding_renames.is_empty() || self.has_read_only_writes()
+    fn invalidates_scoping(&self) -> bool {
+        self.hoists_bindings || !self.binding_renames.is_empty()
     }
 }
 
@@ -2642,36 +2788,10 @@ mod tests {
                 };
             }
         }
-        // Names in this fixture are unique. Compare each graph by name,
-        // never by an ID carried across the rebuild.
-        fn snapshot(scoping: &Scoping) -> Vec<(String, ScopeFlags, SymbolFlags, usize)> {
-            let mut rows = Vec::new();
-            for symbol in scoping.symbol_ids() {
-                let name = scoping.symbol_name(symbol);
-                let scope = scoping.symbol_scope_id(symbol);
-                assert_eq!(scoping.get_binding(scope, name.into()), Some(symbol));
-                let refs = scoping.get_resolved_reference_ids(symbol);
-                for &id in refs {
-                    let reference = scoping.get_reference(id);
-                    assert_eq!(reference.symbol_id(), Some(symbol));
-                    assert_eq!(
-                        scoping.find_binding(reference.scope_id(), name.into()),
-                        Some(symbol)
-                    );
-                }
-                rows.push((
-                    name.to_owned(),
-                    scoping.scope_flags(scope),
-                    scoping.symbol_flags(symbol),
-                    refs.len(),
-                ));
-            }
-            rows.sort_by(|a, b| a.0.cmp(&b.0));
-            rows
-        }
+        use crate::semantic::edit::snapshot;
         for shared in [false, true] {
             let allocator = Allocator::default();
-            let source = "{ const x = value; sink(x); } function f() { { let {y} = obj; sink(() => y); } } class C { static { { let z = value; sink(z); } } } try {} catch ({err}) { sink(err); } { using resource = value; sink(resource); }";
+            let source = "{ const x = value; sink(x); } { let x = value; sink(()=>x); } { let outside = source; sink(outside); } sink(outside); function f() { { let {y} = obj; sink(() => y); } } class C { static { { let z = value; sink(z); } } } try {} catch ({err}) { sink(err); } { using resource = value; sink(resource); } for (let item of item) use(item,item,item); for (let item in item) use(item);";
             let mut parsed = Parser::new(&allocator, source, SourceType::mjs()).parse();
             assert!(parsed.diagnostics.is_empty());
             Anchors(shared).visit_program(&mut parsed.program);
@@ -2679,21 +2799,37 @@ mod tests {
                 .with_build_nodes(true)
                 .build(&parsed.program);
             assert!(built.diagnostics.is_empty());
-            let plan = prepare(&built.semantic).unwrap();
+            let options = crate::preflight::NativePreflightOptions {
+                block_scoping: Some(true),
+                ..Default::default()
+            };
+            let guards = crate::preflight::arguments::LoopHeads::prepare(
+                &built.semantic,
+                &options,
+                std::iter::empty(),
+            )
+            .unwrap();
+            let reads = guards.direct_reads(&built.semantic).unwrap();
+            let mut helpers = CustomHelperRequests::default();
+            guards.reserve_helper(&mut helpers);
+            let plan = prepare_with_reserved(&built.semantic, helpers.scope_names()).unwrap();
             let mut scoping = built.semantic.into_scoping();
             let old_scope = scoping
                 .symbol_ids()
                 .find(|&id| scoping.symbol_name(id) == "x")
                 .map(|id| scoping.symbol_scope_id(id))
                 .unwrap();
-            assert!(plan.try_apply_hoists(&mut scoping));
+            assert!(!plan.update_scoping(&mut scoping).needs_build());
             assert!(scoping.get_binding(old_scope, "x".into()).is_none());
             assert!(scoping.get_root_binding("x".into()).is_some());
-            let actual = snapshot(&scoping);
+            guards.apply_direct(&allocator, &mut parsed.program, &mut scoping, reads);
             run(&allocator, &mut parsed.program, plan, true);
-            let rebuilt = SemanticBuilder::new().build(&parsed.program);
+            let actual = snapshot(&parsed.program, &scoping);
+            let printed = oxc_codegen::Codegen::new().build(&parsed.program).code;
+            let fresh = Parser::new(&allocator, &printed, SourceType::mjs()).parse();
+            let rebuilt = SemanticBuilder::new().build(&fresh.program);
             assert!(rebuilt.diagnostics.is_empty());
-            assert_eq!(actual, snapshot(rebuilt.semantic.scoping()));
+            assert_eq!(actual, snapshot(&fresh.program, rebuilt.semantic.scoping()));
         }
     }
 
@@ -2904,6 +3040,54 @@ mod tests {
     }
 
     #[test]
+    fn nested_capture_plans_respect_movement_and_reject_dependent_bodies() {
+        for (body, expected) in [
+            ("save(()=>[x,y])", 2),
+            ("var z = y; save(()=>[x,y,z])", 1),
+            ("save(()=>[x,y]); if (y) return x", 1),
+            ("save(()=>[x,y]); break", 1),
+            ("save(()=>[x,y]); eval('x')", 1),
+        ] {
+            let source = format!(
+                "function a(){{for(let x of xs){{for(let y of x){{{body}}}}}}} function b(){{for(let x of xs)for(let y of x)save(()=>[x,y])}}"
+            );
+            for shared in [false, true] {
+                struct Shared;
+                impl<'a> VisitMut<'a> for Shared {
+                    fn visit_span(&mut self, span: &mut Span) {
+                        *span = Span::default();
+                    }
+                }
+                let allocator = Allocator::default();
+                let mut parsed = Parser::new(&allocator, &source, SourceType::default()).parse();
+                parsed.program.body.reverse();
+                if shared {
+                    Shared.visit_program(&mut parsed.program);
+                }
+                let semantic = SemanticBuilder::new()
+                    .with_build_nodes(true)
+                    .build(&parsed.program);
+                assert!(semantic.diagnostics.is_empty());
+                let plan = prepare_captured_loop_ast(&source, &semantic.semantic).unwrap();
+                let rounds = if super::super::transform::force_semantic_rebuild() {
+                    1
+                } else {
+                    expected
+                };
+                assert_eq!(plan.roots.len(), 2 * rounds, "{body}");
+                drop(semantic);
+                assert!(run_captured_loop_ast(&allocator, &mut parsed.program, plan).unwrap());
+                let code = oxc_codegen::Codegen::new().build(&parsed.program).code;
+                assert_eq!(
+                    code.matches("var _loopResult").count(),
+                    2 * rounds,
+                    "{code}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn captured_completions_follow_ancestry_with_shared_source_anchors() {
         struct SharedAnchors;
         impl<'a> VisitMut<'a> for SharedAnchors {
@@ -2997,6 +3181,33 @@ mod tests {
             collect_loop_reset_declarations(&semantic.semantic).len(),
             declarations
         );
+    }
+
+    #[test]
+    fn block_names_are_reserved_only_when_allocating() {
+        for (source, needs_names) in [
+            ("{let x=1; use(x)}", false),
+            ("{let x=1; use(x)} use(x); use(_x);", true),
+            ("const x=1; x++;", true),
+        ] {
+            let allocator = Allocator::default();
+            let parsed = Parser::new(&allocator, source, SourceType::default()).parse();
+            let semantic = SemanticBuilder::new()
+                .with_build_nodes(true)
+                .build(&parsed.program);
+            let visits = std::cell::Cell::new(0);
+            let reserved = ["_x2", "_readOnlyError"]
+                .into_iter()
+                .inspect(|_| visits.set(visits.get() + 1));
+            let plan = prepare_with_reserved(&semantic.semantic, reserved).unwrap();
+            assert_eq!(visits.get(), if needs_names { 2 } else { 0 });
+            if source.contains("_x") {
+                assert!(plan.binding_renames.values().any(|name| name == "_x3"));
+            }
+            if source.contains("x++") {
+                assert_ne!(plan.read_only_helper.as_deref().unwrap(), "_readOnlyError");
+            }
+        }
     }
 
     #[test]

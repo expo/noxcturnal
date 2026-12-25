@@ -1120,3 +1120,43 @@ test('structural selectors retain only requested roles and reject malformed sele
     assert.throws(() => native.materializeRoutedBuffer(source, 'input.js', invalid), message);
   }
 });
+
+test('retained constants preserve exceptional values and repeatable query order', () => {
+  const source = String.raw`use(-0, 0/0, 1/0, -1/0, false, true, null, "雪", "\ud800", "\0q", "\0"+"x", 1+2);`;
+  for (const flags of [1 << 1, (1 << 1) | 1]) {
+    const session = new native.NativeIndexedSession(
+      source,
+      'input.js',
+      packRouteManifest([], false, false, flags),
+    );
+    try {
+      const facts = session.queryConstants([...Array(40).keys()]);
+      const pairs = facts.map(({ kind, value }) => [kind, value]);
+      for (const expected of [
+        ['number', 'n-0'],
+        ['number', 'nNaN'],
+        ['number', 'nInfinity'],
+        ['number', 'n-Infinity'],
+        ['boolean', 'bfalse'],
+        ['boolean', 'btrue'],
+        ['null', 'z'],
+        ['string', 's雪'],
+        ['string', 's\0"\\ud800"'],
+        ['string', 's\0"\\u0000q"'],
+        ['string', 's\0"\\u0000x"'],
+        ['number', 'n3'],
+      ])
+        assert.ok(
+          pairs.some(([kind, value]) => kind === expected[0] && value === expected[1]),
+          JSON.stringify(expected),
+        );
+      const repeated = [...facts].reverse().concat(facts);
+      assert.deepEqual(
+        session.queryConstants([0xffffffff, ...repeated.map(fact => fact.id)]),
+        repeated,
+      );
+    } finally {
+      session.close();
+    }
+  }
+});

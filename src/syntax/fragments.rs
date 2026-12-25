@@ -1,8 +1,8 @@
+use crate::semantic::analysis::Build;
 use napi::{Error, Result, Status};
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{Expression, Statement};
 use oxc_parser::Parser;
-use oxc_semantic::SemanticBuilder;
 use oxc_span::SourceType;
 
 pub(crate) fn validate_expression(code: &str, parser_mode: Option<&str>) -> Result<()> {
@@ -46,7 +46,7 @@ fn validate_fragment(code: &str, parser_mode: Option<&str>, kind: &str) -> Resul
     {
         return Err(fail("expected exactly one expression"));
     }
-    let checked = SemanticBuilder::new_compiler().build(&parsed.program);
+    let checked = Build::Fragment.run(&parsed.program, Default::default());
     // Fragments are inserted into an enclosing program. Unresolved exports and
     // private references can be supplied there; duplicate declarations and other
     // self-contained early errors cannot. Oxc 0.141 has no diagnostic codes for

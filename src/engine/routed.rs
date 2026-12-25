@@ -11,7 +11,7 @@ use oxc_ast::{
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_parser::Parser;
-use oxc_semantic::{AstNodes, Scoping, SemanticBuilder, Stats};
+use oxc_semantic::{AstNodes, Scoping, Stats};
 use oxc_span::GetSpan;
 use oxc_syntax::node::NodeId;
 use oxc_syntax::scope::{ScopeFlags, ScopeId};
@@ -66,7 +66,7 @@ pub fn materialize_routed_buffer(
         &parsed.program,
         manifest.compiled(),
         root_start.zip(root_end),
-        None,
+        &Cell::default(),
     )
 }
 
@@ -76,16 +76,14 @@ pub(super) fn materialize_routed_program<'a>(
     program: &oxc_ast::ast::Program<'a>,
     manifest: &CompiledManifest,
     root: Option<(u32, u32)>,
-    semantic_stats: Option<Stats>,
+    counts: &Cell<Option<Stats>>,
 ) -> Result<Buffer> {
+    #[cfg(feature = "semantic_trace")]
+    let _operation = crate::semantic::analysis::Timing::start("stateless-route");
+    let semantic_stats = counts.get();
+    let indexed = manifest.include_parent || manifest.include_scope;
     let semantic_return = manifest.needs_semantics.then(|| {
-        let mut builder = SemanticBuilder::new()
-            .with_build_nodes(true)
-            .with_check_syntax_error(true);
-        if let Some(stats) = semantic_stats {
-            builder = builder.with_stats(stats);
-        }
-        builder.build(program)
+        crate::semantic::analysis::Build::Routed { indexed }.run(program, semantic_stats.into())
     });
     if let Some(semantic_return) = &semantic_return
         && !semantic_return.diagnostics.is_empty()
@@ -96,12 +94,20 @@ pub(super) fn materialize_routed_program<'a>(
             "routed-materialization",
         ));
     }
+    // Only counts can cross observations of an immutable parse. Rebuild
+    // bindings for the next consumer and never expose this graph's IDs.
+    if semantic_stats.is_none()
+        && let Some(built) = &semantic_return
+    {
+        counts.set(Some(built.semantic.stats()));
+    }
     let utf16 = (!source.is_ascii()).then(|| utf16_index(source, allocator));
     let mut collector = RoutedEventCollector {
         source,
         manifest,
         nodes: semantic_return
             .as_ref()
+            .filter(|_| indexed)
             .map(|semantic_return| semantic_return.semantic.nodes()),
         scoping: semantic_return
             .as_ref()
@@ -110,7 +116,7 @@ pub(super) fn materialize_routed_program<'a>(
         root,
         node_count: 0,
         open_bounds: Vec::new(),
-        validation_stats: Stats::default(),
+        validation_stats: Default::default(),
         declaration_kinds: Vec::new(),
         sequence: 0,
         words: PackedWords::with_capacity(source.len().saturating_mul(2)),
@@ -119,7 +125,8 @@ pub(super) fn materialize_routed_program<'a>(
         route_scratch: Vec::new(),
         parent_ids: FxHashSet::default(),
         selector_stack: manifest.has_selectors.then(Vec::new),
-        parent_types: (manifest.has_parent_filters && semantic_return.is_none()).then(Vec::new),
+        parent_types: (manifest.has_parent_filters && (!indexed || semantic_return.is_none()))
+            .then(Vec::new),
         member_writes: MemberWriteStack::new(tracks_member_writes(
             Some(manifest),
             manifest.retention_capabilities,
@@ -146,6 +153,7 @@ pub(super) fn materialize_routed_program<'a>(
                 allocator,
             )?
         };
+        counts.set(Some(validated.stats));
         collector.node_count = validated.stats.nodes;
         collector.emit(AstKind::Program(program), VisitSide::Enter, false, false);
         collector.sequence = collector.node_count;
@@ -157,12 +165,13 @@ pub(super) fn materialize_routed_program<'a>(
         collector.visit_program(program);
     }
     if !manifest.needs_semantics && !manifest.program_only {
-        collector.validation_stats.nodes = collector.node_count;
+        let stats = collector.validation_stats.finish(collector.node_count);
         crate::syntax::validation::validate_program_with_stats(
             program,
             "routed-materialization",
-            collector.validation_stats,
+            stats,
         )?;
+        counts.set(Some(stats));
     }
     let node_count = collector.node_count;
     let parents = stateless_parent_summaries(
@@ -284,7 +293,7 @@ struct RoutedEventCollector<'a> {
     node_count: u32,
     // Only emitted ancestors need backpatches; memory is bounded by AST depth.
     open_bounds: Vec<(NodeId, usize)>,
-    validation_stats: Stats,
+    validation_stats: crate::semantic::analysis::Counts,
     declaration_kinds: Vec<oxc_ast::ast::VariableDeclarationKind>,
     sequence: u32,
     words: PackedWords,
@@ -884,13 +893,13 @@ fn compiled_predicate_matches(predicate: &CompiledPredicate, actual: PredicateSc
 impl<'a> Visit<'a> for RoutedEventCollector<'a> {
     fn enter_scope(&mut self, _: ScopeFlags, _: &Cell<Option<ScopeId>>) {
         if self.scoping.is_none() {
-            self.validation_stats.scopes += 1;
+            self.validation_stats.scope();
         }
     }
 
     fn visit_ts_enum_member_name(&mut self, name: &TSEnumMemberName<'a>) {
         if self.scoping.is_none() {
-            self.validation_stats.symbols += 1;
+            self.validation_stats.enum_member();
         }
         walk::walk_ts_enum_member_name(self, name);
     }
@@ -901,11 +910,7 @@ impl<'a> Visit<'a> for RoutedEventCollector<'a> {
         }
         let (member_write, member_root_write) = self.member_writes.enter(kind);
         if self.scoping.is_none() {
-            match kind {
-                AstKind::BindingIdentifier(_) => self.validation_stats.symbols += 1,
-                AstKind::IdentifierReference(_) => self.validation_stats.references += 1,
-                _ => {}
-            }
+            self.validation_stats.node(kind);
             kind.set_node_id(NodeId::new(self.node_count as usize));
         }
         self.node_count += 1;
@@ -1014,7 +1019,7 @@ mod tests {
                     &parsed.program,
                     &manifest,
                     None,
-                    None,
+                    &Cell::default(),
                 )
                 .unwrap();
                 let offset = u32::from_le_bytes(output[24..28].try_into().unwrap()) as usize;
@@ -1030,6 +1035,83 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn scalar_resolution_skips_the_node_store_but_scope_and_parent_lookups_keep_it() {
+        use crate::semantic::analysis::{Build, TRACE};
+        let bytes = [ROUTE_MANIFEST_MAGIC, 0, 0, 0, 32, 0, 0, 0]
+            .into_iter()
+            .flat_map(u32::to_le_bytes)
+            .collect::<Vec<_>>();
+        let source = "let item=outer; sink(item)";
+        for (parent, scope) in [(false, false), (true, false), (false, true)] {
+            let allocator = Allocator::default();
+            let parsed =
+                Parser::new(&allocator, source, source_type("input.js", source).unwrap()).parse();
+            let mut manifest = decode_route_manifest(&bytes).unwrap();
+            manifest.program_only = false;
+            manifest.include_parent = parent;
+            manifest.include_scope = scope;
+            manifest.needs_semantics = true;
+            TRACE.with_borrow_mut(Vec::clear);
+            let stats = Stats::count(&parsed.program);
+            materialize_routed_program(
+                source,
+                &allocator,
+                &parsed.program,
+                &manifest,
+                None,
+                &Cell::new(Some(stats)),
+            )
+            .unwrap();
+            let indexed = parent || scope;
+            assert_eq!(
+                TRACE.take(),
+                vec![(Build::Routed { indexed }, indexed, false)]
+            );
+        }
+    }
+
+    #[test]
+    fn repeated_observers_share_counts_across_syntax_scalar_and_indexed_routes() {
+        use crate::semantic::analysis::{Build, TRACE};
+        let bytes = [ROUTE_MANIFEST_MAGIC, 0, 0, 0, 32, 0, 0, 0]
+            .into_iter()
+            .flat_map(u32::to_le_bytes)
+            .collect::<Vec<_>>();
+        for (semantic, program_only) in [(false, true), (false, false), (true, false)] {
+            let allocator = Allocator::default();
+            let source = "var x;var x;function f(y){return x+y+missing}";
+            let parsed = Parser::new(&allocator, source, oxc_span::SourceType::mjs()).parse();
+            let mut manifest = decode_route_manifest(&bytes).unwrap();
+            manifest.needs_semantics = semantic;
+            manifest.program_only = program_only;
+            let cache = Cell::default();
+            let observe = |manifest: &CompiledManifest| {
+                materialize_routed_program(
+                    source,
+                    &allocator,
+                    &parsed.program,
+                    manifest,
+                    None,
+                    &cache,
+                )
+                .unwrap()
+            };
+            observe(&manifest);
+            Stats::count(&parsed.program).assert_accurate(cache.get().unwrap());
+            manifest.program_only = false;
+            manifest.needs_semantics = true;
+            manifest.include_scope = true;
+            TRACE.with_borrow_mut(Vec::clear);
+            let first = observe(&manifest);
+            assert_eq!(
+                TRACE.take(),
+                vec![(Build::Routed { indexed: true }, true, false)]
+            );
+            assert_eq!(&first[..], &observe(&manifest)[..]);
+        }
+    }
+
     #[test]
     fn parent_matching_uses_ast_structure_with_shared_and_reordered_anchors() {
         use crate::generated::event_schema::field_ids;
@@ -1140,7 +1222,7 @@ mod tests {
                     &parsed.program,
                     &manifest,
                     None,
-                    None,
+                    &Cell::default(),
                 )
                 .unwrap();
                 let parts = crate::engine::collect::materialize_program(

@@ -207,6 +207,21 @@ export type NativeNodeType = Exclude<(typeof NODE_TYPES)[number], ''>;
 export const NODE_TYPE_IDS = new Map<string, number>(
   NODE_TYPES.map((value, index) => [value, index]),
 );
+const SEMANTIC_FIELDS = new Set<string>([
+  'global',
+  'read',
+  'bindingScopeId',
+  'calleeGlobal',
+  'rootGlobal',
+]);
+const IDENTIFIER_SEMANTIC_FIELDS = new Set<string>(['write']);
+export function routeFieldNeedsSemantics(nodeType: string, field: string): boolean {
+  return (
+    SEMANTIC_FIELDS.has(field) ||
+    (nodeType === 'Identifier' && IDENTIFIER_SEMANTIC_FIELDS.has(field))
+  );
+}
+
 export const FIELD_KEYS = [
   '',
   'name',

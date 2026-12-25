@@ -309,7 +309,7 @@ impl NativeIndexedSession {
     }
 
     #[napi]
-    pub fn query_constants(&self, node_ids: Vec<u32>) -> Result<Vec<NativeConstantFact>> {
+    pub fn query_constants(&mut self, node_ids: Vec<u32>) -> Result<Vec<NativeConstantFact>> {
         self.ensure_open()?;
         Ok(self.retained_index.constant_facts(&node_ids))
     }

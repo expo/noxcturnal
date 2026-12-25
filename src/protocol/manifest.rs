@@ -3,8 +3,8 @@ use rustc_hash::FxHashSet;
 
 use crate::generated::event_schema::{
     CHILD_ROLE_COUNT, NODE_TYPE_COUNT, child_role_cardinality, child_role_id, child_role_name,
-    child_role_parent_type_id, field_key_id, field_key_name, node_type_id, node_type_name,
-    predicate_field_supported,
+    child_role_parent_type_id, field_key_name, node_type_id, predicate_field_supported,
+    semantic_fields,
 };
 
 use super::constants::{
@@ -110,7 +110,6 @@ pub(crate) enum VisitSide {
 pub(crate) fn decode_route_manifest(
     data: &[u8],
     has_direct_predicate_scalar: impl Fn(u32, &str) -> bool,
-    semantic_field_keys: &[&str],
 ) -> Result<CompiledManifest> {
     if data.len() < 28 || data.len() > MAX_ROUTE_MANIFEST_BYTES || !data.len().is_multiple_of(4) {
         return Err(Error::new(
@@ -588,23 +587,13 @@ pub(crate) fn decode_route_manifest(
             );
         }
     }
-    let write_field_id = field_key_id("write");
-    let semantic_mask = semantic_field_keys
-        .iter()
-        .filter(|name| **name != "write")
-        .filter_map(|name| field_key_id(name))
-        .fold(FieldMask::none(), |mask, field_id| mask.with(field_id));
     // Structural ancestry comes from the syntax traversal's parent stack.
     // Only lexical scope data and semantic-only fields require SemanticBuilder.
     let needs_semantics = include_scope
         || merged_field_mask_by_type
             .iter()
             .enumerate()
-            .any(|(type_id, mask)| {
-                mask.intersects(semantic_mask)
-                    || node_type_name(type_id as u32) == Some("Identifier")
-                        && write_field_id.is_some_and(|field_id| mask.wants(field_id))
-            });
+            .any(|(type_id, mask)| mask.intersects(semantic_fields(type_id as u32)));
     let fallback_predicate_mask_by_type = routes_by_type
         .iter()
         .enumerate()
@@ -835,7 +824,6 @@ mod capability_header_tests {
         let manifest = decode_route_manifest(
             &header(ROUTE_MANIFEST_MAGIC, 3 | (capabilities << 2) | (1 << 18)),
             |_, _| true,
-            &[],
         )
         .unwrap();
         assert_eq!(manifest.retention_capabilities, capabilities);
@@ -844,14 +832,13 @@ mod capability_header_tests {
     #[test]
     fn unknown_flags_and_legacy_magic_reject() {
         for flags in [1 << 13, 1 << 17, 1 << 19, 1 << 31] {
-            let error =
-                decode_route_manifest(&header(ROUTE_MANIFEST_MAGIC, flags), |_, _| true, &[])
-                    .err()
-                    .unwrap();
+            let error = decode_route_manifest(&header(ROUTE_MANIFEST_MAGIC, flags), |_, _| true)
+                .err()
+                .unwrap();
             assert!(error.reason.contains("unknown routed manifest flags"));
         }
         for magic in [0x4e524d35, 0x4e524d36, 0x4e524d37, 0x4e524d38] {
-            let error = decode_route_manifest(&header(magic, 0), |_, _| true, &[])
+            let error = decode_route_manifest(&header(magic, 0), |_, _| true)
                 .err()
                 .unwrap();
             assert!(error.reason.contains("magic"));

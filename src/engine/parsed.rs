@@ -1,6 +1,8 @@
 use std::cell::Cell;
 
-use crate::syntax::parsed::{OwnedProgram, parse_owned};
+use crate::syntax::parsed::{
+    OwnedProgram, StructuralSyntax, is_destructuring, is_sync_for_of, parse_owned,
+};
 use napi::{
     Error, Result, Status,
     bindgen_prelude::{Buffer, Either},
@@ -8,6 +10,8 @@ use napi::{
 use napi_derive::napi;
 use oxc_ast::{AstKind, ast::TSEnumMemberName};
 use oxc_ast_visit::{Visit, walk};
+use oxc_ecmascript::IsSimpleParameterList;
+#[cfg(test)]
 use oxc_semantic::Stats;
 use oxc_syntax::scope::{ScopeFlags, ScopeId};
 
@@ -20,18 +24,27 @@ use super::{NativeCompiledManifest, collect::materialize_program, session::Nativ
 struct SyntaxFacts {
     // Protocol node IDs are one-based; reserve slot zero as well.
     types: [bool; NODE_TYPE_COUNT + 1],
+    structural: StructuralSyntax,
     async_function: bool,
     generator_function: bool,
-    stats: Stats,
+    stats: crate::semantic::analysis::Counts,
+    nodes: u32,
 }
 
 impl<'a> Visit<'a> for SyntaxFacts {
     fn enter_node(&mut self, kind: AstKind<'a>) {
         self.types[ast_kind_protocol_id(kind) as usize] = true;
-        self.stats.nodes += 1;
+        self.nodes += 1;
+        self.stats.node(kind);
         match kind {
-            AstKind::BindingIdentifier(_) => self.stats.symbols += 1,
-            AstKind::IdentifierReference(_) => self.stats.references += 1,
+            AstKind::VariableDeclaration(decl) => {
+                self.structural.lexical |= decl.kind.is_lexical();
+            }
+            AstKind::FormalParameters(params) => {
+                self.structural.parameters |= !params.is_simple_parameter_list();
+            }
+            _ if is_sync_for_of(kind) => self.structural.iteration = true,
+            _ if is_destructuring(kind) => self.structural.patterns = true,
             AstKind::Function(function) => {
                 self.async_function |= function.r#async;
                 self.generator_function |= function.generator;
@@ -44,11 +57,11 @@ impl<'a> Visit<'a> for SyntaxFacts {
     }
 
     fn enter_scope(&mut self, _: ScopeFlags, _: &Cell<Option<ScopeId>>) {
-        self.stats.scopes += 1;
+        self.stats.scope();
     }
 
     fn visit_ts_enum_member_name(&mut self, name: &TSEnumMemberName<'a>) {
-        self.stats.symbols += 1;
+        self.stats.enum_member();
         walk::walk_ts_enum_member_name(self, name);
     }
 }
@@ -60,9 +73,6 @@ pub struct NativeParsedSource {
     parsed: Option<OwnedProgram>,
     filename: String,
     module_filename: Option<String>,
-    // Syntax selection already walks this immutable tree. Carry its exact
-    // allocation counts into semantic analysis instead of counting it again.
-    semantic_stats: Cell<Option<Stats>>,
 }
 
 #[napi]
@@ -88,7 +98,6 @@ impl NativeParsedSource {
             parsed: Some(parsed),
             filename,
             module_filename,
-            semantic_stats: Cell::new(None),
         })
     }
 
@@ -116,14 +125,22 @@ impl NativeParsedSource {
     #[napi]
     pub fn syntax_facts(&self) -> Result<Vec<String>> {
         let parsed = self.parsed.as_ref().ok_or_else(consumed)?;
+        #[cfg(feature = "semantic_trace")]
+        let _operation = crate::semantic::analysis::Timing::start("selection");
         let mut facts = SyntaxFacts {
             types: [false; NODE_TYPE_COUNT + 1],
+            structural: StructuralSyntax::default(),
             async_function: false,
             generator_function: false,
-            stats: Stats::default(),
+            stats: Default::default(),
+            nodes: 0,
         };
         facts.visit_program(&parsed.borrow_dependent().program);
-        self.semantic_stats.set(Some(facts.stats));
+        parsed
+            .borrow_owner()
+            .counts
+            .set(Some(facts.stats.finish(facts.nodes)));
+        parsed.borrow_owner().structural.set(Some(facts.structural));
         let mut names = facts
             .types
             .iter()
@@ -160,7 +177,7 @@ impl NativeParsedSource {
                 Some(retention_manifest.compiled()),
                 Some(initial_route_manifest.compiled()),
                 true,
-                self.semantic_stats.get(),
+                owner.counts.get(),
             )
         })?;
         Ok(NativeIndexedSession::from_parts(
@@ -178,7 +195,7 @@ impl NativeParsedSource {
     ) -> Result<Buffer> {
         let manifest = ResolvedManifest::new(manifest)?;
         let parsed = self.parsed.take().ok_or_else(consumed)?;
-        project_routed(&parsed, manifest.compiled(), self.semantic_stats.get())
+        project_routed(&parsed, manifest.compiled())
     }
 
     /// Borrow the pristine parse for a scalar observer immediately before native work.
@@ -189,7 +206,7 @@ impl NativeParsedSource {
     ) -> Result<Buffer> {
         let manifest = ResolvedManifest::new(manifest)?;
         let parsed = self.parsed.as_ref().ok_or_else(consumed)?;
-        project_routed(parsed, manifest.compiled(), self.semantic_stats.get())
+        project_routed(parsed, manifest.compiled())
     }
 
     /// A file with no applicable plugins still needs all ordinary early-error checks.
@@ -197,7 +214,7 @@ impl NativeParsedSource {
     pub fn validate(&mut self) -> Result<()> {
         let parsed = self.parsed.take().ok_or_else(consumed)?;
         parsed.with_dependent(|owner, parsed| {
-            if let Some(stats) = self.semantic_stats.get() {
+            if let Some(stats) = owner.counts.get() {
                 crate::syntax::validation::validate_program_with_stats(
                     &parsed.program,
                     "indexed-session",
@@ -225,7 +242,6 @@ impl NativeParsedSource {
 fn project_routed(
     parsed: &OwnedProgram,
     manifest: &crate::protocol::manifest::CompiledManifest,
-    stats: Option<Stats>,
 ) -> Result<Buffer> {
     parsed.with_dependent(|owner, parsed| {
         super::routed::materialize_routed_program(
@@ -234,7 +250,7 @@ fn project_routed(
             &parsed.program,
             manifest,
             None,
-            stats,
+            &owner.counts,
         )
     })
 }
@@ -252,6 +268,59 @@ mod tests {
             .unwrap()
             .syntax_facts()
             .unwrap()
+    }
+
+    #[test]
+    fn selected_native_plans_skip_only_proven_absent_work() {
+        use crate::preflight::{NativePreflightOptions, transform::transform_resident};
+        use crate::semantic::analysis::{Build, TRACE};
+        for (source, active) in [
+            ("function f(x){var y=x;return y}", false),
+            ("function f(x=1){return x}", true),
+            ("var f=(...xs)=>xs", true),
+            ("const value=source", true),
+            ("var {a}=o", true),
+            ("var a; [a]=xs", true),
+            ("for(var x of xs) use(x)", true),
+            ("let x;let x", true),
+        ] {
+            let run = |selected| {
+                let mut parsed =
+                    NativeParsedSource::new(source.into(), "input.cjs".into(), None).unwrap();
+                if selected {
+                    parsed.syntax_facts().unwrap();
+                }
+                TRACE.with_borrow_mut(Vec::clear);
+                let result = transform_resident(
+                    source.into(),
+                    "input.cjs".into(),
+                    NativePreflightOptions {
+                        parameters: Some(true),
+                        block_scoping: Some(true),
+                        destructuring: Some(true),
+                        for_of: Some(true),
+                        ..Default::default()
+                    },
+                    false,
+                    None,
+                    Some(parsed.take_program().unwrap()),
+                );
+                let events = TRACE.take();
+                assert_eq!(
+                    events[0].0,
+                    if active || !selected {
+                        Build::Input { indexed: true }
+                    } else {
+                        Build::Validation
+                    },
+                    "{source}"
+                );
+                result
+                    .map(|r| (r.status, r.code, r.helpers_used, r.reason))
+                    .map_err(|e| e.to_string())
+            };
+            assert_eq!(run(true), run(false), "{source}");
+        }
     }
 
     #[test]
@@ -308,7 +377,14 @@ mod tests {
                 Stats::count(&parsed.parsed.as_ref().unwrap().borrow_dependent().program);
             let initial_facts = parsed.syntax_facts().unwrap();
             assert_eq!(parsed.syntax_facts().unwrap(), initial_facts);
-            let actual = parsed.semantic_stats.get().unwrap();
+            let actual = parsed
+                .parsed
+                .as_ref()
+                .unwrap()
+                .borrow_owner()
+                .counts
+                .get()
+                .unwrap();
             assert_eq!(
                 (
                     actual.nodes,

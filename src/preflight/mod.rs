@@ -62,7 +62,25 @@ fn reserved_names_with_global_prefix(
         .collect()
 }
 
-pub(super) fn reserve_generated_name(base: &str, used: &mut FxHashSet<String>) -> String {
+pub(super) trait NameReservations {
+    fn contains(&self, name: &str) -> bool;
+    fn insert(&mut self, name: String) -> bool;
+    fn len(&self) -> usize;
+}
+
+impl NameReservations for FxHashSet<String> {
+    fn contains(&self, name: &str) -> bool {
+        self.contains(name)
+    }
+    fn insert(&mut self, name: String) -> bool {
+        self.insert(name)
+    }
+    fn len(&self) -> usize {
+        self.len()
+    }
+}
+
+pub(super) fn reserve_generated_name(base: &str, used: &mut impl NameReservations) -> String {
     if used.insert(base.to_owned()) {
         return base.to_owned();
     }

@@ -1,10 +1,14 @@
 # Engine
 
+See [analysis consumers](../semantic/README.md#analysis-consumers) for count reuse, resolution and node-index requirements across routing and retained sessions.
+
 The engine manages native state while the [TypeScript runtime](../../js/runtime/README.md) schedules phases. It keeps source, parsed data, and map layers in Rust to avoid copying them across the boundary after every operation.
 
 Native phases run through [preflight](../preflight/README.md); visitor changes go through the [edit commit](../edit/README.md). Both paths contribute to the same final source and composed map. An all-native pipeline can execute in one call.
 
 A session retains the facts requested by the phase's visitor contracts. It supports queries and later traversals without requiring a separate native call to discover each node's context. Collection must remain opt-in.
+
+A successful observation can leave allocation counts on the immutable parse owner. Subsequent observations, retained materialization and compatible native handoffs use those counts while building their own bindings. Syntax selection also records lexical declarations, non-simple parameters, synchronous iteration and patterns. Only the exact compatible parse can use those facts to skip inactive planners. Direct parses and incompatible handoffs use ordinary planning.
 
 Initial collection completes before derived query indexes are built. Collectors
 write node facts and traversal records directly, without invalidating empty
@@ -30,3 +34,9 @@ materialization consumes it. Visitor commits share the edit layer's output
 assembler for strict directives, helpers, program preambles and epilogues, and
 wrapper sections. Placement follows the edited body's syntax. Its map layers
 become resident together only after every stage succeeds.
+
+Retained constant queries use a node-to-value offset table only when requested.
+A missing offset means the evaluator produced no value. Numeric values retain
+their JavaScript number until the first text query, then reuse the formatted
+spelling. The cache preserves negative zero and nonfinite values. Both the
+syntax and semantic collectors share the same transport encoding.

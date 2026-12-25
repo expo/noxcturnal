@@ -19,6 +19,8 @@ pub(crate) fn routed_buffer_from_index(
     scope_parents: &[u32],
     root: Option<(u32, u32)>,
 ) -> Result<Buffer> {
+    #[cfg(feature = "semantic_trace")]
+    let _operation = crate::semantic::analysis::Timing::start("retained-projection");
     let range = root.map_or_else(
         || 0..index.traversal_records().len(),
         |(start, end)| index.traversal_range(start, end),
@@ -539,7 +541,7 @@ mod tests {
         let mut index = RetainedIndex::with_node_count(2, None, false, true);
         index.record(0, node_type_id("Program").unwrap(), 0, 10, None, 0);
         index.record(1, identifier_type, 2, 3, Some(0), 0);
-        index.set_scalar_strings([("x".into(), 0)].into_iter().collect());
+        index.finish_collection([("x".into(), 0)].into_iter().collect());
         index.record_packed_fields(1, &[field_ids::NAME, 0, field_ids::BINDING, 0x8000_0001]);
         index.set_comments(vec![
             crate::semantic::retained_index::RetainedComment {
