@@ -136,3 +136,11 @@ their calling convention. Capture cells retain binding identity and preserve wri
 custom transports supply one cell per capture through `instantiate({ captures })`.
 Nested installations reuse parent cells. Lexical capabilities and owner installation
 remain explicit boundaries until their owning transform supports them.
+
+### Reusing visitor work
+
+Nested visitor identity remains the first cache lookup. The route compiler also keeps one structural plan per declaring plugin for a single Identifier or ReferencedIdentifier enter visitor filtered by a name list. It validates each fresh declaration, compares the complete static contract, then binds that invocation's selector, predicates and callback. Retention bytes are independent of list contents. The plugin still has to authorize the bound routes. Other shapes use ordinary compilation. Neither the list nor the callback belongs in the structural cache.
+
+A structural match says nothing about which nodes matched. Only the retained session can reuse a projection. An immediately repeated, identical manifest lets the decoder save event templates and route offsets on the first pass. The next dispatch copies each template into a fresh event and follows the same route tape, reversing exits. A template never holds plugin state, a path or a handler. Publication follows successful decoding. Changes to the source or projection discard the batch.
+
+Keep one-shot projections, control flow, hooks, parent or comment data, traversal bounds and child prefetch on packed dispatch. Replay is capped at 8,192 records and 512 KiB of packed records per batch. These limits bound the input to the cache. Actual JS heap use depends on the fields and engine. See [traversal tests](__tests__/traversal-batching.test.ts) and the [planning benchmark](../__benchmarks__/visitor-planning.bench.ts).
