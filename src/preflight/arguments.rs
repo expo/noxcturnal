@@ -22,10 +22,17 @@ use super::options::NativePreflightOptions;
 pub(super) struct Plan {
     groups: FxHashMap<NodeId, FxHashSet<NodeId>>,
     reserved: FxHashSet<String>,
+    names: ArrowNames,
+    inline_helpers: bool,
+}
+
+// Both lexical arguments transport and super forwarding replace an arrow
+// expression with a call. Preserve NamedEvaluation at that original site.
+#[derive(Default)]
+pub(super) struct ArrowNames {
     names: FxHashMap<NodeId, InferredName>,
     keys: FxHashMap<NodeId, String>,
     key_helper: String,
-    inline_helpers: bool,
 }
 
 enum InferredName {
@@ -185,13 +192,42 @@ pub(super) fn prepare(semantic: &Semantic<'_>, options: &NativePreflightOptions)
         return None;
     }
     let mut reserved = super::reserved_names(scoping);
-    let mut keys = FxHashMap::default();
-    let mut names: FxHashMap<_, _> = groups
-        .keys()
-        .filter_map(|id| {
-            let parent = nodes
-                .ancestor_ids(*id)
-                .find(|id| !matches!(nodes.kind(*id), AstKind::ParenthesizedExpression(_)))?;
+    let names = ArrowNames::prepare(semantic, groups.keys().copied(), &mut reserved);
+    Some(Plan {
+        groups,
+        reserved,
+        names,
+        inline_helpers: options.helpers_mode.as_deref() == Some("inline"),
+    })
+}
+
+impl ArrowNames {
+    pub(super) fn prepare(
+        semantic: &Semantic<'_>,
+        ids: impl Iterator<Item = NodeId>,
+        reserved: &mut FxHashSet<String>,
+    ) -> Self {
+        let nodes = semantic.nodes();
+        let mut keys = FxHashMap::default();
+        let mut names = FxHashMap::default();
+        // Computed names must use the same normalized key as the original property.
+        // Save only the primitive key; coercing a raw object twice can run user code.
+        for id in ids {
+            let Some(parent) = nodes
+                .ancestor_ids(id)
+                .find(|id| !matches!(nodes.kind(*id), AstKind::ParenthesizedExpression(_)))
+            else {
+                continue;
+            };
+            if let AstKind::ObjectProperty(property) = nodes.kind(parent)
+                && property.computed
+                && property.key.static_name().is_none()
+            {
+                let key = super::reserve_generated_name("_argumentsKey", reserved);
+                names.insert(id, InferredName::Key(key.clone()));
+                keys.insert(parent, key);
+                continue;
+            }
             let name = match nodes.kind(parent) {
                 AstKind::VariableDeclarator(decl) => decl
                     .id
@@ -227,41 +263,97 @@ pub(super) fn prepare(semantic: &Semantic<'_>, options: &NativePreflightOptions)
                 AstKind::ExportDefaultDeclaration(_) => Some("default".into()),
 
                 _ => None,
-            }?;
-            Some((*id, InferredName::Static(name)))
-        })
-        .collect();
-    // Computed names must use the same normalized key as the original property.
-    // Save only the primitive key; coercing a raw object twice can run user code.
-    for id in groups.keys() {
-        let Some(parent) = nodes
-            .ancestor_ids(*id)
-            .find(|id| !matches!(nodes.kind(*id), AstKind::ParenthesizedExpression(_)))
-        else {
-            continue;
+            };
+            if let Some(name) = name {
+                names.insert(id, InferredName::Static(name));
+            }
+        }
+        let key_helper = if keys.is_empty() {
+            String::new()
+        } else {
+            super::reserve_generated_name("_toPropertyKey", reserved)
         };
-        if let AstKind::ObjectProperty(property) = nodes.kind(parent)
-            && property.computed
-            && property.key.static_name().is_none()
-        {
-            let key = super::reserve_generated_name("_argumentsKey", &mut reserved);
-            names.insert(*id, InferredName::Key(key.clone()));
-            keys.insert(parent, key);
+        Self {
+            names,
+            keys,
+            key_helper,
         }
     }
-    let key_helper = if keys.is_empty() {
-        String::new()
-    } else {
-        super::reserve_generated_name("_toPropertyKey", &mut reserved)
-    };
-    Some(Plan {
-        groups,
-        reserved,
-        names,
-        keys,
-        key_helper,
-        inline_helpers: options.helpers_mode.as_deref() == Some("inline"),
-    })
+
+    pub(super) fn materialize<'a>(
+        &self,
+        allocator: &'a Allocator,
+        program: &mut Program<'a>,
+        inline_helpers: bool,
+    ) -> CustomHelperRequests {
+        let mut requests = CustomHelperRequests::default();
+        if !self.keys.is_empty() {
+            requests.materialize_generated(
+                &INLINE_TO_PROPERTY_KEY_HELPER_DESCRIPTOR,
+                inline_helpers,
+                &[("_toPropertyKey", &self.key_helper)],
+            );
+            let mut declarations: Vec<_> = self.keys.values().cloned().collect();
+            declarations.sort();
+            let source = allocator.alloc_str(&format!("var {};", declarations.join(",")));
+            let mut parsed = Parser::new(allocator, source, SourceType::cjs()).parse();
+            assert!(parsed.diagnostics.is_empty());
+            let mut declaration = parsed.program.body.remove(0);
+            Anchors(Span::new(0, 0)).visit_statement(&mut declaration);
+            program.body.insert(0, declaration);
+        }
+        requests
+    }
+
+    pub(super) fn capture_key<'a>(
+        &mut self,
+        allocator: &'a Allocator,
+        property: &mut ObjectProperty<'a>,
+    ) {
+        if let Some(key) = self.keys.remove(&property.node_id.get()) {
+            let ast = AstBuilder::new(allocator);
+            let span = property.key.span();
+            let original = property.key.take_in(&ast).into_expression();
+            let normalized = Expression::new_call_expression(
+                span,
+                Expression::new_identifier(span, allocator.alloc_str(&self.key_helper), &ast),
+                None::<oxc_allocator::Box<'a, TSTypeParameterInstantiation<'a>>>,
+                [Argument::from(original)],
+                false,
+                &ast,
+            );
+            property.key = PropertyKey::from(Expression::new_assignment_expression(
+                span,
+                AssignmentOperator::Assign,
+                AssignmentTarget::new_assignment_target_identifier(
+                    span,
+                    allocator.alloc_str(&key),
+                    &ast,
+                ),
+                normalized,
+                &ast,
+            ));
+        }
+    }
+
+    pub(super) fn take<'a>(
+        &mut self,
+        allocator: &'a Allocator,
+        id: NodeId,
+        span: Span,
+    ) -> Option<Expression<'a>> {
+        let name = self.names.remove(&id)?;
+        let ast = AstBuilder::new(allocator);
+        let key = match name {
+            InferredName::Static(name) => {
+                Expression::new_string_literal(span, allocator.alloc_str(&name), None, &ast)
+            }
+            InferredName::Key(name) => {
+                Expression::new_identifier(span, allocator.alloc_str(&name), &ast)
+            }
+        };
+        Some(key)
+    }
 }
 
 pub(super) fn run<'a>(
@@ -269,29 +361,15 @@ pub(super) fn run<'a>(
     program: &mut Program<'a>,
     plan: Plan,
 ) -> CustomHelperRequests {
-    let mut requests = CustomHelperRequests::default();
-    if !plan.keys.is_empty() {
-        requests.materialize_generated(
-            &INLINE_TO_PROPERTY_KEY_HELPER_DESCRIPTOR,
-            plan.inline_helpers,
-            &[("_toPropertyKey", &plan.key_helper)],
-        );
-        let mut declarations: Vec<_> = plan.keys.values().cloned().collect();
-        declarations.sort();
-        let source = allocator.alloc_str(&format!("var {};", declarations.join(",")));
-        let mut parsed = Parser::new(allocator, source, SourceType::cjs()).parse();
-        assert!(parsed.diagnostics.is_empty());
-        let mut declaration = parsed.program.body.remove(0);
-        Anchors(Span::new(0, 0)).visit_statement(&mut declaration);
-        program.body.insert(0, declaration);
-    }
+    let requests = plan
+        .names
+        .materialize(allocator, program, plan.inline_helpers);
     Capture {
         allocator,
         groups: plan.groups,
         reserved: plan.reserved,
         names: plan.names,
-        keys: plan.keys,
-        key_helper: plan.key_helper,
+
         templates: FxHashMap::default(),
     }
     .visit_program(program);
@@ -309,37 +387,12 @@ struct Capture<'a> {
     allocator: &'a Allocator,
     groups: FxHashMap<NodeId, FxHashSet<NodeId>>,
     reserved: FxHashSet<String>,
-    names: FxHashMap<NodeId, InferredName>,
-    keys: FxHashMap<NodeId, String>,
-    key_helper: String,
+    names: ArrowNames,
     templates: FxHashMap<u8, Expression<'a>>,
 }
 impl<'a> VisitMut<'a> for Capture<'a> {
     fn visit_object_property(&mut self, property: &mut ObjectProperty<'a>) {
-        if let Some(key) = self.keys.remove(&property.node_id.get()) {
-            let ast = AstBuilder::new(self.allocator);
-            let span = property.key.span();
-            let original = property.key.take_in(&ast).into_expression();
-            let normalized = Expression::new_call_expression(
-                span,
-                Expression::new_identifier(span, self.allocator.alloc_str(&self.key_helper), &ast),
-                None::<oxc_allocator::Box<'a, TSTypeParameterInstantiation<'a>>>,
-                [Argument::from(original)],
-                false,
-                &ast,
-            );
-            property.key = PropertyKey::from(Expression::new_assignment_expression(
-                span,
-                AssignmentOperator::Assign,
-                AssignmentTarget::new_assignment_target_identifier(
-                    span,
-                    self.allocator.alloc_str(&key),
-                    &ast,
-                ),
-                normalized,
-                &ast,
-            ));
-        }
+        self.names.capture_key(self.allocator, property);
         walk_mut::walk_object_property(self, property);
     }
 
@@ -425,19 +478,8 @@ impl<'a> VisitMut<'a> for Capture<'a> {
         };
         binding.name = self.allocator.alloc_str(&name).into();
         let mut value = expression.take_in(&ast);
-        if let Some(name) = self.names.remove(&original_id) {
+        if let Some(key) = self.names.take(self.allocator, original_id, value.span()) {
             let span = value.span();
-            let key = match name {
-                InferredName::Static(name) => Expression::new_string_literal(
-                    span,
-                    self.allocator.alloc_str(&name),
-                    None,
-                    &ast,
-                ),
-                InferredName::Key(name) => {
-                    Expression::new_identifier(span, self.allocator.alloc_str(&name), &ast)
-                }
-            };
             let object = Expression::new_object_expression(
                 span,
                 [ObjectPropertyKind::new_object_property(
