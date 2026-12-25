@@ -1,4 +1,5 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import * as events from '../../protocol/events';
 import { defineNativePipeline, defineNativePlugin, defineVisitor, transform } from '../../index';
 import { compileNestedVisitor } from '../../pipeline/routes';
 
@@ -105,4 +106,36 @@ test('an intervening edit invalidates replay', () => {
   }));
   expect(transform('initial;', 'x.js', defineNativePipeline({ phases })).status).toBe('complete');
   expect(names).toEqual(['initial', 'initial', 'changed']);
+});
+
+test('record only predicted repeated projections and replay only completed deliveries', () => {
+  const original = events.dispatchRoutedEvents;
+  const modes: string[] = [];
+  const spy = vi
+    .spyOn(events, 'dispatchRoutedEvents')
+    .mockImplementation((batch, handlers, onEvent) => {
+      modes.push(batch.replay ? 'replay' : batch.recordReplay ? 'record' : 'packed');
+      original(batch, handlers, onEvent);
+    });
+  try {
+    const run = (count: number, size = 1) => {
+      modes.length = 0;
+      const phases = Array.from({ length: count }, (_, i) => ({
+        name: 'read' + i,
+        plugins: [
+          defineNativePlugin({
+            name: 'p' + i,
+            visitors: [defineVisitor('Identifier', { fields: ['name'] }, () => {})],
+          }),
+        ],
+      }));
+      transform('a;'.repeat(size), 'input.js', defineNativePipeline({ phases }));
+      return modes;
+    };
+    expect(run(1)).toEqual(['packed']);
+    expect(run(3)).toEqual(['record', 'replay', 'replay']);
+    expect(run(2, 8193)).toEqual(['packed', 'packed']);
+  } finally {
+    spy.mockRestore();
+  }
 });

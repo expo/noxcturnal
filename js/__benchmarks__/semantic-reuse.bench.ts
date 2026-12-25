@@ -25,6 +25,27 @@ const mixed = {
 const optimize = { constantFolding: true, deadCodeElimination: true };
 const cases = [
   ['no guard', plain, block],
+  [
+    'typed functions',
+    functions('(a:number,b:number){return a+b}'),
+    { typescript: 'strip', parameters: true, destructuring: true },
+    'input.ts',
+  ],
+  [
+    'flat parameters',
+    functions('({x},[y]){return x?.v+y}'),
+    { parameters: true, destructuring: true, optionalChaining: true },
+  ],
+  [
+    'lexical loop head',
+    functions('(items){for(let {x} of items){use(x?.v)}}'),
+    { destructuring: true, optionalChaining: true },
+  ],
+  [
+    'escaping completion',
+    functions('(xs){outer:for(let i of xs){for(let j of xs){save(()=>[i,j]);break outer}}}'),
+    block,
+  ],
   ['one direct guard', plain + ';for(const x of x){}', block],
   ['dense direct guards', functions('(){let x=[1];for(const x of x)return x}'), block],
   ['deferred guards', functions('(){for(const x of (save(()=>x),xs))use(x)}'), block],
@@ -47,7 +68,7 @@ const cases = [
     block,
   ],
   [
-    'dependent capture fallback',
+    'nested local breaks',
     functions('(xs){for(let i=0;i<3;i++){for(let k in xs){save(()=>[i,k]);break}}}'),
     block,
   ],
