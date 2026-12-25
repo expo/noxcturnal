@@ -44,6 +44,10 @@ thread_local! {
     pub(crate) static TRACE: std::cell::RefCell<Vec<(Build, bool, bool)>> = const {std::cell::RefCell::new(Vec::new())};
 }
 
+// Apply the same growth allowance whether the initial count came from
+// the parser, Oxc or the preceding graph. Node storage grows independently.
+const GRAPH_HEADROOM: f64 = 0.25;
+
 impl Build {
     pub(crate) fn run<'a>(
         self,
@@ -84,7 +88,11 @@ impl Build {
             .with_check_syntax_error(checked)
             .with_build_nodes(nodes)
             .with_enum_eval(enums);
-        let excess = if enums || self == PostBlock { 2.0 } else { 0.0 };
+        let excess = if enums || self == PostBlock {
+            GRAPH_HEADROOM
+        } else {
+            0.0
+        };
         match capacity {
             Capacity::Count => builder = builder.with_excess_capacity(excess),
             Capacity::Counted(stats) => builder = builder.with_stats(stats.increase_by(excess)),
@@ -231,7 +239,7 @@ impl Analysis {
         program: &'a Program<'a>,
     ) -> SemanticBuilderReturn<'a> {
         let capacity = self.previous.map_or(Capacity::Count, |stats| {
-            let mut estimate = stats.increase_by(0.25);
+            let mut estimate = stats.increase_by(GRAPH_HEADROOM);
             estimate.nodes = stats.nodes.saturating_add(stats.nodes / 8);
             Capacity::Estimate(estimate)
         });
