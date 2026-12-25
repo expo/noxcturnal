@@ -11,7 +11,7 @@ mod jsx_self;
 mod jsx_source;
 mod options;
 mod refresh;
-pub use comments::update_options_with_comments;
+pub use comments::JsxDirectives;
 use display_name::ReactDisplayName;
 use jsx_impl::JsxImpl;
 pub(crate) use jsx_impl::validate_options;

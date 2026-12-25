@@ -43,6 +43,39 @@ test('Flow erasure preserves runtime declarations and values', () => {
   expect(result.result).toEqual([[3, 3], 'Ready', 'Done']);
 });
 
+test('TypeScript erasure keeps the directed classic factory and fragment with comments disabled', () => {
+  const fragment = Symbol('fragment');
+  const result = execute(
+    `/** @jsxRuntime classic */
+     /** @jsx h */
+     /** @jsxFrag F */
+     type Item = string;
+     globalThis.result = <><a /></>;`,
+    { jsx: 'automatic', comments: false, transforms: { blockScoping: true } },
+    { F: fragment, h: (...args: unknown[]) => args },
+    'input.tsx',
+    code => expect(code).not.toContain('@jsx'),
+  );
+  expect(result.result).toEqual([fragment, null, ['a', null]]);
+});
+
+test('decorator lowering keeps the directed automatic JSX runtime with comments disabled', () => {
+  const result = execute(
+    `/** @jsxRuntime automatic */
+     /** @jsxImportSource other */
+     @identity class Example {}
+     globalThis.result = <a />;`,
+    { jsx: 'classic', comments: false, transforms: { legacyDecorators: true } },
+    {
+      identity: (value: unknown) => value,
+      require: (specifier: string) => ({ jsx: (tag: string) => [specifier, tag] }),
+    },
+    'input.jsx',
+    code => expect(code).not.toContain('@jsx'),
+  );
+  expect(result.result).toEqual(['other/jsx-runtime', 'a']);
+});
+
 test('classic JSX preserves prop, spread, child, and fragment semantics', () => {
   const React = {
     Fragment: Symbol('Fragment'),
