@@ -144,3 +144,27 @@ test('record only predicted repeated projections and replay only completed deliv
     spy.mockRestore();
   }
 });
+
+test('rebinding ordered visitor slots preserves alias intersections and evicts old shapes', () => {
+  const owner = defineNativePlugin({ name: 'slots', visitors: [] });
+  const group = (names: string[]) => [
+    references(names, []),
+    defineVisitor(
+      'Identifier',
+      { where: { name: { oneOf: names } }, fields: ['name'] },
+      { enter() {}, exit() {} },
+    ),
+  ];
+  const first = compileNestedVisitor(group(['one']), owner);
+  for (const names of [[], ['a', 'b', 'a'], ['𐐀']]) {
+    const next = compileNestedVisitor(group(names), owner);
+    expect(next.capabilities).toBe(first.capabilities);
+    const cold = compileNestedVisitor(group(names));
+    expect(next.routes).toEqual(cold.routes);
+    expect(next.manifest).toEqual(cold.manifest);
+    expect(next.callbacks).toHaveLength(3);
+    for (let i = 0; i < 3; i++) expect(next.callbacks[i][0]).not.toBe(first.callbacks[i][0]);
+  }
+  compileNestedVisitor([references(['other'], [])], owner);
+  expect(compileNestedVisitor(group(['again']), owner).capabilities).not.toBe(first.capabilities);
+});
