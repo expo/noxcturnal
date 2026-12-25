@@ -1,5 +1,6 @@
 use oxc_allocator::{Address, GetAddress, GetAllocator};
 use oxc_ast::builder::GetAstBuilder;
+use oxc_ecmascript::IsSimpleParameterList;
 use std::collections::VecDeque;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -2078,7 +2079,10 @@ fn can_keep_language_tree(program: &Program<'_>, options: &NativePreflightOption
         }
         fn enter_node(&mut self, kind: AstKind<'a>) {
             // The eraser can synthesize an empty export to keep module status.
-            if matches!(kind,AstKind::ExportNamedDeclaration(d) if d.specifiers.is_empty()) {
+            // Parameter defaults live on FormalParameter, even for a plain identifier.
+            if matches!(kind, AstKind::ExportNamedDeclaration(d) if d.specifiers.is_empty())
+                || matches!(kind, AstKind::FormalParameters(params) if !params.is_simple_parameter_list())
+            {
                 self.0 = false;
             }
             self.0 &= matches!(
@@ -3914,6 +3918,11 @@ mod tests {
         };
         for source in [
             "function add(a: number, b: number){return a+b}",
+            "function f(x: number = 1) {return x}",
+            "function f(x=foo()) {return x}",
+            "function f(x?:number){return x}",
+            "function f(a,b=a){return b}",
+            "function f(x:number): number;function f(x=1){return x}",
             "const 𐐀: number = 3; use(𐐀)",
             "export type T = string; const x: number = 1;",
             "import type { T } from 'pkg'; export default function f(x:T){return x}",
@@ -3960,6 +3969,7 @@ mod tests {
             ("export type A = number", 1),
             ("function add(x: number) {return x+1}", 0),
             ("function read({x}: Input) {return x}", 1),
+            ("function f(x: number = 1){return x}", 1),
             ("const x = (v: number) => v", 1),
         ] {
             for compact in [false, true] {
