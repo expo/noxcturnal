@@ -66,7 +66,7 @@ pub fn materialize_routed_buffer(
         &parsed.program,
         manifest.compiled(),
         root_start.zip(root_end),
-        None,
+        &Cell::default(),
     )
 }
 
@@ -76,10 +76,11 @@ pub(super) fn materialize_routed_program<'a>(
     program: &oxc_ast::ast::Program<'a>,
     manifest: &CompiledManifest,
     root: Option<(u32, u32)>,
-    semantic_stats: Option<Stats>,
+    counts: &Cell<Option<Stats>>,
 ) -> Result<Buffer> {
     #[cfg(feature = "semantic_trace")]
     let _operation = crate::semantic::analysis::Timing::start("stateless-route");
+    let semantic_stats = counts.get();
     let indexed = manifest.include_parent || manifest.include_scope;
     let semantic_return = manifest.needs_semantics.then(|| {
         crate::semantic::analysis::Build::Routed { indexed }.run(program, semantic_stats.into())
@@ -92,6 +93,13 @@ pub(super) fn materialize_routed_program<'a>(
             &semantic_return.diagnostics,
             "routed-materialization",
         ));
+    }
+    // Only counts can cross observations of an immutable parse. Rebuild
+    // bindings for the next consumer and never expose this graph's IDs.
+    if semantic_stats.is_none()
+        && let Some(built) = &semantic_return
+    {
+        counts.set(Some(built.semantic.stats()));
     }
     let utf16 = (!source.is_ascii()).then(|| utf16_index(source, allocator));
     let mut collector = RoutedEventCollector {
@@ -145,6 +153,7 @@ pub(super) fn materialize_routed_program<'a>(
                 allocator,
             )?
         };
+        counts.set(Some(validated.stats));
         collector.node_count = validated.stats.nodes;
         collector.emit(AstKind::Program(program), VisitSide::Enter, false, false);
         collector.sequence = collector.node_count;
@@ -156,11 +165,13 @@ pub(super) fn materialize_routed_program<'a>(
         collector.visit_program(program);
     }
     if !manifest.needs_semantics && !manifest.program_only {
+        let stats = collector.validation_stats.finish(collector.node_count);
         crate::syntax::validation::validate_program_with_stats(
             program,
             "routed-materialization",
-            collector.validation_stats.finish(collector.node_count),
+            stats,
         )?;
+        counts.set(Some(stats));
     }
     let node_count = collector.node_count;
     let parents = stateless_parent_summaries(
@@ -1008,7 +1019,7 @@ mod tests {
                     &parsed.program,
                     &manifest,
                     None,
-                    None,
+                    &Cell::default(),
                 )
                 .unwrap();
                 let offset = u32::from_le_bytes(output[24..28].try_into().unwrap()) as usize;
@@ -1049,7 +1060,7 @@ mod tests {
                 &parsed.program,
                 &manifest,
                 None,
-                Some(stats),
+                &Cell::new(Some(stats)),
             )
             .unwrap();
             let indexed = parent || scope;
@@ -1057,6 +1068,47 @@ mod tests {
                 TRACE.take(),
                 vec![(Build::Routed { indexed }, indexed, false)]
             );
+        }
+    }
+
+    #[test]
+    fn repeated_observers_share_counts_across_syntax_scalar_and_indexed_routes() {
+        use crate::semantic::analysis::{Build, TRACE};
+        let bytes = [ROUTE_MANIFEST_MAGIC, 0, 0, 0, 32, 0, 0, 0]
+            .into_iter()
+            .flat_map(u32::to_le_bytes)
+            .collect::<Vec<_>>();
+        for (semantic, program_only) in [(false, true), (false, false), (true, false)] {
+            let allocator = Allocator::default();
+            let source = "var x;var x;function f(y){return x+y+missing}";
+            let parsed = Parser::new(&allocator, source, oxc_span::SourceType::mjs()).parse();
+            let mut manifest = decode_route_manifest(&bytes).unwrap();
+            manifest.needs_semantics = semantic;
+            manifest.program_only = program_only;
+            let cache = Cell::default();
+            let observe = |manifest: &CompiledManifest| {
+                materialize_routed_program(
+                    source,
+                    &allocator,
+                    &parsed.program,
+                    manifest,
+                    None,
+                    &cache,
+                )
+                .unwrap()
+            };
+            observe(&manifest);
+            Stats::count(&parsed.program).assert_accurate(cache.get().unwrap());
+            manifest.program_only = false;
+            manifest.needs_semantics = true;
+            manifest.include_scope = true;
+            TRACE.with_borrow_mut(Vec::clear);
+            let first = observe(&manifest);
+            assert_eq!(
+                TRACE.take(),
+                vec![(Build::Routed { indexed: true }, true, false)]
+            );
+            assert_eq!(&first[..], &observe(&manifest)[..]);
         }
     }
 
@@ -1170,7 +1222,7 @@ mod tests {
                     &parsed.program,
                     &manifest,
                     None,
-                    None,
+                    &Cell::default(),
                 )
                 .unwrap();
                 let parts = crate::engine::collect::materialize_program(

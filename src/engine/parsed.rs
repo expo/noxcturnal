@@ -9,6 +9,7 @@ use napi_derive::napi;
 use oxc_ast::{AstKind, ast::TSEnumMemberName};
 use oxc_ast_visit::{Visit, walk};
 use oxc_ecmascript::IsSimpleParameterList;
+#[cfg(test)]
 use oxc_semantic::Stats;
 use oxc_syntax::scope::{ScopeFlags, ScopeId};
 
@@ -195,11 +196,7 @@ impl NativeParsedSource {
     ) -> Result<Buffer> {
         let manifest = ResolvedManifest::new(manifest)?;
         let parsed = self.parsed.take().ok_or_else(consumed)?;
-        project_routed(
-            &parsed,
-            manifest.compiled(),
-            parsed.borrow_owner().counts.get(),
-        )
+        project_routed(&parsed, manifest.compiled())
     }
 
     /// Borrow the pristine parse for a scalar observer immediately before native work.
@@ -210,11 +207,7 @@ impl NativeParsedSource {
     ) -> Result<Buffer> {
         let manifest = ResolvedManifest::new(manifest)?;
         let parsed = self.parsed.as_ref().ok_or_else(consumed)?;
-        project_routed(
-            parsed,
-            manifest.compiled(),
-            parsed.borrow_owner().counts.get(),
-        )
+        project_routed(parsed, manifest.compiled())
     }
 
     /// A file with no applicable plugins still needs all ordinary early-error checks.
@@ -250,7 +243,6 @@ impl NativeParsedSource {
 fn project_routed(
     parsed: &OwnedProgram,
     manifest: &crate::protocol::manifest::CompiledManifest,
-    stats: Option<Stats>,
 ) -> Result<Buffer> {
     parsed.with_dependent(|owner, parsed| {
         super::routed::materialize_routed_program(
@@ -259,7 +251,7 @@ fn project_routed(
             &parsed.program,
             manifest,
             None,
-            stats,
+            &owner.counts,
         )
     })
 }
