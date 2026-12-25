@@ -26,6 +26,9 @@ pub(super) struct Plan {
     names: FxHashMap<Address, ForOfNames>,
     helper: String,
     shadowed_global: bool,
+    // None proves no later pattern remains. Iterator lowering only moves
+    // patterns, and all introduced names are already in this reservation set.
+    pub(super) pattern_names: Option<FxHashSet<String>>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -37,6 +40,16 @@ struct ForOfNames {
 
 pub(super) fn has_syntax(semantic: &Semantic<'_>) -> bool {
     semantic.nodes().iter().any(|node| is_selected(node.kind()))
+}
+
+fn is_pattern(kind: AstKind<'_>) -> bool {
+    matches!(
+        kind,
+        AstKind::ObjectPattern(_)
+            | AstKind::ArrayPattern(_)
+            | AstKind::ObjectAssignmentTarget(_)
+            | AstKind::ArrayAssignmentTarget(_)
+    )
 }
 
 pub(super) fn is_selected(kind: AstKind<'_>) -> bool {
@@ -81,8 +94,10 @@ pub(super) fn prepare<'a>(
 ) -> Plan {
     let nodes = semantic.nodes();
     let mut depth_buckets = Vec::<Vec<Address>>::new();
+    let mut patterns = false;
     let mut ancestry = Vec::<(NodeId, usize)>::new();
     for (node_id, node) in nodes.iter_enumerated() {
+        patterns |= is_pattern(node.kind());
         let parent = nodes.parent_id(node_id);
         while ancestry.last().is_some_and(|(id, _)| *id != parent) {
             ancestry.pop();
@@ -102,6 +117,7 @@ pub(super) fn prepare<'a>(
         semantic.scoping(),
         super::reserved_names(semantic.scoping()),
         depth_buckets,
+        patterns,
         helper_names,
     )
 }
@@ -116,12 +132,14 @@ pub(super) fn after_parameters<'s>(
 ) -> Plan {
     #[derive(Default)]
     struct Inputs {
+        patterns: bool,
         depth: usize,
         buckets: Vec<Vec<Address>>,
         names: FxHashSet<String>,
     }
     impl<'a> Visit<'a> for Inputs {
         fn enter_node(&mut self, kind: AstKind<'a>) {
+            self.patterns |= is_pattern(kind);
             let name = match kind {
                 AstKind::BindingIdentifier(id) => id.name,
                 AstKind::IdentifierReference(id) => id.name,
@@ -150,13 +168,20 @@ pub(super) fn after_parameters<'s>(
         ..Default::default()
     };
     inputs.visit_program(program);
-    allocate(graph, inputs.names, inputs.buckets, helper_names)
+    allocate(
+        graph,
+        inputs.names,
+        inputs.buckets,
+        inputs.patterns,
+        helper_names,
+    )
 }
 
 fn allocate<'s>(
     graph: &Scoping,
     mut reserved: FxHashSet<String>,
     depth_buckets: Vec<Vec<Address>>,
+    patterns: bool,
     helper_names: impl Iterator<Item = &'s str>,
 ) -> Plan {
     reserved.extend(helper_names.map(str::to_owned));
@@ -187,6 +212,7 @@ fn allocate<'s>(
         names,
         helper,
         shadowed_global,
+        pattern_names: patterns.then_some(reserved),
     }
 }
 

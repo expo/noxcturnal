@@ -1070,12 +1070,20 @@ fn transform_with_function_map(
                 .is_some_and(|policy| {
                     policy.availability("createForOfIteratorHelper") == RuntimeAvailability::Inline
                 });
-        let had_for_of_syntax = if let Some(plan) = for_of_plan.filter(|plan| !plan.is_empty()) {
+        let mut pattern_names = None;
+        let mut patterns_possible = true;
+        let had_for_of_syntax = if let Some(mut plan) = for_of_plan.filter(|plan| !plan.is_empty()) {
             if inline_for_of_helper && plan.shadows_helper_globals() {
                 return Ok(unsupported(
                     "for-of-inline-helper-shadowed-global",
                     [] as [String; 0],
                 ));
+            }
+            patterns_possible = plan.pattern_names.is_some();
+            // Synthetic reservations may include helpers absent from the AST.
+            // Preserve exact suffix allocation by collecting live names then.
+            if structural_custom_helper_requests.is_empty() {
+                pattern_names = plan.pattern_names.take();
             }
             match super::for_of::run(allocator, &mut program, plan, inline_for_of_helper) {
                 Ok((changed, requests)) => {
@@ -1088,7 +1096,7 @@ fn transform_with_function_map(
             false
         };
         let mut refresh = had_parameters_ast_syntax || had_for_of_syntax;
-        let late_patterns = early_destructuring_ast_plan.is_none()
+        let late_patterns = patterns_possible && early_destructuring_ast_plan.is_none()
             && (options.destructuring == Some(true) || focused_object_rest);
         // Type-only bindings and JSX references need Oxc's name classification.
         let live_patterns = late_patterns && !program.source_type.is_typescript()
@@ -1101,11 +1109,11 @@ fn transform_with_function_map(
         }
         let mut destructuring_ast_plan = if live_patterns {
             match super::destructuring::prepare_live(
-                &program, classes_custom_helper_requests.scope_names(),
+                &program, pattern_names, classes_custom_helper_requests.scope_names(),
                 options.helpers_mode.as_deref() == Some("inline"),
                 options.destructuring != Some(true), object_rest_loose, had_for_of_syntax,
             ) {
-                Ok((plan,counts)) => {
+                Ok((plan, counts)) => {
                     analysis.observe(counts);
                     Some(plan)
                 }

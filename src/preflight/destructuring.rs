@@ -332,6 +332,7 @@ pub(super) fn prepare_ast(
 /// facts needed by the planner and verify iterator lowering on the same walk.
 pub(super) fn prepare_live<'s>(
     program: &Program<'_>,
+    names: Option<FxHashSet<String>>,
     helpers: impl Iterator<Item = &'s str>,
     inline: bool,
     only_rest: bool,
@@ -342,7 +343,7 @@ pub(super) fn prepare_live<'s>(
     struct Inputs<'a> {
         candidates: Candidates<'a>,
         parents: Vec<AstKind<'a>>,
-        names: FxHashSet<&'a str>,
+        names: Option<FxHashSet<&'a str>>,
         counts: crate::semantic::analysis::Counts,
         nodes: u32,
         remaining: bool,
@@ -355,10 +356,14 @@ pub(super) fn prepare_live<'s>(
             self.counts.node(kind);
             match kind {
                 AstKind::IdentifierReference(id) => {
-                    self.names.insert(id.name.as_str());
+                    if let Some(names) = &mut self.names {
+                        names.insert(id.name.as_str());
+                    }
                 }
                 AstKind::BindingIdentifier(id) => {
-                    self.names.insert(id.name.as_str());
+                    if let Some(names) = &mut self.names {
+                        names.insert(id.name.as_str());
+                    }
                 }
                 _ => {
                     self.remaining |= super::for_of::is_selected(kind);
@@ -388,6 +393,7 @@ pub(super) fn prepare_live<'s>(
         }
     }
     let mut inputs = Inputs {
+        names: names.is_none().then(FxHashSet::default),
         only_rest,
         loose,
         ..Inputs::default()
@@ -399,12 +405,15 @@ pub(super) fn prepare_live<'s>(
     let plan = allocate(
         inputs.candidates,
         || {
-            inputs
-                .names
-                .into_iter()
-                .map(str::to_owned)
-                .chain(helpers.map(str::to_owned))
-                .collect()
+            names.unwrap_or_else(|| {
+                inputs
+                    .names
+                    .unwrap()
+                    .into_iter()
+                    .map(str::to_owned)
+                    .chain(helpers.map(str::to_owned))
+                    .collect()
+            })
         },
         inline,
         loose,
@@ -1826,6 +1835,7 @@ mod tests {
                     } else {
                         prepare_live(
                             &parsed.program,
+                            None,
                             std::iter::empty(),
                             true,
                             only,
