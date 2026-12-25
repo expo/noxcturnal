@@ -1,4 +1,5 @@
 use super::reserve_generated_name as reserve;
+use crate::syntax::parsed::{is_destructuring, is_sync_for_of};
 
 use oxc_allocator::{Address, GetAddress, GetAllocator};
 use oxc_ast::builder::GetAstBuilder;
@@ -39,37 +40,52 @@ struct ForOfNames {
 }
 
 pub(super) fn has_syntax(semantic: &Semantic<'_>) -> bool {
-    semantic.nodes().iter().any(|node| is_selected(node.kind()))
+    semantic
+        .nodes()
+        .iter()
+        .any(|node| is_sync_for_of(node.kind()))
 }
 
-fn is_pattern(kind: AstKind<'_>) -> bool {
-    matches!(
-        kind,
-        AstKind::ObjectPattern(_)
-            | AstKind::ArrayPattern(_)
-            | AstKind::ObjectAssignmentTarget(_)
-            | AstKind::ArrayAssignmentTarget(_)
-    )
+/// Facts from one revision of the expanded program. The count can outlive
+/// a subsequent pattern rewrite as an estimate. The syntax proof cannot.
+pub(super) struct ExpandedSyntax {
+    pub counts: oxc_semantic::Stats,
+    pub simple_parameters: bool,
+    pub remaining_loops: bool,
 }
 
-pub(super) fn is_selected(kind: AstKind<'_>) -> bool {
-    matches!(kind, AstKind::ForOfStatement(statement) if !statement.r#await)
+pub(super) fn postconditions(program: &Program<'_>) -> ExpandedSyntax {
+    struct NoEvents;
+    impl Visit<'_> for NoEvents {}
+    inspect_expansion(program, &mut NoEvents)
 }
 
-/// Iterator lowering introduces try/catch scopes and can multiply the tree
-/// size. Collect fresh capacity hints during the required postcondition walk.
-pub(super) fn postcondition_counts(program: &Program<'_>) -> Option<oxc_semantic::Stats> {
-    #[derive(Default)]
-    struct Postcondition {
+/// Forward structural events to the pattern planner when it needs targets
+/// from this same tree. The outer visitor owns the complete counted walk.
+pub(super) fn inspect_expansion<'a>(
+    program: &'a Program<'a>,
+    events: &mut impl Visit<'a>,
+) -> ExpandedSyntax {
+    struct Scan<'s, T> {
+        events: &'s mut T,
         counts: crate::semantic::analysis::Counts,
         nodes: u32,
-        remaining: bool,
+        remaining_loops: bool,
+        simple_parameters: bool,
     }
-    impl<'a> Visit<'a> for Postcondition {
+    impl<'a, T: Visit<'a>> Visit<'a> for Scan<'_, T> {
         fn enter_node(&mut self, kind: AstKind<'a>) {
-            self.remaining |= is_selected(kind);
+            use oxc_ecmascript::IsSimpleParameterList;
+            if let AstKind::FormalParameters(params) = kind {
+                self.simple_parameters &= params.is_simple_parameter_list();
+            }
+            self.remaining_loops |= is_sync_for_of(kind);
             self.nodes += 1;
             self.counts.node(kind);
+            self.events.enter_node(kind);
+        }
+        fn leave_node(&mut self, kind: AstKind<'a>) {
+            self.events.leave_node(kind);
         }
         fn enter_scope(
             &mut self,
@@ -83,9 +99,19 @@ pub(super) fn postcondition_counts(program: &Program<'_>) -> Option<oxc_semantic
             oxc_ast_visit::walk::walk_ts_enum_member_name(self, name);
         }
     }
-    let mut check = Postcondition::default();
-    check.visit_program(program);
-    (!check.remaining).then(|| check.counts.finish(check.nodes))
+    let mut scan = Scan {
+        events,
+        counts: Default::default(),
+        nodes: 0,
+        remaining_loops: false,
+        simple_parameters: true,
+    };
+    scan.visit_program(program);
+    ExpandedSyntax {
+        counts: scan.counts.finish(scan.nodes),
+        simple_parameters: scan.simple_parameters,
+        remaining_loops: scan.remaining_loops,
+    }
 }
 
 pub(super) fn prepare<'a>(
@@ -97,13 +123,13 @@ pub(super) fn prepare<'a>(
     let mut patterns = false;
     let mut ancestry = Vec::<(NodeId, usize)>::new();
     for (node_id, node) in nodes.iter_enumerated() {
-        patterns |= is_pattern(node.kind());
+        patterns |= is_destructuring(node.kind());
         let parent = nodes.parent_id(node_id);
         while ancestry.last().is_some_and(|(id, _)| *id != parent) {
             ancestry.pop();
         }
         let depth = ancestry.last().map_or(0, |(_, depth)| *depth);
-        let selected = is_selected(node.kind());
+        let selected = is_sync_for_of(node.kind());
         ancestry.push((node_id, depth + usize::from(selected)));
         if !selected {
             continue;
@@ -139,11 +165,11 @@ pub(super) fn after_parameters<'s>(
     }
     impl<'a> Visit<'a> for Inputs {
         fn enter_node(&mut self, kind: AstKind<'a>) {
-            self.patterns |= is_pattern(kind);
+            self.patterns |= is_destructuring(kind);
             let name = match kind {
                 AstKind::BindingIdentifier(id) => id.name,
                 AstKind::IdentifierReference(id) => id.name,
-                _ if is_selected(kind) => {
+                _ if is_sync_for_of(kind) => {
                     if self.buckets.len() == self.depth {
                         self.buckets.push(Vec::new());
                     }
@@ -158,7 +184,7 @@ pub(super) fn after_parameters<'s>(
             }
         }
         fn leave_node(&mut self, kind: AstKind<'a>) {
-            if is_selected(kind) {
+            if is_sync_for_of(kind) {
                 self.depth -= 1;
             }
         }
@@ -569,6 +595,25 @@ mod tests {
     use oxc_span::SourceType;
 
     #[test]
+    fn expanded_syntax_checks_nested_parameters_and_typed_counts() {
+        for (source, simple) in [
+            ("enum E { A, B } function f(x: E) { return () => x }", true),
+            ("function f(){return (x=1)=>x}", false),
+            ("const f=({x})=>x", false),
+            ("function f(...xs){return xs}", false),
+        ] {
+            let allocator = Allocator::default();
+            let parsed = Parser::new(&allocator, source, SourceType::ts()).parse();
+            assert!(parsed.diagnostics.is_empty());
+            let syntax = postconditions(&parsed.program);
+            assert_eq!(syntax.simple_parameters, simple, "{source}");
+            let exact = oxc_semantic::Stats::count(&parsed.program);
+            exact.assert_accurate(syntax.counts);
+            syntax.counts.assert_accurate(exact);
+        }
+    }
+
+    #[test]
     fn loop_plans_distinguish_shared_source_anchors() {
         struct SharedAnchors;
         impl<'a> VisitMut<'a> for SharedAnchors {
@@ -583,7 +628,7 @@ mod tests {
         let semantic = SemanticBuilder::new()
             .with_build_nodes(true)
             .build(&parsed.program);
-        assert!(postcondition_counts(&parsed.program).is_none());
+        assert!(postconditions(&parsed.program).remaining_loops);
         let plan = prepare(&semantic.semantic, std::iter::empty());
         assert_eq!(plan.names.len(), 3);
         let loops = semantic
@@ -612,7 +657,9 @@ mod tests {
         assert_eq!(plan.names, live.names);
         drop(semantic);
         assert!(run(&allocator, &mut parsed.program, plan, true).unwrap().0);
-        let counts = postcondition_counts(&parsed.program).unwrap();
+        let syntax = postconditions(&parsed.program);
+        assert!(!syntax.remaining_loops);
+        let counts = syntax.counts;
         let exact = oxc_semantic::Stats::count(&parsed.program);
         assert_eq!(
             (

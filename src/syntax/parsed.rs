@@ -1,5 +1,5 @@
 use oxc_allocator::{Allocator, TakeIn};
-use oxc_ast::ast::Program;
+use oxc_ast::{AstKind, ast::Program};
 use oxc_parser::{ParseOptions, Parser};
 use oxc_span::SourceType;
 use self_cell::self_cell;
@@ -12,6 +12,20 @@ pub(crate) struct StructuralSyntax {
     pub(crate) parameters: bool,
     pub(crate) iteration: bool,
     pub(crate) patterns: bool,
+}
+
+pub(crate) fn is_destructuring(kind: AstKind<'_>) -> bool {
+    matches!(
+        kind,
+        AstKind::ObjectPattern(_)
+            | AstKind::ArrayPattern(_)
+            | AstKind::ObjectAssignmentTarget(_)
+            | AstKind::ArrayAssignmentTarget(_)
+    )
+}
+
+pub(crate) fn is_sync_for_of(kind: AstKind<'_>) -> bool {
+    matches!(kind, AstKind::ForOfStatement(statement) if !statement.r#await)
 }
 
 pub(crate) struct ParseOwner {

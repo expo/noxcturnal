@@ -1157,11 +1157,14 @@ fn transform_with_function_map(
         // Type-only bindings and JSX references need Oxc's name classification.
         let live_patterns = late_patterns && !program.source_type.is_typescript()
             && !program.source_type.is_jsx() && !force_semantic_rebuild();
+        let mut simple_parameters = false;
         if had_for_of_syntax && !live_patterns {
-            let Some(counts) = super::for_of::postcondition_counts(&program) else {
+            let syntax = super::for_of::postconditions(&program);
+            if syntax.remaining_loops {
                 return Ok(fatal("for-of-postcondition-failed", [] as [String; 0]));
-            };
-            analysis.observe(counts);
+            }
+            simple_parameters = syntax.simple_parameters;
+            analysis.observe(syntax.counts);
         }
         let mut destructuring_ast_plan = if live_patterns {
             #[cfg(feature = "semantic_trace")]
@@ -1171,8 +1174,9 @@ fn transform_with_function_map(
                 options.helpers_mode.as_deref() == Some("inline"),
                 options.destructuring != Some(true), object_rest_loose, had_for_of_syntax,
             ) {
-                Ok((plan, counts)) => {
-                    analysis.observe(counts);
+                Ok((plan, syntax)) => {
+                    simple_parameters = syntax.simple_parameters;
+                    analysis.observe(syntax.counts);
                     Some(plan)
                 }
                 Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
@@ -1242,7 +1246,7 @@ fn transform_with_function_map(
                 destructuring_custom_helper_requests.prepend(requests);
             }
         }
-        if options.parameters == Some(true) {
+        if options.parameters == Some(true) && (!simple_parameters || had_destructuring_ast_syntax) {
             #[cfg(feature = "semantic_trace")]
             let _operation = crate::semantic::analysis::Timing::start("parameter-postcondition");
             let mut parameters_postcondition = PostconditionDetector {
@@ -2680,12 +2684,8 @@ impl<'a> Visit<'a> for PostconditionDetector {
     }
 
     fn visit_formal_parameters(&mut self, parameters: &FormalParameters<'a>) {
-        if self.check_parameters
-            && (parameters.rest.is_some()
-                || parameters.items.iter().any(|parameter| {
-                    parameter.initializer.is_some() || !parameter.pattern.is_binding_identifier()
-                }))
-        {
+        use oxc_ecmascript::IsSimpleParameterList;
+        if self.check_parameters && !parameters.is_simple_parameter_list() {
             self.parameters = true;
             return;
         }
@@ -3694,6 +3694,47 @@ mod tests {
                 refresh,
                 "{source}"
             );
+        }
+    }
+
+    #[test]
+    fn capture_rounds_follow_nesting_depth_not_sibling_count() {
+        use crate::semantic::analysis::TRACE;
+        for depth in [1, 2, 4, 8] {
+            let names = (0..depth).map(|i| format!("x{i}")).collect::<Vec<_>>();
+            let headers = names
+                .iter()
+                .map(|x| format!("for(let {x} of xs){{"))
+                .collect::<String>();
+            let body = format!(
+                "{headers}save(()=>[{}]);{}",
+                names.join(","),
+                "}".repeat(depth)
+            );
+            for siblings in [1, 4] {
+                let input = (0..siblings)
+                    .map(|i| format!("function f{i}(xs){{{body}}}"))
+                    .collect::<String>();
+                TRACE.with_borrow_mut(Vec::clear);
+                let result = transform(
+                    input,
+                    "input.cjs".into(),
+                    NativePreflightOptions {
+                        block_scoping: Some(true),
+                        for_of: Some(true),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+                assert_eq!(result.status, "complete");
+                let events = TRACE.take();
+                assert_eq!(
+                    events.iter().filter(|e| e.0 == Build::Captures).count(),
+                    depth,
+                    "{siblings} siblings {events:?}"
+                );
+                assert!(events.iter().skip(1).all(|e| !e.2));
+            }
         }
     }
 

@@ -1,6 +1,8 @@
 use std::cell::Cell;
 
-use crate::syntax::parsed::{OwnedProgram, StructuralSyntax, parse_owned};
+use crate::syntax::parsed::{
+    OwnedProgram, StructuralSyntax, is_destructuring, is_sync_for_of, parse_owned,
+};
 use napi::{
     Error, Result, Status,
     bindgen_prelude::{Buffer, Either},
@@ -41,11 +43,8 @@ impl<'a> Visit<'a> for SyntaxFacts {
             AstKind::FormalParameters(params) => {
                 self.structural.parameters |= !params.is_simple_parameter_list();
             }
-            AstKind::ForOfStatement(stmt) => self.structural.iteration |= !stmt.r#await,
-            AstKind::ObjectPattern(_)
-            | AstKind::ArrayPattern(_)
-            | AstKind::ObjectAssignmentTarget(_)
-            | AstKind::ArrayAssignmentTarget(_) => self.structural.patterns = true,
+            _ if is_sync_for_of(kind) => self.structural.iteration = true,
+            _ if is_destructuring(kind) => self.structural.patterns = true,
             AstKind::Function(function) => {
                 self.async_function |= function.r#async;
                 self.generator_function |= function.generator;

@@ -16,7 +16,7 @@ use oxc_ast::{
     },
     builder::AstBuilder,
 };
-use oxc_ast_visit::{Visit, VisitMut, walk, walk_mut};
+use oxc_ast_visit::{Visit, VisitMut, walk_mut};
 #[cfg(test)]
 use oxc_parser::Parser;
 use oxc_semantic::{ScopeId, Scoping, Semantic};
@@ -411,22 +411,17 @@ pub(super) fn prepare_live<'s>(
     only_rest: bool,
     loose: bool,
     check_loops: bool,
-) -> Result<(AstPlan, oxc_semantic::Stats), &'static str> {
+) -> Result<(AstPlan, super::for_of::ExpandedSyntax), &'static str> {
     #[derive(Default)]
     struct Inputs<'a> {
         candidates: Candidates<'a>,
         parents: Vec<AstKind<'a>>,
         names: Option<FxHashSet<&'a str>>,
-        counts: crate::semantic::analysis::Counts,
-        nodes: u32,
-        remaining: bool,
         only_rest: bool,
         loose: bool,
     }
     impl<'a> Visit<'a> for Inputs<'a> {
         fn enter_node(&mut self, kind: AstKind<'a>) {
-            self.nodes += 1;
-            self.counts.node(kind);
             match kind {
                 AstKind::IdentifierReference(id) => {
                     if let Some(names) = &mut self.names {
@@ -439,7 +434,6 @@ pub(super) fn prepare_live<'s>(
                     }
                 }
                 _ => {
-                    self.remaining |= super::for_of::is_selected(kind);
                     self.candidates.consider(
                         kind,
                         self.parents.iter().rev().copied(),
@@ -453,17 +447,6 @@ pub(super) fn prepare_live<'s>(
         fn leave_node(&mut self, _: AstKind<'a>) {
             self.parents.pop();
         }
-        fn enter_scope(
-            &mut self,
-            _: oxc_syntax::scope::ScopeFlags,
-            _: &std::cell::Cell<Option<oxc_semantic::ScopeId>>,
-        ) {
-            self.counts.scope();
-        }
-        fn visit_ts_enum_member_name(&mut self, name: &oxc_ast::ast::TSEnumMemberName<'a>) {
-            self.counts.enum_member();
-            walk::walk_ts_enum_member_name(self, name);
-        }
     }
     let mut inputs = Inputs {
         names: names.is_none().then(FxHashSet::default),
@@ -471,8 +454,8 @@ pub(super) fn prepare_live<'s>(
         loose,
         ..Inputs::default()
     };
-    inputs.visit_program(program);
-    if check_loops && inputs.remaining {
+    let syntax = super::for_of::inspect_expansion(program, &mut inputs);
+    if check_loops && syntax.remaining_loops {
         return Err("for-of-postcondition-failed");
     }
     let plan = allocate(
@@ -492,7 +475,7 @@ pub(super) fn prepare_live<'s>(
         loose,
         None,
     )?;
-    Ok((plan, inputs.counts.finish(inputs.nodes)))
+    Ok((plan, syntax))
 }
 
 fn allocate(
