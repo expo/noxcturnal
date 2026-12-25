@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { bench, describe } from 'vitest';
 import { native } from '../native/binding';
+import { packRouteManifest } from '../protocol/manifest';
 
 const require = createRequire(import.meta.url);
 const bindings: [string, typeof native][] = [['current', native]];
@@ -111,3 +112,44 @@ describe('semantic reuse / selected inactive planners', () => {
     });
   }
 });
+
+for (const selected of [false, true]) {
+  describe(`semantic reuse / retained syntax (selection: ${selected})`, () => {
+    const bytes = packRouteManifest(
+      [
+        {
+          id: 0,
+          pluginId: 0,
+          order: 0,
+          nodeType: 'Identifier',
+          side: 'enter',
+          predicates: {},
+          payloadFields: ['name'],
+        },
+      ],
+      false,
+      false,
+    );
+    let expected: Uint8Array | undefined;
+    for (const [label, binding] of bindings) {
+      const route = new binding.NativeCompiledManifest(bytes);
+      const collect = () => {
+        const parsed = new binding.NativeParsedSource(plain, 'input.cjs');
+        if (selected) parsed.syntaxFacts();
+        const session = parsed.materialize(route, route);
+        try {
+          return session.nextRoutedPacked(route);
+        } finally {
+          session.close();
+        }
+      };
+      const result = collect();
+      if (expected && Buffer.compare(expected, result) !== 0)
+        throw new Error('Retained syntax changed');
+      expected = result;
+      bench(label, () => {
+        collect();
+      });
+    }
+  });
+}

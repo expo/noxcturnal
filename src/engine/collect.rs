@@ -56,7 +56,6 @@ struct SyntaxIndexCollector<'a> {
     member_paths: MemberPathInterner,
     parent_stack: Vec<(u32, u32, AstKind<'a>)>,
     member_writes: MemberWriteStack<'a>,
-    node_count: u32,
     validation_stats: crate::semantic::analysis::Counts,
 }
 
@@ -82,22 +81,19 @@ impl<'a> Visit<'a> for SyntaxIndexCollector<'a> {
     fn enter_node(&mut self, kind: AstKind<'a>) {
         self.validation_stats.node(kind);
         let (member_write, member_root_write) = self.member_writes.enter(kind);
-        let id = self.node_count;
-        self.node_count += 1;
+        let id = self.retained_index.len() as u32;
         kind.set_node_id(NodeId::new(id as usize));
         let protocol_id = ast_kind_protocol_id(kind);
         let parent_id = self.parent_stack.last().map(|(id, _, _)| *id);
         let span = kind.span();
         self.retained_index.collect_enter(id);
-        self.retained_index.collect_node(
-            id,
+        self.retained_index.push_syntax_node(
             protocol_id,
             self.utf16
                 .map_or(span.start, |index| index[span.start as usize]),
             self.utf16
                 .map_or(span.end, |index| index[span.end as usize]),
             parent_id,
-            0,
         );
         if self.retention_capabilities & RETAIN_CHILDREN != 0 {
             self.retained_index.record_child_edge(id, parent_id, || {
@@ -412,22 +408,29 @@ pub(crate) fn materialize_program<'a>(
         || compiled_manifest.is_some_and(|manifest| manifest.needs_comments);
     let retain_scopes = retention_manifest.is_some_and(|manifest| manifest.include_scope)
         || compiled_manifest.is_some_and(|manifest| manifest.include_scope);
+    let make_index = |node_count| {
+        RetainedIndex::with_node_count(
+            node_count,
+            (retention_capabilities & RETAIN_CHILDREN != 0)
+                .then_some(())
+                .and(child_role_masks),
+            retention_capabilities & RETAIN_CONSTANTS != 0,
+            retention_capabilities & (RETAIN_INSPECTION | RETAIN_MODULE_FACTS) != 0
+                || retention_manifest.is_some(),
+        )
+    };
     if !needs_semantics {
         #[cfg(feature = "semantic_trace")]
         let index_time = crate::semantic::analysis::Timing::start("syntax-index");
+        let mut retained_index = make_index(0);
+        if let Some(stats) = semantic_stats {
+            retained_index.reserve_syntax_nodes(stats.nodes as usize);
+        }
         let mut collector = SyntaxIndexCollector {
             source,
             comments: &program.comments,
             utf16: utf16.as_deref().map(|offsets| &**offsets),
-            retained_index: RetainedIndex::with_node_count(
-                0,
-                (retention_capabilities & RETAIN_CHILDREN != 0)
-                    .then_some(())
-                    .and(child_role_masks),
-                retention_capabilities & RETAIN_CONSTANTS != 0,
-                retention_capabilities & (RETAIN_INSPECTION | RETAIN_MODULE_FACTS) != 0
-                    || retention_manifest.is_some(),
-            ),
+            retained_index,
             retention_routes: retention_manifest,
             retention_capabilities,
             retained_string_ids: FxHashMap::default(),
@@ -437,7 +440,6 @@ pub(crate) fn materialize_program<'a>(
                 retention_manifest,
                 retention_capabilities,
             )),
-            node_count: 0,
             validation_stats: Default::default(),
         };
         collector.visit_program(program);
@@ -447,7 +449,9 @@ pub(crate) fn materialize_program<'a>(
         crate::syntax::validation::validate_program_with_stats(
             program,
             "indexed-session",
-            collector.validation_stats.finish(collector.node_count),
+            collector
+                .validation_stats
+                .finish(collector.retained_index.len() as u32),
         )?;
         collector.retained_index.finalize_child_edges();
         collector
@@ -508,15 +512,7 @@ pub(crate) fn materialize_program<'a>(
         nodes: semantic_return.semantic.nodes(),
         scoping: semantic_return.semantic.scoping(),
         utf16: utf16.as_deref().map(|offsets| &**offsets),
-        retained_index: RetainedIndex::with_node_count(
-            semantic_return.semantic.nodes().len(),
-            (retention_capabilities & RETAIN_CHILDREN != 0)
-                .then_some(())
-                .and(child_role_masks),
-            retention_capabilities & RETAIN_CONSTANTS != 0,
-            retention_capabilities & (RETAIN_INSPECTION | RETAIN_MODULE_FACTS) != 0
-                || retention_manifest.is_some(),
-        ),
+        retained_index: make_index(semantic_return.semantic.nodes().len()),
         retention_routes: retention_manifest,
         retention_capabilities,
         retain_scopes,

@@ -559,6 +559,22 @@ impl RetainedIndex {
             .collect()
     }
 
+    /// Counts from a previous traversal are capacity hints. Only live entries
+    /// determine the length and IDs of a syntax-only index.
+    pub(crate) fn reserve_syntax_nodes(&mut self, count: usize) {
+        self.type_ids.reserve_exact(count);
+        self.starts.reserve_exact(count);
+        self.ends.reserve_exact(count);
+        self.parent_ids.reserve_exact(count);
+        self.scope_ids.reserve_exact(count);
+        if let Some(values) = &mut self.constants {
+            values.reserve_exact(count);
+        }
+        if let Some(values) = &mut self.scalar_field_ranges {
+            values.reserve_exact(count);
+        }
+    }
+
     pub(crate) fn reserve_reference_count(&mut self, reference_count: usize) {
         self.reference_links.reserve_exact(reference_count);
     }
@@ -1862,6 +1878,29 @@ impl RetainedIndex {
         self.rename_name_index.take();
         self.declaration_bindings_index.take();
         self.collect_node(node_id, type_id, start, end, parent_id, scope_id);
+    }
+
+    /// Syntax collection assigns dense IDs in traversal order. Semantic
+    /// collection writes existing IDs into an already sized index instead.
+    pub(crate) fn push_syntax_node(
+        &mut self,
+        type_id: u32,
+        start: u32,
+        end: u32,
+        parent_id: Option<u32>,
+    ) {
+        debug_assert!(self.node_type_index.get().is_none());
+        self.type_ids.push(type_id);
+        self.starts.push(start);
+        self.ends.push(end);
+        self.parent_ids.push(parent_id.unwrap_or(ABSENT_ID));
+        self.scope_ids.push(0);
+        if let Some(values) = &mut self.constants {
+            values.push(None);
+        }
+        if let Some(values) = &mut self.scalar_field_ranges {
+            values.push((0, 0));
+        }
     }
 
     /// Initial collection precedes all derived queries; mutation uses `record`.
@@ -3832,6 +3871,23 @@ mod tests {
                 assert_eq!(response.as_ref(), previous);
             }
             previous = Some(response.to_vec());
+        }
+    }
+
+    #[test]
+    fn syntax_capacity_does_not_publish_unused_nodes() {
+        for hint in [0, 1, 128] {
+            let mut index = RetainedIndex::with_node_count(0, None, true, true);
+            index.reserve_syntax_nodes(hint);
+            assert_eq!(index.len(), 0);
+            for id in 0u32..3 {
+                index.push_syntax_node(id + 1, 0, 0, id.checked_sub(1));
+            }
+            assert_eq!(index.len(), 3);
+            assert_eq!(index.parent_ids, [ABSENT_ID, 0, 1]);
+            assert_eq!(index.type_ids, [1, 2, 3]);
+            assert_eq!(index.constants.unwrap().len(), 3);
+            assert_eq!(index.scalar_field_ranges.unwrap().len(), 3);
         }
     }
 

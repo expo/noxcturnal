@@ -96,6 +96,20 @@ test('repeated observations reuse only counts before retention or a native phase
     const observed = new native.NativeParsedSource(input, filename);
     assert.deepEqual(observed.observeRouted(route), expected);
     assert.deepEqual(observed.observeRouted(route), expected);
+    const selected = new native.NativeParsedSource(input, filename);
+    selected.syntaxFacts();
+    const index = selected.materialize(route, route);
+    const unselected = new native.NativeParsedSource(input, filename).materialize(route, route);
+    try {
+      assert.deepEqual(index.nextRoutedPacked(route), unselected.nextRoutedPacked(route));
+      assert.deepEqual(
+        index.nextRoutedPacked(route, undefined, undefined, 0),
+        unselected.nextRoutedPacked(route, undefined, undefined, 0),
+      );
+    } finally {
+      index.close();
+      unselected.close();
+    }
     const raw = manifest();
     const retained = observed.materialize(raw, raw);
     const fresh = new native.NativeParsedSource(input, filename).materialize(raw, raw);
