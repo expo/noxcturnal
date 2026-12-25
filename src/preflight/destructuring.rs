@@ -1613,7 +1613,7 @@ fn plan_assignment_maybe_names(
     }
 }
 
-fn binding_has_object_rest(pattern: &BindingPattern<'_>) -> bool {
+pub(super) fn binding_has_object_rest(pattern: &BindingPattern<'_>) -> bool {
     match pattern {
         BindingPattern::ObjectPattern(pattern) => {
             pattern.rest.is_some()

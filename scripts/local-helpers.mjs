@@ -81,6 +81,15 @@ export const localHelpers = {
   };
 }`,
   },
+  LoopHead: {
+    owner: 'loop lowering',
+    rationale: 'The iterable captures a permanently uninitialized lexical binding',
+    test: 'loop-head TDZ persists in iterable closures and respects shadowing',
+    source: `function _loopHead(name) {
+  function fail() { throw new ReferenceError("Cannot access '" + name + "' before initialization"); }
+  return { get value() { fail(); }, set value(v) { fail(); }, type: fail, del: function () { return false; } };
+}`,
+  },
   ParameterValue: {
     owner: 'parameter lowering',
     rationale: 'Check a fresh per-binding marker until the parameter initializes',

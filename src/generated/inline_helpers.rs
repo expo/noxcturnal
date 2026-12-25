@@ -13,6 +13,7 @@ pub(crate) enum CustomHelper {
     IteratorResult,
     LegacyDecorate,
     LegacyDecorateParam,
+    LoopHead,
     ParameterValue,
     RestArgs,
     FinishConstructor,
@@ -32,6 +33,7 @@ pub(crate) const LOCAL_HELPERS: &[CustomHelper] = &[
     CustomHelper::IteratorResult,
     CustomHelper::LegacyDecorate,
     CustomHelper::LegacyDecorateParam,
+    CustomHelper::LoopHead,
     CustomHelper::ParameterValue,
     CustomHelper::RestArgs,
     CustomHelper::FinishConstructor,
@@ -154,6 +156,34 @@ pub(crate) const fn custom_helper_spec(helper: CustomHelper) -> CustomHelperSpec
 }
 "#,
             globals: &[],
+        },
+        CustomHelper::LoopHead => CustomHelperSpec {
+            name: "_loopHead",
+            owner: "loop lowering",
+            rationale: "The iterable captures a permanently uninitialized lexical binding",
+            behavioral_tests: &[
+                "loop-head TDZ persists in iterable closures and respects shadowing",
+            ],
+            compact: r#"function _loopHead(n){function e(){throw new ReferenceError("Cannot access '"+n+"' before initialization")}return{get value(){e()},set value(t){e()},type:e,del:function(){return!1}}}"#,
+            pretty: r#"function _loopHead(name) {
+	function fail() {
+		throw new ReferenceError("Cannot access '" + name + "' before initialization");
+	}
+	return {
+		get value() {
+			fail();
+		},
+		set value(v) {
+			fail();
+		},
+		type: fail,
+		del: function() {
+			return false;
+		}
+	};
+}
+"#,
+            globals: &["ReferenceError"],
         },
         CustomHelper::ParameterValue => CustomHelperSpec {
             name: "_parameterValue",

@@ -398,7 +398,7 @@ const additionalComplianceCases: {
       } catch (error) { globalThis.result = error.name; }
     `,
     expected: 'ReferenceError',
-    knownFailure: true,
+    knownFailure: false,
   },
   {
     name: 'using in function bodies preserves function parameter arguments aliasing',

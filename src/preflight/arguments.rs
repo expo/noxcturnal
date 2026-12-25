@@ -464,6 +464,7 @@ impl<'a> VisitMut<'a> for Capture<'a> {
         let cell: &'a str = self.allocator.alloc_str(&name);
         let mut rewriter = References {
             ast: AstBuilder::new(self.allocator),
+            loop_helper: None,
             lookup: |id: NodeId| references.contains(&id).then_some(cell),
             writes: false,
             deletes: false,
@@ -569,6 +570,136 @@ pub(super) fn name_value<'a>(
     *value = Expression::new_computed_member_expression(span, object, key, false, ast);
 }
 
+// ForIn/OfHeadEvaluation creates a separate, never initialized environment.
+// Identify references before any pass moves the declaration into the body.
+// An accessor preserves GetValue/PutValue timing even for deferred writes.
+#[derive(Default)]
+pub(super) struct LoopHeads {
+    references: FxHashMap<NodeId, String>,
+    helper: String,
+}
+
+impl LoopHeads {
+    pub(super) fn prepare<'s>(
+        semantic: &Semantic<'_>,
+        options: &NativePreflightOptions,
+        helpers: impl Iterator<Item = &'s str>,
+    ) -> Option<Self> {
+        let mut plan = Self::default();
+        // Each for-in/of owns a scope. Skip empty scopes and avoid a
+        // second scan of the full AST on files without lexical loop heads.
+        let scoping = semantic.scoping();
+        for (scope, bindings) in scoping.iter_bindings() {
+            if bindings.is_empty() {
+                continue;
+            }
+            let (left, right, lower_loop) = match semantic.nodes().kind(scoping.get_node_id(scope))
+            {
+                AstKind::ForOfStatement(stmt) => (
+                    &stmt.left,
+                    &stmt.right,
+                    if stmt.r#await {
+                        options.async_generator_functions == Some(true)
+                    } else {
+                        options.for_of == Some(true)
+                    },
+                ),
+                AstKind::ForInStatement(stmt) => (&stmt.left, &stmt.right, false),
+                _ => continue,
+            };
+            let ForStatementLeft::VariableDeclaration(decl) = left else {
+                continue;
+            };
+            // In `for (let x of xs)` there is no reason to walk references
+            // in the body when the bare iterable resolves outside the head.
+            if let Expression::Identifier(id) = right
+                && !bindings.contains_key(&id.name)
+            {
+                continue;
+            }
+            if lower_loop
+                || options.block_scoping == Some(true)
+                || (options.explicit_resource_management == Some(true) && decl.kind.is_using())
+                || decl.declarations.iter().any(|item| {
+                    (options.destructuring == Some(true)
+                        && !matches!(item.id, BindingPattern::BindingIdentifier(_)))
+                        || (options.object_rest_spread == Some(true)
+                            && super::destructuring::binding_has_object_rest(&item.id))
+                })
+            {
+                plan.collect(semantic, decl, right);
+            }
+        }
+        if plan.references.is_empty() {
+            return None;
+        }
+        let mut reserved = super::reserved_names(semantic.scoping());
+        reserved.extend(helpers.map(str::to_owned));
+        plan.reserve(&mut reserved);
+        Some(plan)
+    }
+
+    fn collect(
+        &mut self,
+        semantic: &Semantic<'_>,
+        decl: &VariableDeclaration<'_>,
+        right: &Expression<'_>,
+    ) {
+        if decl.kind == VariableDeclarationKind::Var {
+            return;
+        }
+        let nodes = semantic.nodes();
+        let owner = nodes.parent_id(decl.node_id.get());
+        oxc_ecmascript::BoundNames::bound_names(decl, &mut |binding| {
+            let Some(symbol) = binding.symbol_id.get() else {
+                return;
+            };
+            for reference in semantic.scoping().get_resolved_references(symbol) {
+                let id = reference.node_id();
+                if id == right.node_id()
+                    || nodes
+                        .ancestor_ids(id)
+                        .take_while(|&parent| parent != owner)
+                        .any(|parent| parent == right.node_id())
+                {
+                    self.references.insert(id, binding.name.to_string());
+                }
+            }
+        });
+    }
+
+    fn reserve(&mut self, reserved: &mut FxHashSet<String>) {
+        if !self.references.is_empty() {
+            self.helper = super::reserve_generated_name("_loopHead", reserved);
+        }
+    }
+
+    pub(super) fn apply<'a>(
+        &self,
+        allocator: &'a Allocator,
+        program: &mut Program<'a>,
+        requests: &mut CustomHelperRequests,
+    ) {
+        if self.references.is_empty() {
+            return;
+        }
+        requests.materialize_custom(super::helpers::CustomHelper::LoopHead, &self.helper);
+        References {
+            ast: AstBuilder::new(allocator),
+            loop_helper: Some(allocator.alloc_str(&self.helper)),
+            lookup: |id: NodeId| {
+                self.references
+                    .get(&id)
+                    .map(|name| allocator.alloc_str(name) as &str)
+            },
+            writes: false,
+            deletes: false,
+            types: false,
+        }
+        .visit_program(program);
+    }
+}
+
 /// Route assignment, update and destructuring targets through a setter, keeping
 /// the original target evaluation order and shorthand property keys.
 pub(super) fn redirect_parameter_writes<'a>(
@@ -578,6 +709,7 @@ pub(super) fn redirect_parameter_writes<'a>(
 ) {
     References {
         ast: AstBuilder::new(allocator),
+        loop_helper: None,
         lookup: |id: NodeId| writes.get(&id).copied(),
         writes: false,
         deletes: false,
@@ -589,15 +721,30 @@ pub(super) fn redirect_parameter_writes<'a>(
 struct References<'a, F> {
     ast: AstBuilder<'a>,
     lookup: F,
+    loop_helper: Option<&'a str>,
     writes: bool,
     deletes: bool,
     types: bool,
 }
 impl<'a, F: Fn(NodeId) -> Option<&'a str>> References<'a, F> {
     fn member(&self, span: Span, cell: &'a str, property: &str) -> MemberExpression<'a> {
+        let object = if let Some(helper) = self.loop_helper {
+            Expression::new_call_expression(
+                span,
+                Expression::new_identifier(span, helper, &self.ast),
+                None::<oxc_allocator::Box<'a, TSTypeParameterInstantiation<'a>>>,
+                [Argument::from(Expression::new_string_literal(
+                    span, cell, None, &self.ast,
+                ))],
+                false,
+                &self.ast,
+            )
+        } else {
+            Expression::new_identifier(span, cell, &self.ast)
+        };
         MemberExpression::new_static_member_expression(
             span,
-            Expression::new_identifier(span, cell, &self.ast),
+            object,
             IdentifierName::new(span, self.ast.allocator().alloc_str(property), &self.ast),
             false,
             &self.ast,

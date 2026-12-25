@@ -1183,7 +1183,7 @@ const additionalComplianceCases: {
     `,
     plan: { transforms: { forOf: true } },
     expected: 'ReferenceError',
-    knownFailure: true,
+    knownFailure: false,
   },
 
   {
@@ -2506,4 +2506,95 @@ test('guarded writes in one signature use their own binding and keep RHS evaluat
     [3, [3, 4], 4, 4, 6, 8],
     'RangeError',
   ]);
+});
+
+test.each([
+  { blockScoping: true },
+  { forOf: true },
+  { blockScoping: true, forOf: true, destructuring: true },
+])('loop-head TDZ persists in iterable closures and respects shadowing (%j)', transforms => {
+  const { result } = execute(
+    `
+      const x = [42], log = [];
+      function check(fn) {try { log.push(fn()); } catch(e) { log.push(e.name); }}
+      check(() => {for(let x of x) {}});
+      let read, write, update, shadow;
+      outer: for (const [x, {y}] of (
+        read = () => ({x, y}),
+        write = () => y = log.push("rhs"),
+        update = () => x += log.push("skipped"),
+        shadow = (x = 3) => x,
+        [[1,{y:2}]]
+      )) {log.push(x,y);continue outer;}
+      check(read);check(write);check(update);check(shadow);
+      check(() => {for(const x of typeof x) {}});
+      for (var z of (z = [4])) log.push(z);
+      globalThis.result = log;
+    `,
+    { transforms },
+  );
+  expect(result).toEqual([
+    'ReferenceError',
+    1,
+    2,
+    'ReferenceError',
+    'rhs',
+    'ReferenceError',
+    'ReferenceError',
+    3,
+    'ReferenceError',
+    4,
+  ]);
+});
+test('for-in and for-await preserve the loop-head TDZ after block scoping', async () => {
+  const { result } = execute(
+    `
+    globalThis.result = (async () => {
+      let key = {}, values = [], read;
+      const log = [];
+      try { for (let key in key) {} } catch (e) {log.push(e.name);}
+      for await (const values of (read = () => values, [42])) log.push(values);
+      try { read(); } catch(e) {log.push(e.name);}
+      return log;
+    })();
+  `,
+    { transforms: { blockScoping: true } },
+  );
+  await expect(result).resolves.toEqual(['ReferenceError', 42, 'ReferenceError']);
+});
+
+test.each([{ destructuring: true }, { objectRestSpread: { loose: true, useBuiltIns: true } }])(
+  'moving a destructured loop head preserves its iterable TDZ (%j)',
+  transforms => {
+    const { result } = execute(
+      `
+      const _loopHead = 1, x = [{x: 42}];
+      let read;
+      for (const {x, ...rest} of (read = () => x, [{x: 7}])) {
+        globalThis.result = [x, _loopHead];
+      }
+      try { read(); } catch (error) { globalThis.result.push(error.name); }
+    `,
+      { transforms },
+    );
+    expect(result).toEqual([7, 1, 'ReferenceError']);
+  },
+);
+
+test.each([
+  ['using', 'for (using x of', { explicitResourceManagement: true }],
+  ['async iteration', 'for await (let x of', { asyncGeneratorFunctions: true }],
+] as const)('iterable closures keep the TDZ through %s lowering', async (_, head, transforms) => {
+  const { result } = execute(
+    `
+    globalThis.result = (async function () {
+      const x = 42;
+      let read;
+      ${head} (read = () => x, [null])) {}
+      return read();
+    })();
+  `,
+    { transforms },
+  );
+  await expect(result).rejects.toMatchObject({ name: 'ReferenceError' });
 });

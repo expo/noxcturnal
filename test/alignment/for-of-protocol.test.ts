@@ -167,14 +167,14 @@ describe('for of baseline settlement', () => {
       expect(actual).toEqual(expected));
   });
 
-  test('loop-head TDZ is an adopted shared placement limitation', () => {
+  test('loop-head TDZ follows native JavaScript where Babel accepts the iterable', () => {
     const source = `let values=[1];try{for(let values of values){}globalThis.result='accepted';}catch(error){globalThis.result=error.name;}`;
     expect(observe(source)).toBe('ReferenceError');
     expect(observe(reference(source))).toBe('accepted');
     const code = compile(source, { transforms: { forOf: true } });
     expect(code).not.toMatch(/for\s*\([^)]*\bof\b/);
     expect(code).not.toContain('@babel/runtime');
-    expect(observe(code)).toBe('accepted');
+    expect(observe(code)).toBe('ReferenceError');
   });
 
   test('primitive step with inherited done retains shared validation limitation', () => {
