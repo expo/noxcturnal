@@ -121,7 +121,7 @@ test('record only predicted repeated projections and replay only completed deliv
       original(batch, handlers, onEvent);
     });
   try {
-    const run = (count: number, size = 32, withApply = false) => {
+    const run = (count: number, size = 32, withApply = false, scope = false) => {
       modes.length = 0;
       const phases = Array.from({ length: count }, (_, i) => ({
         name: 'read' + i,
@@ -129,7 +129,7 @@ test('record only predicted repeated projections and replay only completed deliv
           defineNativePlugin({
             name: 'p' + i,
             ...(withApply ? { apply() {} } : {}),
-            visitors: [defineVisitor('Identifier', { fields: ['name'] }, () => {})],
+            visitors: [defineVisitor('Identifier', { fields: ['name'], scope }, () => {})],
           }),
         ],
       }));
@@ -140,6 +140,7 @@ test('record only predicted repeated projections and replay only completed deliv
     expect(run(3)).toEqual(['record', 'replay', 'replay']);
     expect(run(2, 31)).toEqual(['packed', 'packed']);
     expect(run(2, 32, true)).toEqual(['packed', 'packed']);
+    expect(run(3, 40, false, true)).toEqual(['packed', 'packed', 'packed']);
     expect(run(2, 8193)).toEqual(['packed', 'packed']);
   } finally {
     spy.mockRestore();

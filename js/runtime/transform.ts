@@ -760,7 +760,10 @@ export function transform(
         // A repeated projection needs no field merges even when its tape is
         // cheaper to decode again or too large to retain as JS objects.
         batch.staticProjection = true;
+        // Scope and inspection consumers already retain the projected
+        // nodes. Stream the shared tape instead of keeping a second copy.
         batch.recordReplay =
+          !retainedNeedsEvents &&
           batch.nodeRecordCount >= 32 &&
           batch.nodeRecordCount <= 8192 &&
           batch.recordBytes <= 512 * 1024;
