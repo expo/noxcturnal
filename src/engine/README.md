@@ -8,6 +8,8 @@ Native phases run through [preflight](../preflight/README.md); visitor changes g
 
 A session retains the facts requested by the phase's visitor contracts. It supports queries and later traversals without requiring a separate native call to discover each node's context. Collection must remain opt-in.
 
+A successful observation can leave allocation counts on the immutable parse owner. Subsequent observations, retained materialization and compatible native handoffs use those counts while building their own bindings. Syntax selection also records lexical declarations, non-simple parameters, synchronous iteration and patterns. Only the exact compatible parse can use those facts to skip inactive planners. Direct parses and incompatible handoffs use ordinary planning.
+
 Initial collection completes before derived query indexes are built. Collectors
 write node facts and traversal records directly, without invalidating empty
 query caches for every node.
