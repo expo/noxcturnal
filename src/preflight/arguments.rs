@@ -938,6 +938,7 @@ impl<'a> VisitMut<'a> for Capture<'a> {
         let mut rewriter = References {
             ast: AstBuilder::new(self.allocator),
             loop_helper: None,
+            jsx_cells: None,
             lookup: |id: NodeId| references.contains(&id).then_some(cell),
             writes: false,
             deletes: false,
@@ -1048,6 +1049,7 @@ pub(super) fn name_value<'a>(
 // An accessor preserves GetValue/PutValue timing even for deferred writes.
 #[derive(Default)]
 pub(super) struct LoopHeads {
+    jsx_cells: std::collections::BTreeMap<String, String>,
     references: FxHashMap<NodeId, String>,
     helper: String,
 }
@@ -1153,6 +1155,14 @@ impl LoopHeads {
                         .take_while(|&parent| parent != owner)
                         .any(|parent| parent == right.node_id())
                 {
+                    if matches!(
+                        nodes.parent_kind(id),
+                        AstKind::JSXOpeningElement(_)
+                            | AstKind::JSXClosingElement(_)
+                            | AstKind::JSXMemberExpression(_)
+                    ) {
+                        self.jsx_cells.entry(binding.name.to_string()).or_default();
+                    }
                     self.references.insert(id, binding.name.to_string());
                 }
             }
@@ -1162,6 +1172,9 @@ impl LoopHeads {
     fn reserve(&mut self, reserved: &mut FxHashSet<String>) {
         if !self.references.is_empty() {
             self.helper = super::reserve_generated_name("_loopHead", reserved);
+            for cell in self.jsx_cells.values_mut() {
+                *cell = super::reserve_generated_name("_loopTag", reserved);
+            }
         }
     }
 
@@ -1175,9 +1188,10 @@ impl LoopHeads {
             return;
         }
         requests.materialize_custom(super::helpers::CustomHelper::LoopHead, &self.helper);
-        References {
+        let mut rewriter = References {
             ast: AstBuilder::new(allocator),
             loop_helper: Some(allocator.alloc_str(&self.helper)),
+            jsx_cells: Some(&self.jsx_cells),
             lookup: |id: NodeId| {
                 self.references
                     .get(&id)
@@ -1186,8 +1200,34 @@ impl LoopHeads {
             writes: false,
             deletes: false,
             types: false,
+        };
+        rewriter.visit_program(program);
+        // JSX tag names accept member access but not calls. Share a cell
+        // per spelling and defer its throwing getter until the tag is read.
+        if !self.jsx_cells.is_empty() {
+            let ast = AstBuilder::new(allocator);
+            let span = Span::default();
+            let cells = self.jsx_cells.iter().map(|(name, cell)| {
+                VariableDeclarator::new(
+                    span,
+                    BindingPattern::new_binding_identifier(span, allocator.alloc_str(cell), &ast),
+                    None::<oxc_allocator::Box<'a, TSTypeAnnotation<'a>>>,
+                    Some(rewriter.cell(span, allocator.alloc_str(name))),
+                    false,
+                    &ast,
+                )
+            });
+            program.body.insert(
+                0,
+                Statement::new_variable_declaration(
+                    span,
+                    VariableDeclarationKind::Var,
+                    oxc_allocator::Vec::from_iter_in(cells, &ast),
+                    false,
+                    &ast,
+                ),
+            );
         }
-        .visit_program(program);
     }
 }
 
@@ -1201,6 +1241,7 @@ pub(super) fn redirect_parameter_writes<'a>(
     References {
         ast: AstBuilder::new(allocator),
         loop_helper: None,
+        jsx_cells: None,
         lookup: |id: NodeId| writes.get(&id).copied(),
         writes: false,
         deletes: false,
@@ -1209,7 +1250,8 @@ pub(super) fn redirect_parameter_writes<'a>(
     .visit_formal_parameters(params);
 }
 
-struct References<'a, F> {
+struct References<'a, 'p, F> {
+    jsx_cells: Option<&'p std::collections::BTreeMap<String, String>>,
     ast: AstBuilder<'a>,
     lookup: F,
     loop_helper: Option<&'a str>,
@@ -1217,9 +1259,9 @@ struct References<'a, F> {
     deletes: bool,
     types: bool,
 }
-impl<'a, F: Fn(NodeId) -> Option<&'a str>> References<'a, F> {
-    fn member(&self, span: Span, cell: &'a str, property: &str) -> MemberExpression<'a> {
-        let object = if let Some(helper) = self.loop_helper {
+impl<'a, F: Fn(NodeId) -> Option<&'a str>> References<'a, '_, F> {
+    fn cell(&self, span: Span, cell: &'a str) -> Expression<'a> {
+        if let Some(helper) = self.loop_helper {
             Expression::new_call_expression(
                 span,
                 Expression::new_identifier(span, helper, &self.ast),
@@ -1232,10 +1274,32 @@ impl<'a, F: Fn(NodeId) -> Option<&'a str>> References<'a, F> {
             )
         } else {
             Expression::new_identifier(span, cell, &self.ast)
-        };
+        }
+    }
+
+    fn jsx_member(
+        &self,
+        id: &IdentifierReference<'a>,
+    ) -> Option<oxc_allocator::Box<'a, JSXMemberExpression<'a>>> {
+        let cells = self.jsx_cells?;
+        let cell = cells.get((self.lookup)(id.node_id.get())?)?;
+        let object = JSXMemberExpressionObject::new_identifier_reference(
+            id.span,
+            self.ast.allocator().alloc_str(cell),
+            &self.ast,
+        );
+        Some(JSXMemberExpression::boxed(
+            id.span,
+            object,
+            JSXIdentifier::new(id.span, "value", &self.ast),
+            &self.ast,
+        ))
+    }
+
+    fn member(&self, span: Span, cell: &'a str, property: &str) -> MemberExpression<'a> {
         MemberExpression::new_static_member_expression(
             span,
-            object,
+            self.cell(span, cell),
             IdentifierName::new(span, self.ast.allocator().alloc_str(property), &self.ast),
             false,
             &self.ast,
@@ -1273,7 +1337,27 @@ impl<'a, F: Fn(NodeId) -> Option<&'a str>> References<'a, F> {
         Expression::from(self.member(span, cell, "value"))
     }
 }
-impl<'a, F: Fn(NodeId) -> Option<&'a str>> VisitMut<'a> for References<'a, F> {
+impl<'a, F: Fn(NodeId) -> Option<&'a str>> VisitMut<'a> for References<'a, '_, F> {
+    fn visit_jsx_element_name(&mut self, name: &mut JSXElementName<'a>) {
+        if let JSXElementName::IdentifierReference(id) = name
+            && let Some(member) = self.jsx_member(id)
+        {
+            *name = JSXElementName::MemberExpression(member);
+            return;
+        }
+        walk_mut::walk_jsx_element_name(self, name);
+    }
+
+    fn visit_jsx_member_expression_object(&mut self, object: &mut JSXMemberExpressionObject<'a>) {
+        if let JSXMemberExpressionObject::IdentifierReference(id) = object
+            && let Some(member) = self.jsx_member(id)
+        {
+            *object = JSXMemberExpressionObject::MemberExpression(member);
+            return;
+        }
+        walk_mut::walk_jsx_member_expression_object(self, object);
+    }
+
     fn visit_expression(&mut self, expression: &mut Expression<'a>) {
         if let Some(cell) = self.selected(expression) {
             *expression = self.value(expression.span(), cell);

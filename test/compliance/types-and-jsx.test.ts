@@ -370,3 +370,48 @@ test('unary string enum initializers retain JavaScript numeric coercion', () => 
   );
   expect(output.result).toEqual([0, -2, -2]);
 });
+
+test.each([false, true])('JSX tags keep the iterable TDZ (preserve JSX first: %s)', split => {
+  const source = `
+    const X = {UI: {Item: 'outer'}}, log = [];
+    let direct, member, shadow, body;
+    for (let X of (
+      direct = () => <X prop={log.push('prop')}>text</X>,
+      member = () => <div><X.UI.Item /></div>,
+      shadow = X => <X/>,
+      ['body']
+    )) body = <X/>;
+    for (const read of [direct, member]) {
+      try { read(); } catch (error) { log.push(error.name); }
+    }
+    globalThis.result = [body, shadow('local'), ...log];
+  `;
+  const transforms = { forOf: true, blockScoping: true };
+  const input = split ? compile(source, { jsx: 'preserve', transforms }, 'input.jsx') : source;
+  const { result } = execute(
+    input,
+    { jsx: 'classic', transforms: split ? {} : transforms },
+    { React: { createElement: (type: unknown) => type } },
+    'input.jsx',
+  );
+  expect(result).toEqual(['body', 'local', 'ReferenceError', 'ReferenceError']);
+});
+
+test('automatic JSX guards component roots while keeping intrinsic tags and user bindings', () => {
+  const { result } = execute(
+    `
+    const _loopTag = 'user', ui = {Item: 'outer'}, Button = 'outer';
+    let read;
+    for (const [ui, Button] of (read = flag => flag ? <ui.Item/> : <Button/>, [[]])) {}
+    const log = [_loopTag, <ui/>];
+    for (const flag of [true, false]) {
+      try { log.push(read(flag)); } catch (error) { log.push(error.name); }
+    }
+    globalThis.result = log;
+  `,
+    { jsx: 'automatic', transforms: { blockScoping: true } },
+    { require: () => ({ jsx: (tag: unknown) => tag }) },
+    'input.jsx',
+  );
+  expect(result).toEqual(['user', 'ui', 'ReferenceError', 'ReferenceError']);
+});
