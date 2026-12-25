@@ -404,6 +404,12 @@ impl Scoping {
         self.symbol_table.symbol_flags_mut(symbol_id)
     }
 
+    /// Whether any symbol has multiple declarations in this snapshot.
+    #[inline]
+    pub fn has_symbol_redeclarations(&self) -> bool {
+        !self.cell.borrow_dependent().symbol_redeclarations.is_empty()
+    }
+
     #[inline]
     /// Get all redeclarations associated with a symbol.
     pub fn symbol_redeclarations(&self, symbol_id: SymbolId) -> &[Redeclaration] {

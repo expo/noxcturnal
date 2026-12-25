@@ -135,7 +135,14 @@ export function assertNativePhaseCompleted(
   }
 }
 
+// An index retained solely to project later scalar routes does not need a
+// second JS graph of delivered nodes. Include every consumer of this session.
+function needsEventCache(phase: PreparedPhase): boolean {
+  return phase.requiresIndexBase || phase.includeParent || phase.includeScope;
+}
+
 interface RetainedPlan {
+  cacheEvents: boolean;
   futureSubscriptions: ReadonlySet<string>;
   retentionManifest: Buffer;
 }
@@ -190,15 +197,18 @@ function buildRetainedPlan(
   const retainedRoutes: CompiledRouteTemplate[] = [...prepared.compiledRoutes];
   let futureRetentionCapabilities = 0;
   let retainScope = prepared.includeScope;
+  let cacheEvents = needsEventCache(prepared);
   accumulateRetention(facts, prepared.activePlugins, prepared.plans);
   for (const future of lookahead) {
     for (const subscription of future.subscriptions) futureSubscriptions.add(subscription);
     retainedRoutes.push(...future.compiledRoutes);
     futureRetentionCapabilities |= future.retentionCapabilities;
     retainScope ||= future.includeScope;
+    cacheEvents ||= needsEventCache(future);
     accumulateRetention(facts, future.activePlugins, future.plans);
   }
   return {
+    cacheEvents,
     futureSubscriptions,
     retentionManifest: shareManifest(
       packRouteManifest(
@@ -437,6 +447,7 @@ export function transform(
   let openSession: NativeTransformSession | null = null;
   let reusableSession: NativeTransformSession | null = null;
   let retainedThroughPhase = -1;
+  let retainedNeedsEvents = true;
   const usesSyntax = pipeline.phases.some(phase =>
     phase.plugins?.some(plugin => plugin.contract?.syntax != null),
   );
@@ -625,6 +636,7 @@ export function transform(
       const retainedSession = reusableSession;
       let futureSubscriptions: ReadonlySet<string>;
       let retentionManifest: Buffer;
+      let repeatProjection = false;
       if (retainedSession == null) {
         const lookahead: PreparedPhase[] = [];
         let chain = retainedChains(prepared);
@@ -643,12 +655,13 @@ export function transform(
           if (retainedRouteCount + futurePrepared.compiledRoutes.length > MAX_COMPILED_ROUTES)
             break;
           retainedRouteCount += futurePrepared.compiledRoutes.length;
+          if (!lookahead.length) repeatProjection = manifest.equals(futurePrepared.manifest);
           lookahead.push(futurePrepared);
           chain = retainedChains(futurePrepared, chain);
           retainedThroughPhase = futureIndex;
         }
         const retained = (chain.plan ??= buildRetainedPlan(prepared, lookahead));
-        ({ futureSubscriptions, retentionManifest } = retained);
+        ({ futureSubscriptions, retentionManifest, cacheEvents: retainedNeedsEvents } = retained);
       } else {
         // The retained session was opened with the capabilities through retainedThroughPhase.
         // Later phases reuse that native index and do not rebuild progressively
@@ -733,6 +746,32 @@ export function transform(
         }
         reusableRoutedBatch = null;
       }
+      // Only identical, static routes may reuse a decoded projection. Each
+      // delivery gets a fresh node view. Never retain paths or callbacks.
+      if (
+        (repeatProjection || batch.staticProjection) &&
+        !batch.includeParent &&
+        !batch.includeComments &&
+        !batch.includeTraversal &&
+        !prepared.childPrefetch &&
+        dispatchRoutes.every(r => r.fast) &&
+        activePlugins.every(p => !p.pre && !p.post && !p.analyze && !p.apply)
+      ) {
+        // A repeated projection needs no field merges even when its tape is
+        // cheaper to decode again or too large to retain as JS objects.
+        batch.staticProjection = true;
+        // Scope and inspection consumers already retain the projected
+        // nodes. Stream the shared tape instead of keeping a second copy.
+        batch.recordReplay =
+          !retainedNeedsEvents &&
+          batch.nodeRecordCount >= 32 &&
+          batch.nodeRecordCount <= 8192 &&
+          batch.recordBytes <= 512 * 1024;
+      } else if (batch.staticProjection) {
+        batch.staticProjection = false;
+        batch.replay = undefined;
+        batch.recordReplay = false;
+      }
       if (batch.includeParent) session.seedSummaries(batch.parentSummaries);
       const dispatch = createDispatcher(
         session,
@@ -745,7 +784,7 @@ export function transform(
         edits,
         metadata,
         diagnostics,
-        requiresIndex || includeParent || includeScope,
+        requiresIndex && (!batch.staticProjection || retainedNeedsEvents),
         compiledRoutes,
         dispatchRoutes,
         intents,
@@ -843,6 +882,9 @@ export function transform(
       // The rendered source stays resident; a following native phase reads it
       // without a crossing, and a following visitor phase materializes it lazily.
       if (!codeChanged) {
+        batch.staticProjection = false;
+        batch.replay = undefined;
+        batch.recordReplay = false;
         if (canReuseForNextPhase) {
           reusableSession = session;
           reusableRoutedBatch = { manifest, batch };

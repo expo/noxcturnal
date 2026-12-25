@@ -49,7 +49,10 @@ import type { NativeTransformSession } from './session';
 export class Bailout extends Error {}
 
 export interface DispatchServices {
-  compileNestedVisitor(visitor: readonly DefinedVisitor<any>[]): CompiledNestedRoutes;
+  compileNestedVisitor(
+    visitor: readonly DefinedVisitor<any>[],
+    owner: object,
+  ): CompiledNestedRoutes;
   nestedManifest(
     plugin: NativePlugin<any, any>,
     plan: Pick<PreparedPluginPlan, 'fields'> | undefined,
@@ -467,7 +470,7 @@ export function createDispatcher(
       },
       revisitProgram: (visitors: readonly DefinedVisitor<any>[], state?: unknown) => {
         assertDeclaredControl(plugin, plans.get(plugin), 'dynamic-subscriptions');
-        const compiled = services.compileNestedVisitor(visitors);
+        const compiled = services.compileNestedVisitor(visitors, plugin);
         replayCustomRouted(
           session.nextRoutedPacked(services.nestedManifest(plugin, plans.get(plugin), compiled)),
           visitors,
@@ -565,7 +568,7 @@ export function createDispatcher(
     if (activeTraversals.has(key)) throw new Error(`recursive traversal of node ${target.id}`);
     activeTraversals.add(key);
     try {
-      const compiled = services.compileNestedVisitor(nested);
+      const compiled = services.compileNestedVisitor(nested, plugin);
       replayCustomRouted(
         session.nextRoutedPacked(services.nestedManifest(plugin, plans.get(plugin), compiled), {
           id: target.id,
@@ -643,7 +646,7 @@ export function createDispatcher(
     context: PluginContext,
     ownerIdentity: object,
   ) => {
-    const compiled = services.compileNestedVisitor(visitor);
+    const compiled = services.compileNestedVisitor(visitor, plugin);
     if (routedBatch.includeParent) session.seedSummaries(routedBatch.parentSummaries);
 
     session.prefetchRoutedChildren(routedBatch, compiled.childPrefetch);
@@ -777,7 +780,11 @@ export function createDispatcher(
     entries,
     run() {
       for (const entry of entries) resetSkippedTraversal(entry.skipped);
-      const onEvent = cacheEvents ? (event: NativeEvent) => session.cacheEvent(event) : undefined;
+      const onEvent = !cacheEvents
+        ? undefined
+        : batch.staticProjection
+          ? (event: NativeEvent) => session.replaceProjectedEvent(event)
+          : (event: NativeEvent) => session.cacheEvent(event);
       if (batch.routeDeliveryCount === 0) {
         dispatchRoutedEvents(batch, [], onEvent);
       } else if (dispatchRoutes.length === 1) {

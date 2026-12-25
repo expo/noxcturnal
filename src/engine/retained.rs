@@ -34,6 +34,8 @@ pub(crate) fn routed_subtree_buffer_from_index(
     scope_parents: &[u32],
     root_id: u32,
 ) -> Result<Buffer> {
+    #[cfg(feature = "semantic_trace")]
+    let _timing = crate::semantic::analysis::Timing::start("nested-projection");
     routed_buffer_from_range(
         manifest,
         index,

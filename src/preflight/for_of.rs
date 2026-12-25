@@ -575,6 +575,8 @@ impl<'a> VisitMut<'a> for ForOfLowerer<'a> {
         }
         match self.lower_statement(statement) {
             Ok(true) => {
+                #[cfg(feature = "semantic_trace")]
+                eprintln!("rewrite for_of");
                 self.changed = true;
                 // The old text pass revisited its output to reach nested loops.
                 // Walking the replacement now reaches the retained original body

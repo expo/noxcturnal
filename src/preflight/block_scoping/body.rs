@@ -123,6 +123,11 @@ impl<'a> BodyRewriter<'a, '_> {
 
 impl<'a> VisitMut<'a> for BodyRewriter<'a, '_> {
     fn visit_statement(&mut self, statement: &mut Statement<'a>) {
+        // A batched parent has no hoists, escaping jumps or suspension in
+        // its subtree. Nested iterations own their unlabelled completions.
+        if self.mutation.nested_capture && statement.is_iteration_statement() {
+            return;
+        }
         if matches!(statement, Statement::VariableDeclaration(declaration) if declaration.kind == VariableDeclarationKind::Var)
         {
             let Statement::VariableDeclaration(declaration) = statement else {

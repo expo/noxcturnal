@@ -3,13 +3,27 @@
 use oxc_ast::{AstKind, ast::Program};
 use oxc_semantic::{SemanticBuilder, SemanticBuilderReturn, Stats};
 
-/// Opt-in timings for work outside Oxc's builder. Operation spans include
-/// nested stages. Stage spans end before the next analysis or projection.
+// Track nested instrumented spans separately on each transform thread.
+#[cfg(feature = "semantic_trace")]
+thread_local! {
+    static CHILD_NS: std::cell::RefCell<Vec<u128>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+#[cfg(feature = "semantic_trace")]
+fn charge_parent(ns: u128) {
+    CHILD_NS.with_borrow_mut(|stack| {
+        if let Some(parent) = stack.last_mut() {
+            *parent += ns;
+        }
+    });
+}
+
 #[cfg(feature = "semantic_trace")]
 pub(crate) struct Timing(&'static str, std::time::Instant);
 #[cfg(feature = "semantic_trace")]
 impl Timing {
     pub(crate) fn start(name: &'static str) -> Self {
+        CHILD_NS.with_borrow_mut(|stack| stack.push(0));
         Self(name, std::time::Instant::now())
     }
 }
@@ -18,7 +32,14 @@ impl Drop for Timing {
     fn drop(&mut self) {
         use std::io::Write;
         let elapsed = self.1.elapsed().as_nanos();
-        let _ = writeln!(std::io::stderr().lock(), "timing {} ns={elapsed}", self.0);
+        let children = CHILD_NS.with_borrow_mut(|stack| stack.pop().unwrap());
+        charge_parent(elapsed);
+        let _ = writeln!(
+            std::io::stderr().lock(),
+            "timing {} ns={elapsed} exclusive_ns={}",
+            self.0,
+            elapsed.saturating_sub(children)
+        );
     }
 }
 
@@ -134,6 +155,7 @@ impl Build {
         {
             use std::io::Write;
             let elapsed = start.elapsed();
+            charge_parent(elapsed.as_nanos());
             let actual = result.semantic.stats();
             let _ = writeln!(
                 std::io::stderr().lock(),
@@ -190,6 +212,7 @@ enum Resolution {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct PlanStamp {
+    owner: u64,
     generation: u64,
     revision: u64,
 }
@@ -198,6 +221,9 @@ pub(crate) struct PlanStamp {
 /// Conversely, a verified edit changes syntax without replacing surviving IDs.
 #[derive(Default)]
 pub(crate) struct Analysis {
+    owner: std::cell::OnceCell<u64>,
+    // A negative capture scan is reusable only on this exact revision.
+    pub(crate) captures_clear: bool,
     previous: Option<Stats>,
     generation: u64,
     revision: u64,
@@ -218,7 +244,13 @@ impl Analysis {
     }
 
     pub(crate) fn plan_stamp(&self) -> PlanStamp {
+        // Issue an identity only when work is actually deferred. Identical
+        // generations on independently parsed trees are not interchangeable.
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         PlanStamp {
+            owner: *self
+                .owner
+                .get_or_init(|| NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)),
             generation: self.generation,
             revision: self.revision,
         }
@@ -230,6 +262,7 @@ impl Analysis {
 
     pub(crate) fn change(&mut self, reason: Change, effect: super::edit::Effect) {
         use super::edit::Effect;
+        self.captures_clear = false;
         self.revision += 1;
         self.resolution = match effect {
             Effect::Invalidated => Resolution::Missing,
@@ -270,6 +303,7 @@ impl Analysis {
             estimate.nodes = stats.nodes.saturating_add(stats.nodes / 8);
             Capacity::Estimate(estimate)
         });
+        self.captures_clear = false;
         self.generation += 1;
         let result = reason.run(program, capacity);
         self.resolution = if result.diagnostics.is_empty() {
@@ -379,6 +413,9 @@ mod tests {
         let mut analysis = Analysis::default();
         drop(analysis.build(Build::BlockScoping, &parsed.program));
         let stamp = analysis.plan_stamp();
+        let mut other = Analysis::default();
+        drop(other.build(Build::BlockScoping, &parsed.program));
+        assert!(!other.accepts(stamp));
         analysis.change(Change::Block, Effect::Updated);
         assert!(!analysis.accepts(stamp));
         assert!(!analysis.needs(Demand::Bindings));

@@ -2639,3 +2639,65 @@ test('classic and enumerating loops preserve captures across sibling statements'
   );
   expect(result.result).toEqual(['0a', '0b', '0', '0:3', '0:4', '1a', '1b', '1', '1:3', '1:4']);
 });
+
+test.each([false, true])('local completions stay inside their captured loop (forOf: %s)', forOf => {
+  const result = execute<{ values: string[] }>(
+    `const reads = [];
+    for (let i of [0, 1, 2, 3]) {
+      if (i === 1) continue;
+      if (i === 3) break;
+      for (let j = 0; j < 4; j++) {
+        if (j === 1) continue;
+        reads.push(() => i + ':' + j);
+        if (j === 2) break;
+      }
+      reads.push(() => 'done' + i);
+    }
+    globalThis.values = reads.map(read => read());`,
+    { transforms: { blockScoping: true, forOf } },
+  );
+  expect(result.values).toEqual(['0:0', '0:2', 'done0', '2:0', '2:2', 'done2']);
+});
+
+test('a captured body with async iteration waits for each iteration', async () => {
+  const result = execute<{ values: Promise<number[]> }>(
+    `globalThis.values = (async function () {
+      const reads = [];
+      for (let i of [1, 2]) {
+        for await (const j of [Promise.resolve(3)]) reads.push(() => i + j);
+      }
+      return reads.map(read => read());
+    })();`,
+    { transforms: { blockScoping: true } },
+  );
+  expect(await result.values).toEqual([4, 5]);
+});
+
+test.each([false, true])(
+  'sibling capture chains keep separate completion targets (forOf: %s)',
+  forOf => {
+    const result = execute<{ values: number[] }>(
+      `const reads = [];
+    for (let i of [1, 2]) {
+      for (let j of [10, 20]) {
+        for (let k of [100, 200]) {
+          reads.push(() => i+j+k);
+          break;
+        }
+        if (j === 10) continue;
+        reads.push(() => i+j);
+      }
+      for (let j of [30, 40]) {
+        for (let k of [300, 400]) {
+          if (k === 300) continue;
+          reads.push(() => i+j+k);
+        }
+        break;
+      }
+    }
+    globalThis.values = reads.map(read => read());`,
+      { transforms: { blockScoping: true, forOf } },
+    );
+    expect(result.values).toEqual([111, 121, 21, 431, 112, 122, 22, 432]);
+  },
+);

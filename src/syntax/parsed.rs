@@ -8,10 +8,51 @@ use self_cell::self_cell;
 /// Direct parses have no summary and follow normal preflight planning.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct StructuralSyntax {
+    pub(crate) plain_language: bool,
     pub(crate) lexical: bool,
     pub(crate) parameters: bool,
     pub(crate) iteration: bool,
     pub(crate) patterns: bool,
+}
+
+/// Positive proof shared by selection and post-erasure emission. Some TS
+/// modifiers have no child node. Empty exports can be synthesized by the
+/// eraser, and default initializers live on the formal itself.
+pub(crate) fn simple_language_node(kind: AstKind<'_>) -> bool {
+    use oxc_ecmascript::IsSimpleParameterList;
+    match kind {
+        // Erasure can make a string statement look like a directive. The
+        // readable printer also changes overflowing literals into identifiers.
+        AstKind::ExpressionStatement(s) => !s.expression.without_parentheses().is_string_literal(),
+        AstKind::NumericLiteral(n) => n.value.is_finite(),
+        AstKind::VariableDeclaration(d) => !d.declare,
+        AstKind::VariableDeclarator(d) => !d.definite,
+        AstKind::Function(f) => !f.declare && f.body.is_some() && f.this_param.is_none(),
+        AstKind::FormalParameters(p) => p.is_simple_parameter_list(),
+        AstKind::FormalParameter(p) => {
+            !p.optional && p.accessibility.is_none() && !p.readonly && !p.r#override
+        }
+        _ => matches!(
+            kind,
+            AstKind::Program(_)
+                | AstKind::Directive(_)
+                | AstKind::ExportDefaultDeclaration(_)
+                | AstKind::FunctionBody(_)
+                | AstKind::BindingIdentifier(_)
+                | AstKind::ReturnStatement(_)
+                | AstKind::BinaryExpression(_)
+                | AstKind::LogicalExpression(_)
+                | AstKind::UnaryExpression(_)
+                | AstKind::ConditionalExpression(_)
+                | AstKind::CallExpression(_)
+                | AstKind::IdentifierReference(_)
+                | AstKind::StaticMemberExpression(_)
+                | AstKind::IdentifierName(_)
+                | AstKind::BooleanLiteral(_)
+                | AstKind::StringLiteral(_)
+                | AstKind::NullLiteral(_)
+        ),
+    }
 }
 
 pub(crate) fn is_destructuring(kind: AstKind<'_>) -> bool {
@@ -61,6 +102,8 @@ pub(crate) fn parse_owned(
     source_type: SourceType,
     parse_regular_expression: bool,
 ) -> OwnedProgram {
+    #[cfg(feature = "semantic_trace")]
+    let _timing = crate::semantic::analysis::Timing::start("parse-owned");
     #[cfg(test)]
     PARSE_COUNT.with(|count| count.set(count.get() + 1));
     OwnedProgram::new(

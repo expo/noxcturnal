@@ -306,15 +306,8 @@ impl<'a> Candidates<'a> {
     }
 }
 
-fn editable_declarator(semantic: &Semantic<'_>, kind: AstKind<'_>) -> bool {
-    let nodes = semantic.nodes();
-    let AstKind::VariableDeclarator(d) = kind else {
-        return false;
-    };
-    // Each tail initializer must consist exclusively of generated reads,
-    // member accesses, literals and helper calls. Only the first initializer
-    // may contain user code, and it stays in its original scope.
-    let flat = match &d.id {
+pub(super) fn flat_binding(pattern: &BindingPattern<'_>) -> bool {
+    match pattern {
         BindingPattern::ObjectPattern(pattern) => {
             pattern
                 .properties
@@ -337,7 +330,18 @@ fn editable_declarator(semantic: &Semantic<'_>, kind: AstKind<'_>) -> bool {
                     .is_none_or(|rest| rest.argument.is_binding_identifier())
         }
         _ => false,
+    }
+}
+
+fn editable_declarator(semantic: &Semantic<'_>, kind: AstKind<'_>) -> bool {
+    let nodes = semantic.nodes();
+    let AstKind::VariableDeclarator(d) = kind else {
+        return false;
     };
+    // Each tail initializer must consist exclusively of generated reads,
+    // member accesses, literals and helper calls. Only the first initializer
+    // may contain user code, and it stays in its original scope.
+    let flat = flat_binding(&d.id);
     if !flat {
         return false;
     }
@@ -351,9 +355,6 @@ fn editable_declarator(semantic: &Semantic<'_>, kind: AstKind<'_>) -> bool {
     if d.init.is_some() {
         return true;
     }
-    if !decl.kind.is_var() {
-        return false;
-    }
     let body = match nodes.parent_kind(nodes.parent_id(id)) {
         AstKind::ForOfStatement(stmt) => &stmt.body,
         AstKind::ForInStatement(stmt) => &stmt.body,
@@ -362,9 +363,29 @@ fn editable_declarator(semantic: &Semantic<'_>, kind: AstKind<'_>) -> bool {
     let Statement::BlockStatement(block) = body else {
         return false;
     };
-    block.scope_id.get().is_some_and(|scope| {
-        semantic.scoping().scope_parent_id(scope) == Some(nodes.get_node(id).scope_id())
-    })
+    let Some(scope) = block.scope_id.get() else {
+        return false;
+    };
+    let graph = semantic.scoping();
+    let parent = nodes.get_node(id).scope_id();
+    if graph.scope_parent_id(scope) != Some(parent) {
+        return false;
+    }
+    // A lexical head becomes a declaration inside the wrapper. Only move
+    // bindings whose uses all stay below that wrapper. In particular the
+    // iterable and closures created by it must retain their TDZ environment.
+    decl.kind.is_var()
+        || d.id.get_binding_identifiers().iter().all(|id| {
+            id.symbol_id.get().is_some_and(|symbol| {
+                graph.symbol_scope_id(symbol) == parent
+                    && graph.symbol_redeclarations(symbol).is_empty()
+                    && graph.get_resolved_reference_ids(symbol).iter().all(|&rid| {
+                        graph
+                            .scope_ancestors(graph.get_reference(rid).scope_id())
+                            .any(|s| s == scope)
+                    })
+            })
+        })
 }
 
 pub(super) fn prepare_ast(
@@ -384,7 +405,7 @@ pub(super) fn prepare_ast(
         );
     }
     // Validate the entire batch before touching a cell. Defaults, nested patterns,
-    // computed keys and lexical loop heads can move references or scopes.
+    // computed keys and iterable references can move references or scopes.
     let editable = !semantic.has_with_statement()
         && !semantic.scoping().root_scope_flags().contains_direct_eval()
         && !semantic.source_type().is_typescript()
@@ -397,8 +418,16 @@ pub(super) fn prepare_ast(
         || super::reserved_names(semantic.scoping()),
         inline_helpers,
         object_rest_loose,
-        editable.then_some(nodes),
+        |d| editable.then(|| nodes.get_node(d.node_id.get()).scope_id()),
     )
+}
+
+#[derive(Default)]
+pub(super) struct LiveOptions {
+    pub inline: bool,
+    pub only_rest: bool,
+    pub loose: bool,
+    pub check_loops: bool,
 }
 
 /// An edited tree no longer has usable node IDs. Collect only the structural
@@ -407,10 +436,13 @@ pub(super) fn prepare_live<'s>(
     program: &Program<'_>,
     names: Option<FxHashSet<String>>,
     helpers: impl Iterator<Item = &'s str>,
-    inline: bool,
-    only_rest: bool,
-    loose: bool,
-    check_loops: bool,
+    LiveOptions {
+        inline,
+        only_rest,
+        loose,
+        check_loops,
+    }: LiveOptions,
+    graph: Option<&Scoping>,
 ) -> Result<(AstPlan, super::for_of::ExpandedSyntax), &'static str> {
     #[derive(Default)]
     struct Inputs<'a> {
@@ -458,6 +490,14 @@ pub(super) fn prepare_live<'s>(
     if check_loops && syntax.remaining_loops {
         return Err("for-of-postcondition-failed");
     }
+    // Live planning has no node index. Only lexical declarations identify
+    // their immediate scope through the binding itself. Reject the entire
+    // batch if any target needs a different kind of graph edit.
+    let graph = graph.filter(|_| {
+        inputs.candidates.focused.iter().all(|(kind, _)| {
+            matches!(kind, AstKind::VariableDeclarator(d) if d.init.is_some() && flat_binding(&d.id))
+        })
+    });
     let plan = allocate(
         inputs.candidates,
         || {
@@ -473,7 +513,13 @@ pub(super) fn prepare_live<'s>(
         },
         inline,
         loose,
-        None,
+        |d| {
+            let g = graph?;
+            let symbol = d.id.get_binding_identifiers().first()?.symbol_id.get()?;
+            g.symbol_flags(symbol)
+                .contains(oxc_semantic::SymbolFlags::BlockScopedVariable)
+                .then(|| g.symbol_scope_id(symbol))
+        },
     )?;
     Ok((plan, syntax))
 }
@@ -483,7 +529,7 @@ fn allocate(
     names: impl FnOnce() -> FxHashSet<String>,
     inline_helpers: bool,
     object_rest_loose: bool,
-    indexed: Option<&oxc_semantic::AstNodes<'_>>,
+    scope_for: impl Fn(&VariableDeclarator<'_>) -> Option<ScopeId>,
 ) -> Result<AstPlan, &'static str> {
     let Candidates {
         focused,
@@ -530,8 +576,7 @@ fn allocate(
                 declarations.insert(
                     declarator.id.address(),
                     AstDeclaratorPlan {
-                        scope: indexed
-                            .map(|nodes| nodes.get_node(declarator.node_id.get()).scope_id()),
+                        scope: scope_for(declarator),
                         root,
                         anchor: declarator.span,
                         reservation_checkpoint,
@@ -1372,6 +1417,8 @@ impl<'a> DestructuringDeclaratorLowerer<'a, '_> {
                     ast.builder(),
                 );
             }
+            #[cfg(feature = "semantic_trace")]
+            eprintln!("rewrite destructuring");
             self.changed = true;
             return;
         }
@@ -1454,6 +1501,17 @@ impl<'a> DestructuringDeclaratorLowerer<'a, '_> {
             let Statement::VariableDeclaration(bindings) = &wrapper.body[0] else {
                 unreachable!()
             };
+            if !declaration_kind.is_var() {
+                for d in bindings.declarations.iter().skip(1) {
+                    let id =
+                        d.id.get_binding_identifier()
+                            .unwrap()
+                            .symbol_id
+                            .get()
+                            .unwrap();
+                    graph.move_binding_by_symbol_id(parent, scope, id);
+                }
+            }
             register_pattern(
                 graph,
                 scope,
@@ -1462,6 +1520,8 @@ impl<'a> DestructuringDeclaratorLowerer<'a, '_> {
                 Some(root),
             );
         }
+        #[cfg(feature = "semantic_trace")]
+        eprintln!("rewrite destructuring");
         self.changed = true;
     }
 }
@@ -1574,6 +1634,8 @@ impl<'a> VisitMut<'a> for DestructuringDeclaratorLowerer<'a, '_> {
             let count = replacements.len();
             declaration.declarations.splice(index..=index, replacements);
             index += count;
+            #[cfg(feature = "semantic_trace")]
+            eprintln!("rewrite destructuring");
             self.changed = true;
         }
         walk_mut::walk_variable_declaration(self, declaration);
@@ -1642,6 +1704,8 @@ impl<'a> VisitMut<'a> for DestructuringDeclaratorLowerer<'a, '_> {
                 ));
             clause.param = Some(param);
             clause.body.body.insert(0, declaration);
+            #[cfg(feature = "semantic_trace")]
+            eprintln!("rewrite destructuring");
             self.changed = true;
         }
         walk_mut::walk_catch_clause(self, clause);
@@ -1735,6 +1799,8 @@ impl<'a> VisitMut<'a> for DestructuringDeclaratorLowerer<'a, '_> {
                 ast.builder(),
             );
         }
+        #[cfg(feature = "semantic_trace")]
+        eprintln!("rewrite destructuring");
         self.changed = true;
     }
 }
@@ -2005,10 +2071,13 @@ mod tests {
                             &parsed.program,
                             None,
                             std::iter::empty(),
-                            true,
-                            only,
-                            loose,
-                            false,
+                            LiveOptions {
+                                inline: true,
+                                only_rest: only,
+                                loose,
+                                check_loops: false,
+                            },
+                            None,
                         )
                         .unwrap()
                         .0
@@ -2224,6 +2293,10 @@ mod tests {
             "var {...copy}=input; use(copy)",
             "const {'a':a,1:b,...rest}=o;use(a,b,rest)",
             "for(var [first,...rest] of input){use(first,rest)}",
+            "for (let {x} of xs) { use(x) }",
+            "for (const [x,...rest] of xs) { save(()=>[x,rest]); }",
+            "for (let {x} of items) { for(const {y} of x){save(()=>[x,y]);} }",
+            "for (let {x} in obj) { let x=1; use(x); }",
             "function f(source){ let _obj; { var {x}=source; const {y}=source; sink(x,y,_obj); } }",
             "for (var {item} of items) { let local=item; sink(local); }",
             "function f(o){for(var {x} in o){use(x)}}",
@@ -2260,7 +2333,8 @@ mod tests {
     #[test]
     fn unsupported_patterns_reject_the_whole_graph_edit() {
         for source in [
-            "for (let {x} of xs) { use(x) }",
+            "for (let {x} of x) { use(x) }",
+            "for (let {x} of make(()=>x)) { use(x) }",
             "for (var {x} of xs) use(x)",
             "const {a}=o,{b=1}=p;",
             "var {[key]:x}=o;",

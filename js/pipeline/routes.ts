@@ -30,6 +30,7 @@ import type {
 } from './types';
 import {
   packRouteManifest,
+  prepareManifest,
   type NativeRouteManifestEntry,
   type NativeSelector,
 } from '../protocol/manifest';
@@ -1001,29 +1002,16 @@ function compilePhaseRoutes(
     for (const { definition, where } of plans.get(plugin)!.resolvedVisitors) {
       const fast = fastRouteEligible(plugin, definition);
       const capabilities = typedCapabilities(definition);
-      for (const { nodeType, predicates } of typedRouteExpansion(definition, where)) {
-        for (const side of ['enter', 'exit'] as const) {
-          const callback = definition[side];
-          if (callback == null) continue;
-          routes.push({
-            id: routes.length,
-            pluginId,
-            nodeType,
-            side,
-            order: pluginId,
-            predicates,
-            selector: definition.selector
-              ? compileSelector(definition.selector, plugin.name)
-              : undefined,
-            payloadFields: bodyEditFields(nodeType, definition.contract.fields),
-            comments: definition.contract.comments,
-            plugin,
-            callbacks: [callback as Handler<any>],
-            fast,
-            capabilities,
-          });
-        }
-      }
+      bindTypedRoutes(
+        definition,
+        where,
+        plugin.name,
+        pluginId,
+        routes.length,
+        (route, callback) => {
+          routes.push({ ...route, plugin, callbacks: [callback], fast, capabilities });
+        },
+      );
     }
   }
   // Coalesce runs of identical-contract fast routes into one dispatch route with member
@@ -1091,6 +1079,41 @@ function compilePhaseRoutes(
 }
 
 /** Expand one typed visitor's route into concrete node types with merged predicates. */
+// Use the same expansion and side ordering for phase, cold nested and
+// rebound nested routes. Predicates and callbacks belong to this invocation.
+function bindTypedRoutes(
+  definition: DefinedVisitor<any>,
+  where: DefinedVisitor<any>['contract']['where'],
+  owner: string,
+  pluginId: number,
+  firstId: number,
+  emit: (route: NativeRouteManifestEntry, callback: Handler<any>) => void,
+) {
+  const selector = definition.selector ? compileSelector(definition.selector, owner) : undefined;
+  let id = firstId;
+  for (const { nodeType, predicates } of typedRouteExpansion(definition, where)) {
+    const payloadFields = bodyEditFields(nodeType, definition.contract.fields);
+    for (const side of ['enter', 'exit'] as const) {
+      const callback = definition[side];
+      if (callback != null)
+        emit(
+          {
+            id: id++,
+            pluginId,
+            nodeType,
+            side,
+            order: pluginId,
+            predicates,
+            selector,
+            payloadFields,
+            comments: definition.contract.comments,
+          },
+          callback as Handler<any>,
+        );
+    }
+  }
+}
+
 function typedRouteExpansion(
   defined: DefinedVisitor<any>,
   where: Readonly<Partial<Record<string, ScalarPredicate>>> | undefined,
@@ -1119,6 +1142,7 @@ function typedRouteExpansion(
       expansions.push({ nodeType, predicates });
     }
   }
+  if (expansions.length < 2) return expansions;
   // Composite parts can expand to the same concrete route with identical
   // predicates (for example `Identifier|Expression`); one delivery, not two.
   const seen = new Set<string>();
@@ -1147,26 +1171,87 @@ type NestedVisitor = readonly DefinedVisitor<any>[];
 
 const nestedRouteCaches = new WeakMap<object, CompiledNestedRoutes>();
 
-export function compileNestedVisitor(visitor: NestedVisitor): CompiledNestedRoutes {
+// One reusable structural plan per declaring plugin. Keep neither handlers
+// nor per-file selectors alive through this cache. The identity cache still
+// owns complete, bound visitors for repeat calls within a traversal.
+interface NestedPlan {
+  key: string;
+  capabilities: CompiledNestedRoutes['capabilities'];
+  childPrefetch: CompiledNestedRoutes['childPrefetch'];
+  pack: ReturnType<typeof prepareManifest>;
+}
+const nestedPlans = new WeakMap<object, NestedPlan>();
+
+function nestedShape(visitor: NestedVisitor): string | undefined {
+  if (!visitor.length) return;
+  const slots = [];
+  for (const d of visitor) {
+    const sel = d.selector,
+      c = d.contract;
+    // A single concrete type fixes the slot count. Composite aliases can
+    // collapse when their predicates intersect, so compile those normally.
+    if (
+      d.route.includes('|') ||
+      c.nested.length ||
+      sel?.parent ||
+      sel?.children ||
+      (sel && (sel.route !== d.route || c.where)) ||
+      c.controlFlow.includes('dynamic-subscriptions')
+    )
+      return;
+    const where = sel?.where ?? c.where;
+    if (!where || !where.name || !('oneOf' in where.name)) return;
+    validateDefinedVisitor('nested', d);
+    const operators = Object.entries(where).map(([field, predicate]) => [
+      field,
+      predicate && Object.keys(predicate),
+    ]);
+    slots.push([d.route, !!d.enter, !!d.exit, !!sel, operators, { ...c, where: undefined }]);
+  }
+  return stableJson(slots);
+}
+
+export function compileNestedVisitor(visitor: NestedVisitor, owner?: object): CompiledNestedRoutes {
   const cached = nestedRouteCaches.get(visitor);
   if (cached) return cached;
-  const variants: {
-    nodeType: string;
-    side: 'enter' | 'exit';
-    predicates: Record<string, ScalarPredicate>;
-    callbacks: readonly Handler<any>[];
-    comments: 'inner' | undefined;
-    selector: NativeSelector | undefined;
-  }[] = [];
+  const key = owner && nestedShape(visitor);
+  const previous = owner && key ? nestedPlans.get(owner) : undefined;
+  const plan = previous?.key === key ? previous : undefined;
+  const routes: NativeRouteManifestEntry[] = [];
+  const callbacks: Handler<any>[][] = [];
   const capabilities: RouteCapabilities[] = [];
-  const payloads: (readonly NativeFieldKey[])[] = [];
+  for (const defined of visitor) {
+    validateDefinedVisitor('nested', defined);
+    const caps = plan ? undefined : typedCapabilities(defined);
+    bindTypedRoutes(
+      defined,
+      defined.contract.where,
+      'nested',
+      0,
+      routes.length,
+      (route, callback) => {
+        routes.push(route);
+        callbacks.push([callback]);
+        if (caps) capabilities.push(caps);
+      },
+    );
+  }
+  if (plan) {
+    const compiled = {
+      routes,
+      callbacks,
+      capabilities: plan.capabilities,
+      childPrefetch: plan.childPrefetch,
+      manifest: shareManifest(plan.pack(routes)),
+    };
+    nestedRouteCaches.set(visitor, compiled);
+    return compiled;
+  }
   const ancestorFields: Record<string, string[]> = {};
   const ancestorTypes = new Set<string>();
   const ancestorChildParentTypes = new Set<string>();
   let ancestryDepth = 0;
   for (const defined of visitor) {
-    validateDefinedVisitor('nested', defined);
-    const caps = typedCapabilities(defined);
     if (defined.contract.ancestry != null) {
       ancestryDepth = Math.max(ancestryDepth, ancestryReach(defined.contract.ancestry.mode));
       const attach = (
@@ -1187,34 +1272,7 @@ export function compileNestedVisitor(visitor: NestedVisitor): CompiledNestedRout
       for (const [route, requirement] of Object.entries(defined.contract.ancestry.routes))
         attach(route, requirement.fields, requirement.children);
     }
-    for (const { nodeType, predicates } of typedRouteExpansion(defined, defined.contract.where)) {
-      for (const side of ['enter', 'exit'] as const) {
-        const callback = defined[side];
-        if (callback == null) continue;
-        variants.push({
-          nodeType,
-          side,
-          predicates,
-          callbacks: [callback as Handler<any>],
-          comments: defined.contract.comments,
-          selector: defined.selector ? compileSelector(defined.selector, 'nested') : undefined,
-        });
-        capabilities.push(caps);
-        payloads.push(bodyEditFields(nodeType, defined.contract.fields));
-      }
-    }
   }
-  const routes: NativeRouteManifestEntry[] = variants.map((variant, id) => ({
-    id,
-    pluginId: 0,
-    nodeType: variant.nodeType,
-    side: variant.side,
-    order: 0,
-    predicates: variant.predicates,
-    selector: variant.selector,
-    payloadFields: payloads[id],
-    comments: variant.comments,
-  }));
   const requirements = synthesizeVisitorPlan(
     { name: 'nested' },
     visitor.map(definition => ({
@@ -1229,26 +1287,32 @@ export function compileNestedVisitor(visitor: NestedVisitor): CompiledNestedRout
   mergeChildRoleRequests(childRetention, requirements.children);
   mergeChildRoleRequests(childRetention, requirements.selectorChildren);
   mergeChildRoleRequests(childRetention, requirements.ancestryChildren);
+  const pack = prepareManifest(
+    requirements.ancestry != null,
+    requirements.scope === true ||
+      requirements.controlFlow?.includes('dynamic-subscriptions') === true,
+    0,
+    childRetention,
+    retainedFields,
+    ancestorFields,
+    [...ancestorTypes],
+    [...ancestorChildParentTypes],
+    ancestryDepth,
+  );
+  const childPrefetch = compileChildPrefetch(
+    capabilities.map(capabilities => [{ pluginId: 0, capabilities }]),
+  );
+  if (owner && key)
+    nestedPlans.set(owner, {
+      key,
+      capabilities,
+      childPrefetch,
+      pack,
+    });
   const compiled: CompiledNestedRoutes = {
-    childPrefetch: compileChildPrefetch(
-      capabilities.map(capabilities => [{ pluginId: 0, capabilities }]),
-    ),
-    manifest: shareManifest(
-      packRouteManifest(
-        routes,
-        requirements.ancestry != null,
-        requirements.scope === true ||
-          requirements.controlFlow?.includes('dynamic-subscriptions') === true,
-        0,
-        childRetention,
-        retainedFields,
-        ancestorFields,
-        [...ancestorTypes],
-        [...ancestorChildParentTypes],
-        ancestryDepth,
-      ),
-    ),
-    callbacks: variants.map(variant => variant.callbacks),
+    childPrefetch,
+    manifest: shareManifest(pack(routes)),
+    callbacks,
     routes,
     capabilities,
   };
