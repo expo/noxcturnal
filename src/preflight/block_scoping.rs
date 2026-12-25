@@ -1148,44 +1148,75 @@ fn capture_batch_depths(
             }
         }
     }
+    // Movement dependencies form a forest. A child moves after its parent.
+    // A hoist or escaping completion creates a reverse edge to the owner
+    // which rewrites it. All vertices on that path are strongly connected:
+    // retain only the outermost member until we have fresh identities.
+    // No adjacency lists or general-purpose graph traversal are necessary.
     let mut depths = FxHashMap::default();
-    let mut outer = None;
+    let mut active = Vec::<NodeId>::new();
+    let mut serial = FxHashSet::default();
+    let mut order = Vec::with_capacity(loops.len());
     for (id, node) in nodes.iter_enumerated() {
-        // In semantic preorder the first node outside the outermost capture
-        // has a parent preceding that loop. Nested captures stay inside the
-        // same region, so no per-statement ancestor search is needed.
-        if outer.is_some_and(|root| nodes.parent_id(id).index() < root) {
-            outer = None;
+        let parent = nodes.parent_id(id);
+        while active
+            .last()
+            .is_some_and(|root| parent.index() < root.index())
+        {
+            active.pop();
         }
-        if outer.is_none() {
-            if node.kind().is_iteration_statement() && loops.contains_key(&id) {
-                outer = Some(id.index());
+        if node.kind().is_iteration_statement() && loops.contains_key(&id) {
+            order.push(id);
+            if !active.is_empty() {
+                depths.insert(id, active.len());
             }
+            active.push(id);
             continue;
         }
+        let Some(&owner) = active.last() else {
+            continue;
+        };
         match node.kind() {
+            // BodyContext assigns these to the closest loop or switch.
+            // They never cross an enclosing extracted body's boundary.
+            AstKind::BreakStatement(stmt) if stmt.label.is_none() => {}
+            AstKind::ContinueStatement(stmt) if stmt.label.is_none() => {}
             AstKind::VariableDeclaration(decl) if decl.kind != VariableDeclarationKind::Var => {}
+            AstKind::TryStatement(stmt) if stmt.finalizer.is_some() => {
+                serial.insert(owner);
+            }
+            AstKind::ForOfStatement(stmt) if stmt.r#await => {
+                serial.insert(owner);
+            }
             AstKind::VariableDeclaration(_)
             | AstKind::ReturnStatement(_)
             | AstKind::BreakStatement(_)
             | AstKind::ContinueStatement(_)
             | AstKind::AwaitExpression(_)
-            | AstKind::YieldExpression(_) => return None,
-            kind if kind.is_iteration_statement() => {
-                if let Some(parent) = parents.get(&id) {
-                    // Semantic preorder visits the directly enclosing loop first.
-                    let depth = depths.get(parent).copied().unwrap_or(0) + 1;
-                    // Bound recursive visits into generated helpers. Deeper
-                    // chains retain the ordinary iterative extraction path.
-                    if depth >= 16 {
-                        return None;
-                    }
-                    depths.insert(id, depth);
-                }
+            | AstKind::YieldExpression(_) => {
+                serial.insert(owner);
             }
             _ => {}
         }
     }
+    // Propagate reverse dependencies bottom up. A serial singleton does
+    // not constrain other roots. Keep whole breadth-first rounds together
+    // so a delayed sibling cannot change generated name allocation.
+    if !serial.is_empty() {
+        for id in order.iter().rev() {
+            if let Some(parent) = parents.get(id)
+                && serial.contains(id)
+            {
+                serial.insert(*parent);
+            }
+        }
+        if parents.values().any(|id| serial.contains(id)) {
+            return None;
+        }
+    }
+    // Bound recursion into generated helpers. Subsequent rounds rediscover
+    // deeper owners from the rewritten tree.
+    depths.retain(|_, depth| *depth < 16);
     Some(depths)
 }
 
@@ -1211,7 +1242,12 @@ fn captured_loop_mutations(
     let depths = capture_batch_depths(semantic, &loops, &parents);
     let mut pending = loops
         .into_values()
-        .filter(|candidate| depths.is_some() || !parents.contains_key(&candidate.node_id))
+        .filter(|candidate| {
+            !parents.contains_key(&candidate.node_id)
+                || depths
+                    .as_ref()
+                    .is_some_and(|d| d.contains_key(&candidate.node_id))
+        })
         .map(|captured| {
             let mut statement_root = captured.node_id;
             // Prefix the complete label chain at this exact statement slot.
@@ -1275,7 +1311,10 @@ fn captured_loop_mutations(
         )
     });
     let nested_parents = if depths.is_some() {
-        parents.into_values().collect::<FxHashSet<_>>()
+        parents
+            .into_iter()
+            .filter_map(|(child, parent)| depths.as_ref()?.contains_key(&child).then_some(parent))
+            .collect::<FxHashSet<_>>()
     } else {
         FxHashSet::default()
     };
@@ -1371,6 +1410,9 @@ fn captured_loop_mutations(
                 if belongs_to_body && statement.finalizer.is_some() =>
             {
                 loop_plan.has_finally = true;
+            }
+            AstKind::ForOfStatement(stmt) if belongs_to_body && stmt.r#await => {
+                loop_plan.has_await = true;
             }
             AstKind::AwaitExpression(_) if belongs_to_body => {
                 loop_plan.has_await = true;
@@ -3045,7 +3087,9 @@ mod tests {
             ("save(()=>[x,y])", 2),
             ("var z = y; save(()=>[x,y,z])", 1),
             ("save(()=>[x,y]); if (y) return x", 1),
-            ("save(()=>[x,y]); break", 1),
+            ("save(()=>[x,y]); break", 2),
+            ("save(()=>[x,y]); continue", 2),
+            ("try {save(()=>[x,y]); break} finally {clean()}", 1),
             ("save(()=>[x,y]); eval('x')", 1),
         ] {
             let source = format!(

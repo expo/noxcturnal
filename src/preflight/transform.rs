@@ -3904,6 +3904,14 @@ mod tests {
             ),
             (
                 "for(let i=0;i<3;i++){for(let k in xs){save(()=>[i,k]);break}}",
+                1,
+            ),
+            (
+                "for(let i of xs){if(!i)continue;for(let k of i){save(()=>[i,k]);if(k)break}}",
+                1,
+            ),
+            (
+                "outer:for(let i of xs){for(let k of i){save(()=>[i,k]);if(k)break outer}}",
                 2,
             ),
             (
