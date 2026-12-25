@@ -1704,14 +1704,14 @@ fn prepare_with_reserved<'a>(
         return Err("captured-loop-block-scoping-postcondition-failed");
     }
     let mut groups: FxHashMap<(ScopeId, &str), Vec<SymbolId>> = FxHashMap::default();
-    let mut used_names: FxHashSet<String> = scoping.symbol_names().map(str::to_owned).collect();
-    used_names.extend(reserved_names.into_iter().map(str::to_owned));
-    let unresolved_names = scoping
-        .root_unresolved_references()
-        .keys()
-        .map(|name| name.to_string())
-        .collect::<FxHashSet<_>>();
-    used_names.extend(unresolved_names.iter().cloned());
+    // Most blocks need no generated name. Test free references in the live
+    // graph and build the full reservation set only on the first allocation.
+    let unresolved_names = scoping.root_unresolved_references();
+    let mut used_names = std::cell::LazyCell::new(|| {
+        let mut names = super::reserved_names(scoping);
+        names.extend(reserved_names.into_iter().map(str::to_owned));
+        names
+    });
     let scope_preorder = scoping.scope_descendants_from_root().collect::<Vec<_>>();
     let mut scope_index = FxHashMap::default();
     let mut scope_end = FxHashMap::default();
@@ -1830,12 +1830,12 @@ fn prepare_with_reserved<'a>(
     }
 
     let mut renames = FxHashMap::default();
-    let mut next_rename_suffix = FxHashMap::<String, u32>::default();
+    let mut next_rename_suffix = FxHashMap::<&str, u32>::default();
     for ((_scope_id, name), mut symbols) in groups {
         if symbols.len() < 2
             && !symbols.iter().any(|symbol_id| {
                 ancestor_collisions.contains(symbol_id)
-                    || unresolved_names.contains(scoping.symbol_name(*symbol_id))
+                    || unresolved_names.contains_key(scoping.symbol_name(*symbol_id))
             })
         {
             continue;
@@ -1864,13 +1864,13 @@ fn prepare_with_reserved<'a>(
                     .contains(SymbolFlags::BlockScopedVariable)
                     && (*index > 0
                         || ancestor_collisions.contains(symbol_id)
-                        || unresolved_names.contains(scoping.symbol_name(*symbol_id)))
+                        || unresolved_names.contains_key(scoping.symbol_name(*symbol_id)))
             })
         {
             let _ = index;
             let base = name.trim_end_matches(|character: char| character.is_ascii_digit());
             let base = if base.is_empty() { name } else { base };
-            let suffix = next_rename_suffix.entry(base.to_owned()).or_default();
+            let suffix = next_rename_suffix.entry(base).or_default();
             let replacement = loop {
                 let candidate = if *suffix == 0 {
                     format!("_{base}")
@@ -1878,7 +1878,7 @@ fn prepare_with_reserved<'a>(
                     format!("_{base}{}", *suffix + 1)
                 };
                 *suffix += 1;
-                if used_names.insert(candidate.clone()) {
+                if std::cell::LazyCell::force_mut(&mut used_names).insert(candidate.clone()) {
                     break candidate;
                 }
             };
@@ -1926,9 +1926,10 @@ fn prepare_with_reserved<'a>(
     let (read_only_helper, read_only_temp) = if const_write_expressions.is_empty() {
         (None, None)
     } else {
+        let names = std::cell::LazyCell::force_mut(&mut used_names);
         (
-            Some(reserve_name("_readOnlyError", &mut used_names)),
-            Some(reserve_name("_readOnlyValue", &mut used_names)),
+            Some(reserve_name("_readOnlyError", names)),
+            Some(reserve_name("_readOnlyValue", names)),
         )
     };
     Ok(BlockScopingPlan {
@@ -3142,6 +3143,33 @@ mod tests {
             collect_loop_reset_declarations(&semantic.semantic).len(),
             declarations
         );
+    }
+
+    #[test]
+    fn block_names_are_reserved_only_when_allocating() {
+        for (source, needs_names) in [
+            ("{let x=1; use(x)}", false),
+            ("{let x=1; use(x)} use(x); use(_x);", true),
+            ("const x=1; x++;", true),
+        ] {
+            let allocator = Allocator::default();
+            let parsed = Parser::new(&allocator, source, SourceType::default()).parse();
+            let semantic = SemanticBuilder::new()
+                .with_build_nodes(true)
+                .build(&parsed.program);
+            let visits = std::cell::Cell::new(0);
+            let reserved = ["_x2", "_readOnlyError"]
+                .into_iter()
+                .inspect(|_| visits.set(visits.get() + 1));
+            let plan = prepare_with_reserved(&semantic.semantic, reserved).unwrap();
+            assert_eq!(visits.get(), if needs_names { 2 } else { 0 });
+            if source.contains("_x") {
+                assert!(plan.binding_renames.values().any(|name| name == "_x3"));
+            }
+            if source.contains("x++") {
+                assert_ne!(plan.read_only_helper.as_deref().unwrap(), "_readOnlyError");
+            }
+        }
     }
 
     #[test]
