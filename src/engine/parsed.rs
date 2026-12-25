@@ -125,6 +125,8 @@ impl NativeParsedSource {
     #[napi]
     pub fn syntax_facts(&self) -> Result<Vec<String>> {
         let parsed = self.parsed.as_ref().ok_or_else(consumed)?;
+        #[cfg(feature = "semantic_trace")]
+        let _operation = crate::semantic::analysis::Timing::start("selection");
         let mut facts = SyntaxFacts {
             types: [false; NODE_TYPE_COUNT + 1],
             structural: StructuralSyntax::default(),

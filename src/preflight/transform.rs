@@ -336,6 +336,8 @@ fn transform_with_function_map(
     function_map: &mut Option<crate::sourcemap::function_map::FunctionMap>,
     input: ResidentInput,
 ) -> Result<NativePreflightResult> {
+    #[cfg(feature = "semantic_trace")]
+    let _operation = crate::semantic::analysis::Timing::start("preflight");
     let ResidentInput {
         normalized_javascript,
         resident_jsx,
@@ -1095,6 +1097,8 @@ fn transform_with_function_map(
             } else {
                 false
             };
+        #[cfg(feature = "semantic_trace")]
+        let iteration_time = crate::semantic::analysis::Timing::start("live-iteration-plan");
         let for_of_plan = if early_for_of_plan.is_some() {
             early_for_of_plan
         } else if loops_pending {
@@ -1108,6 +1112,8 @@ fn transform_with_function_map(
         } else {
             None
         };
+        #[cfg(feature = "semantic_trace")]
+        drop(iteration_time);
         let inline_for_of_helper = helper_mode != "runtime"
             || runtime_policy
                 .as_ref()
@@ -1158,6 +1164,8 @@ fn transform_with_function_map(
             analysis.observe(counts);
         }
         let mut destructuring_ast_plan = if live_patterns {
+            #[cfg(feature = "semantic_trace")]
+            let _operation = crate::semantic::analysis::Timing::start("live-pattern-plan");
             match super::destructuring::prepare_live(
                 &program, pattern_names, classes_custom_helper_requests.scope_names(),
                 options.helpers_mode.as_deref() == Some("inline"),
@@ -1235,6 +1243,8 @@ fn transform_with_function_map(
             }
         }
         if options.parameters == Some(true) {
+            #[cfg(feature = "semantic_trace")]
+            let _operation = crate::semantic::analysis::Timing::start("parameter-postcondition");
             let mut parameters_postcondition = PostconditionDetector {
                 check_parameters: true,
                 ..PostconditionDetector::default()
@@ -1386,6 +1396,8 @@ fn transform_with_function_map(
             // the returned runtime is classic.
             let jsx_origins = object_spread::JsxOrigins::collect(&program);
             let input_statements = program.body.iter().map(GetAddress::address).collect::<FxHashSet<_>>();
+            #[cfg(feature = "semantic_trace")]
+            let _operation = crate::semantic::analysis::Timing::start("compiler-and-fixups");
             let mut transformed = Transformer::new(
                 allocator,
                 Path::new(options.source_filename.as_deref().unwrap_or(&filename)),

@@ -78,6 +78,8 @@ pub(super) fn materialize_routed_program<'a>(
     root: Option<(u32, u32)>,
     semantic_stats: Option<Stats>,
 ) -> Result<Buffer> {
+    #[cfg(feature = "semantic_trace")]
+    let _operation = crate::semantic::analysis::Timing::start("stateless-route");
     let indexed = manifest.include_parent || manifest.include_scope;
     let semantic_return = manifest.needs_semantics.then(|| {
         crate::semantic::analysis::Build::Routed { indexed }.run(program, semantic_stats.into())

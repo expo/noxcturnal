@@ -19,6 +19,8 @@ pub(crate) fn routed_buffer_from_index(
     scope_parents: &[u32],
     root: Option<(u32, u32)>,
 ) -> Result<Buffer> {
+    #[cfg(feature = "semantic_trace")]
+    let _operation = crate::semantic::analysis::Timing::start("retained-projection");
     let range = root.map_or_else(
         || 0..index.traversal_records().len(),
         |(start, end)| index.traversal_range(start, end),

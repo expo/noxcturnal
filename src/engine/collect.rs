@@ -413,6 +413,8 @@ pub(crate) fn materialize_program<'a>(
     let retain_scopes = retention_manifest.is_some_and(|manifest| manifest.include_scope)
         || compiled_manifest.is_some_and(|manifest| manifest.include_scope);
     if !needs_semantics {
+        #[cfg(feature = "semantic_trace")]
+        let index_time = crate::semantic::analysis::Timing::start("syntax-index");
         let mut collector = SyntaxIndexCollector {
             source,
             comments: &program.comments,
@@ -440,6 +442,8 @@ pub(crate) fn materialize_program<'a>(
         };
         collector.visit_program(program);
 
+        #[cfg(feature = "semantic_trace")]
+        drop(index_time);
         crate::syntax::validation::validate_program_with_stats(
             program,
             "indexed-session",
@@ -495,6 +499,8 @@ pub(crate) fn materialize_program<'a>(
                 .map_or(u32::MAX, |parent_id| parent_id.index() as u32)
         })
         .collect::<Vec<_>>();
+    #[cfg(feature = "semantic_trace")]
+    let index_time = crate::semantic::analysis::Timing::start("retained-index");
     let mut collector = EventCollector {
         ambient_depth: u32::from(program.source_type.is_typescript_definition()),
         source,
@@ -544,6 +550,8 @@ pub(crate) fn materialize_program<'a>(
             utf16.as_deref().map(|offsets| &**offsets),
         );
     }
+    #[cfg(feature = "semantic_trace")]
+    drop(index_time);
     let initial_routed_buffer = if build_initial_route {
         compiled_manifest
             .map(|manifest| {

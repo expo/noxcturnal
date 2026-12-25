@@ -3,6 +3,25 @@
 use oxc_ast::{AstKind, ast::Program};
 use oxc_semantic::{SemanticBuilder, SemanticBuilderReturn, Stats};
 
+/// Opt-in timings for work outside Oxc's builder. Operation spans include
+/// nested stages. Stage spans end before the next analysis or projection.
+#[cfg(feature = "semantic_trace")]
+pub(crate) struct Timing(&'static str, std::time::Instant);
+#[cfg(feature = "semantic_trace")]
+impl Timing {
+    pub(crate) fn start(name: &'static str) -> Self {
+        Self(name, std::time::Instant::now())
+    }
+}
+#[cfg(feature = "semantic_trace")]
+impl Drop for Timing {
+    fn drop(&mut self) {
+        use std::io::Write;
+        let elapsed = self.1.elapsed().as_nanos();
+        let _ = writeln!(std::io::stderr().lock(), "timing {} ns={elapsed}", self.0);
+    }
+}
+
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub(crate) enum Build {
     Validation,
