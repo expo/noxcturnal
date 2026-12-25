@@ -362,7 +362,7 @@ fn transform_with_function_map(
     let ResidentInput {
         normalized_javascript,
         resident_jsx,
-        parsed: pending_parse,
+        parsed: mut pending_parse,
     } = input;
     validate_option_ownership(&options)?;
     let initial_jsx = resident_jsx.unwrap_or_else(|| {
@@ -477,212 +477,225 @@ fn transform_with_function_map(
     if language_prepass {
         #[cfg(feature = "semantic_trace")]
         let _language = crate::semantic::analysis::Timing::start("language-prepass");
-        let language_allocator = Allocator::default();
-        #[cfg(feature = "semantic_trace")]
-        let stage = crate::semantic::analysis::Timing::start("language-parse");
-        let parsed = Parser::new(&language_allocator, &source, active_source_type).parse();
-        #[cfg(feature = "semantic_trace")]
-        drop(stage);
-        // A file that does not parse is reported by the parse below, with its
-        // original spans rather than the prepass's.
-        if parsed.diagnostics.is_empty() {
-            if options.function_map == Some(true) {
-                *function_map = Some(crate::sourcemap::function_map::collect(
-                    &source,
-                    &filename,
-                    &parsed.program,
-                ));
-            }
-            let input_is_module = crate::output::is_module(
-                &parsed.program,
-                &parsed.module_record,
-                options
-                    .module_filename
-                    .as_deref()
-                    .or(options.source_filename.as_deref())
-                    .unwrap_or(&filename),
-            );
-            let mut program = parsed.program;
-            let mut expression_decorator = false;
-            let has_decorators = if possible_decorators {
-                let mut decorator_detector = DecoratorDetector::default();
-                decorator_detector.visit_program(&program);
-                expression_decorator = decorator_detector.expression_decorator;
-                decorator_detector.found
-            } else {
-                false
-            };
-            if active_source_type.is_typescript() || has_decorators {
-                let built = Build::Language.run(&program, Default::default());
-                if built.diagnostics.is_empty() {
-                    if expression_decorator {
-                        return Ok(unsupported("decorated-class-expression", [] as [String; 0]));
-                    }
-                    let mut language_options = TransformOptions {
-                        cwd: transform_options.cwd.clone(),
-                        injected_dependencies: transform_options.injected_dependencies,
-                        assumptions: CompilerAssumptions {
-                            // Oxc's TypeScript pass owns class fields when this is
-                            // set and the class-properties plugin is not, lowering
-                            // `static x = 1` to `static { this.x = 1 }`. A class
-                            // field is an ES feature, so it stays for whoever the
-                            // caller selected to lower it — here, the `classes`
-                            // rewrite, which does not implement static blocks unless
-                            // the caller asked for them.
-                            set_public_class_fields: false,
-                            ..transform_options.assumptions
-                        },
-                        jsx: JsxOptions::disable(),
-                        // This TypeScript-only prepass requests no helpers, so it
-                        // needs no helper loader. Later helper materialization uses
-                        // reference identities recorded by the emitting transform,
-                        // consumed against that transform's semantic snapshot.
-                        ..TransformOptions::default()
-                    };
-                    // Preserve the factory bindings needed by the later JSX pass while
-                    // leaving JSX syntax intact for source rewrites and React tooling.
-                    // Transformer still applies source directives over these defaults.
-                    if let Some(pragma) = &transform_options.jsx.pragma {
-                        language_options.typescript.jsx_pragma = pragma.clone().into();
-                    }
-                    if let Some(pragma) = &transform_options.jsx.pragma_frag {
-                        language_options.typescript.jsx_pragma_frag = pragma.clone().into();
-                    }
-                    if has_decorators {
-                        // NOTE: Decorators use the legacy evaluation model. Lower them
-                        // before type and class rewrites so those passes never discard
-                        // decorator expressions attached to syntax they consume.
-                        language_options.decorator.legacy = true;
-                        language_options.helper_loader.mode = HelperLoaderMode::External;
-                    }
-                    // Reprinting can drop even enabled comments attached to erased types.
-                    // Both passes must see the same directives in original source order.
-                    let directives = Some(JsxDirectives::from_program(
-                        &program,
-                        &transform_options.jsx,
+        let mut language_input =
+            take_compatible(pending_parse.take(), &source, active_source_type, false)
+                .unwrap_or_else(|| {
+                    parse_owned(std::mem::take(&mut source), active_source_type, false)
+                });
+        let mut normalized = None;
+        let outcome = language_input.with_dependent_mut(
+            |owner, parsed| -> Result<Option<NativePreflightResult>> {
+                let language_allocator = &owner.allocator;
+                // A file that does not parse is reported by the parse below, with its
+                // original spans rather than the prepass's.
+                if !parsed.diagnostics.is_empty() {
+                    return Ok(None);
+                }
+                if options.function_map == Some(true) {
+                    *function_map = Some(crate::sourcemap::function_map::collect(
+                        &owner.source,
+                        &filename,
+                        &parsed.program,
                     ));
+                }
+                let input_is_module = crate::output::is_module(
+                    &parsed.program,
+                    &parsed.module_record,
+                    options
+                        .module_filename
+                        .as_deref()
+                        .or(options.source_filename.as_deref())
+                        .unwrap_or(&filename),
+                );
+                let mut program = parsed.program.take_in(&language_allocator);
+                let mut expression_decorator = false;
+                let has_decorators = if possible_decorators {
+                    let mut decorator_detector = DecoratorDetector::default();
+                    decorator_detector.visit_program(&program);
+                    expression_decorator = decorator_detector.expression_decorator;
+                    decorator_detector.found
+                } else {
+                    false
+                };
+                if !active_source_type.is_typescript() && !has_decorators {
+                    return Ok(None);
+                }
+                let built = Build::Language.run(&program, owner.counts.get().into());
+                if !built.diagnostics.is_empty() {
+                    return Ok(None);
+                }
+                if expression_decorator {
+                    return Ok(Some(unsupported(
+                        "decorated-class-expression",
+                        [] as [String; 0],
+                    )));
+                }
+                let mut language_options = TransformOptions {
+                    cwd: transform_options.cwd.clone(),
+                    injected_dependencies: transform_options.injected_dependencies,
+                    assumptions: CompilerAssumptions {
+                        // Oxc's TypeScript pass owns class fields when this is
+                        // set and the class-properties plugin is not, lowering
+                        // `static x = 1` to `static { this.x = 1 }`. A class
+                        // field is an ES feature, so it stays for whoever the
+                        // caller selected to lower it — here, the `classes`
+                        // rewrite, which does not implement static blocks unless
+                        // the caller asked for them.
+                        set_public_class_fields: false,
+                        ..transform_options.assumptions
+                    },
+                    jsx: JsxOptions::disable(),
+                    // This TypeScript-only prepass requests no helpers, so it
+                    // needs no helper loader. Later helper materialization uses
+                    // reference identities recorded by the emitting transform,
+                    // consumed against that transform's semantic snapshot.
+                    ..TransformOptions::default()
+                };
+                // Preserve the factory bindings needed by the later JSX pass while
+                // leaving JSX syntax intact for source rewrites and React tooling.
+                // Transformer still applies source directives over these defaults.
+                if let Some(pragma) = &transform_options.jsx.pragma {
+                    language_options.typescript.jsx_pragma = pragma.clone().into();
+                }
+                if let Some(pragma) = &transform_options.jsx.pragma_frag {
+                    language_options.typescript.jsx_pragma_frag = pragma.clone().into();
+                }
+                if has_decorators {
+                    // NOTE: Decorators use the legacy evaluation model. Lower them
+                    // before type and class rewrites so those passes never discard
+                    // decorator expressions attached to syntax they consume.
+                    language_options.decorator.legacy = true;
+                    language_options.helper_loader.mode = HelperLoaderMode::External;
+                }
+                // Reprinting can drop even enabled comments attached to erased types.
+                // Both passes must see the same directives in original source order.
+                let directives = Some(JsxDirectives::from_program(
+                    &program,
+                    &transform_options.jsx,
+                ));
+                #[cfg(feature = "semantic_trace")]
+                let stage = crate::semantic::analysis::Timing::start("language-transform");
+                let transformed =
+                    Transformer::new(language_allocator, Path::new(&filename), &language_options)
+                        .with_jsx_directives(directives.clone())
+                        .build_with_scoping(built.semantic.into_scoping(), &mut program);
+                #[cfg(feature = "semantic_trace")]
+                drop(stage);
+                if transformed.diagnostics.is_empty() {
+                    jsx_directives = directives;
+                    if has_decorators {
+                        #[expect(deprecated)]
+                        let decorate = transformed
+                            .helpers_used
+                            .contains_key(&oxc_transformer::Helper::Decorate);
+                        #[expect(deprecated)]
+                        let decorate_param = transformed
+                            .helpers_used
+                            .contains_key(&oxc_transformer::Helper::DecorateParam);
+                        let mut reserved = super::reserved_names(&transformed.scoping);
+                        let decorate_name = reserve_prepass_name("_decorate", &mut reserved);
+                        let decorate_param_name =
+                            reserve_prepass_name("_decorateParam", &mut reserved);
+                        let helper_references = transformed
+                            .external_helper_references
+                            .iter()
+                            .copied()
+                            .collect();
+                        DecoratorHelperReferenceRewriter {
+                            references: &helper_references,
+                            allocator: language_allocator,
+                            decorate_name: &decorate_name,
+                            decorate_param_name: &decorate_param_name,
+                        }
+                        .visit_program(&mut program);
+                        decorator_helper_requests = decorator_helpers(
+                            &decorate_name,
+                            &decorate_param_name,
+                            decorate,
+                            decorate_param,
+                        );
+                    }
+                    // Keep the intermediate readable for source-sensitive guards
+                    // and for the unminified mapping boundaries.
                     #[cfg(feature = "semantic_trace")]
-                    let stage = crate::semantic::analysis::Timing::start("language-transform");
-                    let transformed = Transformer::new(
-                        &language_allocator,
-                        Path::new(&filename),
-                        &language_options,
-                    )
-                    .with_jsx_directives(directives.clone())
-                    .build_with_scoping(built.semantic.into_scoping(), &mut program);
+                    let stage = crate::semantic::analysis::Timing::start("language-strictness");
+                    crate::output::materialize_module_strictness(
+                        language_allocator,
+                        &mut program,
+                        input_is_module,
+                    );
                     #[cfg(feature = "semantic_trace")]
                     drop(stage);
-                    if transformed.diagnostics.is_empty() {
-                        jsx_directives = directives;
-                        if has_decorators {
-                            #[expect(deprecated)]
-                            let decorate = transformed
-                                .helpers_used
-                                .contains_key(&oxc_transformer::Helper::Decorate);
-                            #[expect(deprecated)]
-                            let decorate_param = transformed
-                                .helpers_used
-                                .contains_key(&oxc_transformer::Helper::DecorateParam);
-                            let mut reserved = super::reserved_names(&transformed.scoping);
-                            let decorate_name = reserve_prepass_name("_decorate", &mut reserved);
-                            let decorate_param_name =
-                                reserve_prepass_name("_decorateParam", &mut reserved);
-                            let helper_references = transformed
-                                .external_helper_references
-                                .iter()
-                                .copied()
-                                .collect();
-                            DecoratorHelperReferenceRewriter {
-                                references: &helper_references,
-                                allocator: &language_allocator,
-                                decorate_name: &decorate_name,
-                                decorate_param_name: &decorate_param_name,
-                            }
-                            .visit_program(&mut program);
-                            decorator_helper_requests = decorator_helpers(
-                                &decorate_name,
-                                &decorate_param_name,
-                                decorate,
-                                decorate_param,
-                            );
-                        }
-                        // Keep the intermediate readable for source-sensitive guards
-                        // and for the unminified mapping boundaries.
-                        #[cfg(feature = "semantic_trace")]
-                        let stage = crate::semantic::analysis::Timing::start("language-strictness");
-                        crate::output::materialize_module_strictness(
-                            &language_allocator,
-                            &mut program,
-                            input_is_module,
-                        );
-                        #[cfg(feature = "semantic_trace")]
-                        drop(stage);
-                        #[cfg(feature = "semantic_trace")]
-                        let stage = crate::semantic::analysis::Timing::start("language-print");
-                        let (printed, layer) = render_program(
+                    #[cfg(feature = "semantic_trace")]
+                    let stage = crate::semantic::analysis::Timing::start("language-print");
+                    let (printed, layer) = render_program(
+                        &program,
+                        &filename,
+                        false,
+                        options.comments.unwrap_or(true),
+                        None,
+                    )?;
+                    #[cfg(feature = "semantic_trace")]
+                    drop(stage);
+                    // A language-only result with no remaining lowering work
+                    // can be emitted from this arena. Keep normalization's
+                    // mapping boundaries even when we omit the second parse.
+                    if !has_decorators
+                        && !ReferencePath::Materialize.selected()
+                        && layer.names.is_empty()
+                        && can_keep_language_tree(&program, &options)
+                        && let Some((compact_code, output)) = finish_language(
                             &program,
                             &filename,
-                            false,
-                            options.comments.unwrap_or(true),
-                            None,
-                        )?;
-                        #[cfg(feature = "semantic_trace")]
-                        drop(stage);
-                        // A language-only result with no remaining lowering work
-                        // can be emitted from this arena. Keep normalization's
-                        // mapping boundaries even when we omit the second parse.
-                        if !has_decorators
-                            && !ReferencePath::Materialize.selected()
-                            && layer.names.is_empty()
-                            && can_keep_language_tree(&program, &options)
-                            && let Some((compact_code, output)) = finish_language(
-                                &program,
-                                &filename,
-                                &layer,
-                                options.compact == Some(true),
-                            )?
-                        {
-                            let map = compose_output(&[layer, output])?;
-                            let code = compact_code.unwrap_or(printed);
-                            return Ok(NativePreflightResult {
-                                status: "complete".into(),
-                                function_map: None,
-                                changed: true,
-                                normalized_javascript: true,
-                                jsx: active_source_type.is_jsx()
-                                    && matches!(options.jsx.as_deref(), None | Some("preserve")),
-                                reason: None,
-                                code: Some(code),
-                                map: Some(map.into()),
-                                diagnostics: Vec::new(),
-                                error_location: None,
-                                helpers_used: Vec::new(),
-                            });
-                        }
-                        source = printed;
-                        rewrite_layers.push(layer);
-                        #[expect(deprecated)]
-                        {
-                            debug_assert!(
-                                has_decorators || transformed.helpers_used.is_empty(),
-                                "only the decorator prepass may request language helpers"
-                            );
-                        }
-                        // The strip is selected by the program's source type rather
-                        // than by an option, so the intermediate is reclassified for
-                        // what it now is — the way the Flow adapter reclassifies its
-                        // own output. Left as TypeScript, the strip would run a
-                        // second time and, with no JSX pragma left to hold it,
-                        // elide the `React` import it had just decided to keep.
-                        // `with_typescript(false)` is a no-op — Oxc's `with_*`
-                        // setters only ever set — so the language has to be moved to
-                        // JavaScript outright. The JSX variant is separate and stays.
-                        active_source_type = active_source_type.with_javascript(true);
-                        output_normalized_javascript = true;
+                            &layer,
+                            options.compact == Some(true),
+                        )?
+                    {
+                        let map = compose_output(&[layer, output])?;
+                        let code = compact_code.unwrap_or(printed);
+                        return Ok(Some(NativePreflightResult {
+                            status: "complete".into(),
+                            function_map: None,
+                            changed: true,
+                            normalized_javascript: true,
+                            jsx: active_source_type.is_jsx()
+                                && matches!(options.jsx.as_deref(), None | Some("preserve")),
+                            reason: None,
+                            code: Some(code),
+                            map: Some(map.into()),
+                            diagnostics: Vec::new(),
+                            error_location: None,
+                            helpers_used: Vec::new(),
+                        }));
                     }
+                    normalized = Some(printed);
+                    rewrite_layers.push(layer);
+                    #[expect(deprecated)]
+                    {
+                        debug_assert!(
+                            has_decorators || transformed.helpers_used.is_empty(),
+                            "only the decorator prepass may request language helpers"
+                        );
+                    }
+                    // The strip is selected by the program's source type rather
+                    // than by an option, so the intermediate is reclassified for
+                    // what it now is — the way the Flow adapter reclassifies its
+                    // own output. Left as TypeScript, the strip would run a
+                    // second time and, with no JSX pragma left to hold it,
+                    // elide the `React` import it had just decided to keep.
+                    // `with_typescript(false)` is a no-op — Oxc's `with_*`
+                    // setters only ever set — so the language has to be moved to
+                    // JavaScript outright. The JSX variant is separate and stays.
+                    active_source_type = active_source_type.with_javascript(true);
+                    output_normalized_javascript = true;
                 }
-            }
+                Ok(None)
+            },
+        )?;
+        if let Some(result) = outcome {
+            return Ok(result);
         }
+        source = normalized.unwrap_or_else(|| language_input.into_owner().source);
     }
     let mut final_program = take_compatible(
         pending_parse,
@@ -3988,7 +4001,7 @@ mod tests {
                 assert_eq!(result.status, "complete");
                 assert_eq!(
                     crate::syntax::parsed::parse_count() - before,
-                    if force_semantic_rebuild() {
+                    1 + if force_semantic_rebuild() {
                         1
                     } else {
                         expected

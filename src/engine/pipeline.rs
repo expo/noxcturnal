@@ -369,6 +369,41 @@ mod tests {
     }
 
     #[test]
+    fn language_prepass_consumes_selected_typescript_once() {
+        for (source, materializes) in [
+            ("function read(x) { return x; }", false),
+            ("function read(x: number) { return x; }", false),
+            ("function read(x: number = 1) { return x; }", true),
+        ] {
+            let mut parsed =
+                NativeParsedSource::new(source.into(), "fixture.ts".into(), None).unwrap();
+            parsed.syntax_facts().unwrap();
+            let before = crate::syntax::parsed::parse_count();
+            let mut session = NativePipelineSession::new("fixture.ts".into(), source.into());
+            let result = session
+                .run_native_phases_from_parsed(
+                    vec![NativePreflightOptions {
+                        typescript: Some("strip".into()),
+                        parameters: Some(true),
+                        ..Default::default()
+                    }],
+                    &mut parsed,
+                )
+                .unwrap();
+            assert_eq!(result[0].status, "complete");
+            assert!(!session.current.as_ref().unwrap().contains(": number"));
+            let forced = cfg!(debug_assertions)
+                && std::env::var_os("NOXCTURNAL_TEST_REBUILD_SEMANTICS").as_deref()
+                    == Some("1".as_ref());
+            assert_eq!(
+                crate::syntax::parsed::parse_count() - before,
+                usize::from(materializes || forced),
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
     fn incompatible_pristine_source_or_grammar_uses_the_ordinary_parse() {
         for (observed, actual, typescript) in [
             ("const old = 1;", "const fresh = 2;", None),
