@@ -16,7 +16,6 @@ pub(crate) enum Build {
     Arguments,
     Captures,
     Classes,
-    Iteration,
     Destructuring,
     BlockScoping,
     Downstream,
@@ -65,7 +64,7 @@ impl Build {
         );
         let nodes = match self {
             Input { indexed } | Routed { indexed } => indexed,
-            Retained | LoopHeads | Arguments | Captures | Classes | Iteration | Destructuring
+            Retained | LoopHeads | Arguments | Captures | Classes | Destructuring
             | BlockScoping | PostBlock => true,
             _ => false,
         };
@@ -77,7 +76,6 @@ impl Build {
                 | Arguments
                 | Captures
                 | Classes
-                | Iteration
                 | Destructuring
                 | BlockScoping
                 | Downstream

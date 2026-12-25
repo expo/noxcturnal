@@ -15,10 +15,10 @@ use oxc_ast::{
     ast::{
         Argument, AssignmentPattern, AssignmentTarget, AssignmentTargetPattern,
         AssignmentTargetProperty, AssignmentTargetWithDefault, BindingPattern, CatchClause, Class,
-        Decorator, Expression, ForOfStatement, FormalParameters, IdentifierReference,
-        ImportDeclarationSpecifier, MethodDefinition, PrivateInExpression, Program, PropertyKey,
-        RegExpFlags, RegExpLiteral, Statement, StaticMemberExpression, StringLiteral,
-        TSTypeParameterInstantiation, VariableDeclarator, WithClause,
+        Decorator, Expression, FormalParameters, IdentifierReference, ImportDeclarationSpecifier,
+        MethodDefinition, PrivateInExpression, Program, PropertyKey, RegExpFlags, RegExpLiteral,
+        Statement, StaticMemberExpression, StringLiteral, TSTypeParameterInstantiation,
+        VariableDeclarator, WithClause,
     },
     builder::AstBuilder,
 };
@@ -791,10 +791,6 @@ fn transform_with_function_map(
             // Remaining arrow/wrapper cases have already taken their temporary
             // compatibility path before this parse.
             check_parameters: false,
-            // Converted ForOf runs after this prerequisite check, once semantic
-            // has supplied its collision plan. Its postcondition is checked
-            // immediately after that mutation below.
-            check_for_of: false,
             ..PostconditionDetector::default()
         };
         if detector.is_active() {
@@ -1042,15 +1038,9 @@ fn transform_with_function_map(
         let for_of_plan = if early_for_of_plan.is_some() {
             early_for_of_plan
         } else if loops_pending {
-            // Parameters can introduce `_len`, `_key`, and capture aliases.
-            // Rebuild before planning ForOf so its reservation set includes
-            // every binding now present in the program.
-            let semantic = rebuild(&mut analysis,Build::Iteration,&program);
-            if !semantic.diagnostics.is_empty() {
-                return Ok(fatal("pre-for-of-semantic-error", semantic.diagnostics));
-            }
-            Some(super::for_of::prepare(
-                &semantic.semantic,
+            Some(super::for_of::after_parameters(
+                &program,
+                &scoping,
                 classes_custom_helper_requests
                     .scope_names()
                     .chain(structural_custom_helper_requests.scope_names()),
@@ -1083,14 +1073,10 @@ fn transform_with_function_map(
             false
         };
         if had_for_of_syntax {
-            let mut for_of_postcondition = PostconditionDetector {
-                check_for_of: true,
-                ..PostconditionDetector::default()
-            };
-            for_of_postcondition.visit_program(&program);
-            if for_of_postcondition.for_of {
+            let Some(counts) = super::for_of::postcondition_counts(&program) else {
                 return Ok(fatal("for-of-postcondition-failed", [] as [String; 0]));
-            }
+            };
+            analysis = Analysis::new(Some(counts));
         }
         let mut destructuring_ast_plan = if early_destructuring_ast_plan.is_some() {
             early_destructuring_ast_plan
@@ -2507,7 +2493,6 @@ struct PostconditionDetector {
     check_classes: bool,
     check_destructuring: bool,
     check_parameters: bool,
-    check_for_of: bool,
     unicode: bool,
     unicode_property: bool,
     dot_all: bool,
@@ -2516,16 +2501,11 @@ struct PostconditionDetector {
     classes: bool,
     destructuring: bool,
     parameters: bool,
-    for_of: bool,
 }
 
 impl PostconditionDetector {
     fn is_active(&self) -> bool {
-        self.check_regexp
-            || self.check_classes
-            || self.check_destructuring
-            || self.check_parameters
-            || self.check_for_of
+        self.check_regexp || self.check_classes || self.check_destructuring || self.check_parameters
     }
 
     fn failure_reason(&self, options: &NativePreflightOptions) -> Option<&'static str> {
@@ -2543,8 +2523,6 @@ impl PostconditionDetector {
             Some("destructuring-postcondition-failed")
         } else if self.check_parameters && self.parameters {
             Some("parameters-postcondition-failed")
-        } else if self.check_for_of && self.for_of {
-            Some("for-of-postcondition-failed")
         } else {
             None
         }
@@ -2608,14 +2586,6 @@ impl<'a> Visit<'a> for PostconditionDetector {
             return;
         }
         walk::walk_formal_parameters(self, parameters);
-    }
-
-    fn visit_for_of_statement(&mut self, statement: &ForOfStatement<'a>) {
-        if self.check_for_of && !statement.r#await {
-            self.for_of = true;
-            return;
-        }
-        walk::walk_for_of_statement(self, statement);
     }
 }
 

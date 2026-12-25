@@ -236,7 +236,6 @@ const REVIEWED: &[Entry] = &[
         "post-rewrite-semantics",
         true
     ),
-    fatal!("pre-for-of-semantic-error", "post-rewrite-semantics", true),
     fatal!(
         "regexp-dot-all-postcondition-failed",
         "regexp-postcondition",

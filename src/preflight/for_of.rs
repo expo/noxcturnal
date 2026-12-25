@@ -1,4 +1,6 @@
-use oxc_allocator::GetAllocator;
+use super::reserve_generated_name as reserve;
+
+use oxc_allocator::{Address, GetAddress, GetAllocator};
 use oxc_ast::builder::GetAstBuilder;
 
 use oxc_allocator::{Allocator, Box as ArenaBox, TakeIn, Vec as ArenaVec};
@@ -11,8 +13,8 @@ use oxc_ast::{
     },
     builder::AstBuilder,
 };
-use oxc_ast_visit::{VisitMut, walk_mut};
-use oxc_semantic::{NodeId, Semantic};
+use oxc_ast_visit::{Visit, VisitMut, walk_mut};
+use oxc_semantic::{NodeId, Scoping, Semantic};
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::operator::{AssignmentOperator, UnaryOperator};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -21,11 +23,12 @@ use super::helpers::CustomHelperRequests;
 use crate::generated::inline_helpers::INLINE_FOR_OF_HELPER_DESCRIPTOR;
 
 pub(super) struct Plan {
-    names: FxHashMap<NodeId, ForOfNames>,
+    names: FxHashMap<Address, ForOfNames>,
     helper: String,
     shadowed_global: bool,
 }
 
+#[derive(Debug, PartialEq, Eq)]
 struct ForOfNames {
     iterator: String,
     step: String,
@@ -40,22 +43,44 @@ fn is_selected(kind: AstKind<'_>) -> bool {
     matches!(kind, AstKind::ForOfStatement(statement) if !statement.r#await)
 }
 
+/// Iterator lowering introduces try/catch scopes and can multiply the tree
+/// size. Collect fresh capacity hints during the required postcondition walk.
+pub(super) fn postcondition_counts(program: &Program<'_>) -> Option<oxc_semantic::Stats> {
+    #[derive(Default)]
+    struct Postcondition {
+        counts: crate::semantic::analysis::Counts,
+        nodes: u32,
+        remaining: bool,
+    }
+    impl<'a> Visit<'a> for Postcondition {
+        fn enter_node(&mut self, kind: AstKind<'a>) {
+            self.remaining |= is_selected(kind);
+            self.nodes += 1;
+            self.counts.node(kind);
+        }
+        fn enter_scope(
+            &mut self,
+            _: oxc_syntax::scope::ScopeFlags,
+            _: &std::cell::Cell<Option<oxc_semantic::ScopeId>>,
+        ) {
+            self.counts.scope();
+        }
+        fn visit_ts_enum_member_name(&mut self, name: &oxc_ast::ast::TSEnumMemberName<'a>) {
+            self.counts.enum_member();
+            oxc_ast_visit::walk::walk_ts_enum_member_name(self, name);
+        }
+    }
+    let mut check = Postcondition::default();
+    check.visit_program(program);
+    (!check.remaining).then(|| check.counts.finish(check.nodes))
+}
+
 pub(super) fn prepare<'a>(
     semantic: &Semantic<'_>,
     helper_names: impl Iterator<Item = &'a str>,
 ) -> Plan {
     let nodes = semantic.nodes();
-    let mut reserved = super::reserved_names(semantic.scoping());
-    reserved.extend(helper_names.map(str::to_owned));
-    let shadowed_global = ["Symbol", "Array", "TypeError"].iter().any(|name| {
-        semantic
-            .scoping()
-            .get_binding(semantic.scoping().root_scope_id(), (*name).into())
-            .is_some()
-    });
-    let helper = reserve("_createForOfIteratorHelper", &mut reserved);
-    let mut names = FxHashMap::<NodeId, ForOfNames>::default();
-    let mut depth_buckets = Vec::<Vec<NodeId>>::new();
+    let mut depth_buckets = Vec::<Vec<Address>>::new();
     let mut ancestry = Vec::<(NodeId, usize)>::new();
     for (node_id, node) in nodes.iter_enumerated() {
         let parent = nodes.parent_id(node_id);
@@ -71,8 +96,77 @@ pub(super) fn prepare<'a>(
         if depth_buckets.len() == depth {
             depth_buckets.push(Vec::new());
         }
-        depth_buckets[depth].push(node_id);
+        depth_buckets[depth].push(node.kind().address());
     }
+    allocate(
+        semantic.scoping(),
+        super::reserved_names(semantic.scoping()),
+        depth_buckets,
+        helper_names,
+    )
+}
+
+/// Parameters may move loops into wrappers. Inspect the live boxes and
+/// decoded names, without consulting any node IDs left behind by the edit.
+/// Parameter lowering cannot introduce a root Symbol, Array or TypeError.
+pub(super) fn after_parameters<'s>(
+    program: &Program<'_>,
+    graph: &Scoping,
+    helper_names: impl Iterator<Item = &'s str>,
+) -> Plan {
+    #[derive(Default)]
+    struct Inputs {
+        depth: usize,
+        buckets: Vec<Vec<Address>>,
+        names: FxHashSet<String>,
+    }
+    impl<'a> Visit<'a> for Inputs {
+        fn enter_node(&mut self, kind: AstKind<'a>) {
+            let name = match kind {
+                AstKind::BindingIdentifier(id) => id.name,
+                AstKind::IdentifierReference(id) => id.name,
+                _ if is_selected(kind) => {
+                    if self.buckets.len() == self.depth {
+                        self.buckets.push(Vec::new());
+                    }
+                    self.buckets[self.depth].push(kind.address());
+                    self.depth += 1;
+                    return;
+                }
+                _ => return,
+            };
+            if !self.names.contains(name.as_str()) {
+                self.names.insert(name.to_string());
+            }
+        }
+        fn leave_node(&mut self, kind: AstKind<'a>) {
+            if is_selected(kind) {
+                self.depth -= 1;
+            }
+        }
+    }
+    let mut inputs = Inputs {
+        names: super::reserved_names(graph),
+        ..Default::default()
+    };
+    inputs.visit_program(program);
+    allocate(graph, inputs.names, inputs.buckets, helper_names)
+}
+
+fn allocate<'s>(
+    graph: &Scoping,
+    mut reserved: FxHashSet<String>,
+    depth_buckets: Vec<Vec<Address>>,
+    helper_names: impl Iterator<Item = &'s str>,
+) -> Plan {
+    reserved.extend(helper_names.map(str::to_owned));
+    let shadowed_global = ["Symbol", "Array", "TypeError"].iter().any(|name| {
+        graph
+            .get_binding(graph.root_scope_id(), (*name).into())
+            .is_some()
+    });
+    let helper = reserve("_createForOfIteratorHelper", &mut reserved);
+    let mut names = FxHashMap::<Address, ForOfNames>::default();
     // The text implementation transformed only outermost loops, reparsed, and
     // repeated. Within each round it allocated names in Semantic NodeId order.
     // Retain that allocation order while the mutator reaches every retained
@@ -128,13 +222,14 @@ pub(super) fn run<'a>(
     pass.visit_program(program);
     match pass.error {
         Some(error) => Err(error),
+        None if !pass.names.is_empty() => Err("for-of-ast-target-missing"),
         None => Ok((pass.changed, requests)),
     }
 }
 
 struct ForOfLowerer<'a> {
     ast: AstBuilder<'a>,
-    names: FxHashMap<NodeId, ForOfNames>,
+    names: FxHashMap<Address, ForOfNames>,
     helper: String,
     changed: bool,
     error: Option<&'static str>,
@@ -143,13 +238,14 @@ struct ForOfLowerer<'a> {
 impl<'a> ForOfLowerer<'a> {
     fn lower(
         &mut self,
-        statement: ForOfStatement<'a>,
+        statement: ArenaBox<'a, ForOfStatement<'a>>,
         labels: Vec<String>,
         enclosing_span: Span,
     ) -> Result<Statement<'a>, &'static str> {
-        let Some(names) = self.names.remove(&statement.node_id.get()) else {
+        let Some(names) = self.names.remove(&statement.address()) else {
             return Err("for-of-ast-target-missing");
         };
+        let statement = statement.unbox();
         let ForOfNames {
             iterator,
             step,
@@ -415,7 +511,7 @@ impl<'a> ForOfLowerer<'a> {
         let Statement::ForOfStatement(for_of) = target else {
             unreachable!()
         };
-        *statement = self.lower(for_of.unbox(), labels, enclosing_span)?;
+        *statement = self.lower(for_of, labels, enclosing_span)?;
         Ok(true)
     }
 }
@@ -437,10 +533,6 @@ impl<'a> VisitMut<'a> for ForOfLowerer<'a> {
             Err(error) => self.error = Some(error),
         }
     }
-}
-
-fn reserve(base: &str, reserved: &mut FxHashSet<String>) -> String {
-    super::reserve_generated_name(base, reserved)
 }
 
 #[cfg(test)]
@@ -465,6 +557,7 @@ mod tests {
         let semantic = SemanticBuilder::new()
             .with_build_nodes(true)
             .build(&parsed.program);
+        assert!(postcondition_counts(&parsed.program).is_none());
         let plan = prepare(&semantic.semantic, std::iter::empty());
         assert_eq!(plan.names.len(), 3);
         let loops = semantic
@@ -477,12 +570,33 @@ mod tests {
             .collect::<Vec<_>>();
         let expected = loops
             .iter()
-            .map(|id| plan.names[id].iterator.clone())
+            .map(|id| {
+                plan.names[&semantic.semantic.nodes().kind(*id).address()]
+                    .iterator
+                    .clone()
+            })
             .collect::<Vec<_>>();
         // Preserve depth-round name allocation when source anchors coincide.
         assert!(expected[0] < expected[2] && expected[2] < expected[1]);
+        let live = after_parameters(
+            &parsed.program,
+            semantic.semantic.scoping(),
+            std::iter::empty(),
+        );
+        assert_eq!(plan.names, live.names);
         drop(semantic);
         assert!(run(&allocator, &mut parsed.program, plan, true).unwrap().0);
+        let counts = postcondition_counts(&parsed.program).unwrap();
+        let exact = oxc_semantic::Stats::count(&parsed.program);
+        assert_eq!(
+            (
+                counts.nodes,
+                counts.scopes,
+                counts.symbols,
+                counts.references
+            ),
+            (exact.nodes, exact.scopes, exact.symbols, exact.references)
+        );
         let code = oxc_codegen::Codegen::new().build(&parsed.program).code;
         for (iterator, input) in expected.iter().zip(["first", "second", "third"]) {
             assert!(
