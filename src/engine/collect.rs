@@ -8,7 +8,7 @@ use oxc_ast::{
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_parser::Parser;
-use oxc_semantic::{AstNodes, Scoping, SemanticBuilder, Stats};
+use oxc_semantic::{AstNodes, Scoping, Stats};
 use oxc_span::GetSpan;
 use oxc_syntax::node::NodeId;
 use oxc_syntax::scope::{ScopeFlags, ScopeId};
@@ -57,7 +57,7 @@ struct SyntaxIndexCollector<'a> {
     parent_stack: Vec<(u32, u32, AstKind<'a>)>,
     member_writes: MemberWriteStack<'a>,
     node_count: u32,
-    validation_stats: Stats,
+    validation_stats: crate::semantic::analysis::Counts,
 }
 
 impl SyntaxIndexCollector<'_> {
@@ -71,20 +71,16 @@ impl SyntaxIndexCollector<'_> {
 
 impl<'a> Visit<'a> for SyntaxIndexCollector<'a> {
     fn enter_scope(&mut self, _: ScopeFlags, _: &Cell<Option<ScopeId>>) {
-        self.validation_stats.scopes += 1;
+        self.validation_stats.scope();
     }
 
     fn visit_ts_enum_member_name(&mut self, name: &TSEnumMemberName<'a>) {
-        self.validation_stats.symbols += 1;
+        self.validation_stats.enum_member();
         walk::walk_ts_enum_member_name(self, name);
     }
 
     fn enter_node(&mut self, kind: AstKind<'a>) {
-        match kind {
-            AstKind::BindingIdentifier(_) => self.validation_stats.symbols += 1,
-            AstKind::IdentifierReference(_) => self.validation_stats.references += 1,
-            _ => {}
-        }
+        self.validation_stats.node(kind);
         let (member_write, member_root_write) = self.member_writes.enter(kind);
         let id = self.node_count;
         self.node_count += 1;
@@ -440,14 +436,14 @@ pub(crate) fn materialize_program<'a>(
                 retention_capabilities,
             )),
             node_count: 0,
-            validation_stats: Stats::default(),
+            validation_stats: Default::default(),
         };
         collector.visit_program(program);
-        collector.validation_stats.nodes = collector.node_count;
+
         crate::syntax::validation::validate_program_with_stats(
             program,
             "indexed-session",
-            collector.validation_stats,
+            collector.validation_stats.finish(collector.node_count),
         )?;
         collector.retained_index.finalize_child_edges();
         collector
@@ -478,13 +474,8 @@ pub(crate) fn materialize_program<'a>(
             initial_routed_buffer,
         });
     }
-    let mut semantic_builder = SemanticBuilder::new()
-        .with_build_nodes(true)
-        .with_check_syntax_error(true);
-    if let Some(stats) = semantic_stats {
-        semantic_builder = semantic_builder.with_stats(stats);
-    }
-    let semantic_return = semantic_builder.build(program);
+    let semantic_return =
+        crate::semantic::analysis::Build::Retained.run(program, semantic_stats.into());
     if !semantic_return.diagnostics.is_empty() {
         return Err(crate::parse_failure::error(
             source,

@@ -22,16 +22,16 @@ struct SyntaxFacts {
     types: [bool; NODE_TYPE_COUNT + 1],
     async_function: bool,
     generator_function: bool,
-    stats: Stats,
+    stats: crate::semantic::analysis::Counts,
+    nodes: u32,
 }
 
 impl<'a> Visit<'a> for SyntaxFacts {
     fn enter_node(&mut self, kind: AstKind<'a>) {
         self.types[ast_kind_protocol_id(kind) as usize] = true;
-        self.stats.nodes += 1;
+        self.nodes += 1;
+        self.stats.node(kind);
         match kind {
-            AstKind::BindingIdentifier(_) => self.stats.symbols += 1,
-            AstKind::IdentifierReference(_) => self.stats.references += 1,
             AstKind::Function(function) => {
                 self.async_function |= function.r#async;
                 self.generator_function |= function.generator;
@@ -44,11 +44,11 @@ impl<'a> Visit<'a> for SyntaxFacts {
     }
 
     fn enter_scope(&mut self, _: ScopeFlags, _: &Cell<Option<ScopeId>>) {
-        self.stats.scopes += 1;
+        self.stats.scope();
     }
 
     fn visit_ts_enum_member_name(&mut self, name: &TSEnumMemberName<'a>) {
-        self.stats.symbols += 1;
+        self.stats.enum_member();
         walk::walk_ts_enum_member_name(self, name);
     }
 }
@@ -60,9 +60,6 @@ pub struct NativeParsedSource {
     parsed: Option<OwnedProgram>,
     filename: String,
     module_filename: Option<String>,
-    // Syntax selection already walks this immutable tree. Carry its exact
-    // allocation counts into semantic analysis instead of counting it again.
-    semantic_stats: Cell<Option<Stats>>,
 }
 
 #[napi]
@@ -88,7 +85,6 @@ impl NativeParsedSource {
             parsed: Some(parsed),
             filename,
             module_filename,
-            semantic_stats: Cell::new(None),
         })
     }
 
@@ -120,10 +116,14 @@ impl NativeParsedSource {
             types: [false; NODE_TYPE_COUNT + 1],
             async_function: false,
             generator_function: false,
-            stats: Stats::default(),
+            stats: Default::default(),
+            nodes: 0,
         };
         facts.visit_program(&parsed.borrow_dependent().program);
-        self.semantic_stats.set(Some(facts.stats));
+        parsed
+            .borrow_owner()
+            .counts
+            .set(Some(facts.stats.finish(facts.nodes)));
         let mut names = facts
             .types
             .iter()
@@ -160,7 +160,7 @@ impl NativeParsedSource {
                 Some(retention_manifest.compiled()),
                 Some(initial_route_manifest.compiled()),
                 true,
-                self.semantic_stats.get(),
+                owner.counts.get(),
             )
         })?;
         Ok(NativeIndexedSession::from_parts(
@@ -178,7 +178,11 @@ impl NativeParsedSource {
     ) -> Result<Buffer> {
         let manifest = ResolvedManifest::new(manifest)?;
         let parsed = self.parsed.take().ok_or_else(consumed)?;
-        project_routed(&parsed, manifest.compiled(), self.semantic_stats.get())
+        project_routed(
+            &parsed,
+            manifest.compiled(),
+            parsed.borrow_owner().counts.get(),
+        )
     }
 
     /// Borrow the pristine parse for a scalar observer immediately before native work.
@@ -189,7 +193,11 @@ impl NativeParsedSource {
     ) -> Result<Buffer> {
         let manifest = ResolvedManifest::new(manifest)?;
         let parsed = self.parsed.as_ref().ok_or_else(consumed)?;
-        project_routed(parsed, manifest.compiled(), self.semantic_stats.get())
+        project_routed(
+            parsed,
+            manifest.compiled(),
+            parsed.borrow_owner().counts.get(),
+        )
     }
 
     /// A file with no applicable plugins still needs all ordinary early-error checks.
@@ -197,7 +205,7 @@ impl NativeParsedSource {
     pub fn validate(&mut self) -> Result<()> {
         let parsed = self.parsed.take().ok_or_else(consumed)?;
         parsed.with_dependent(|owner, parsed| {
-            if let Some(stats) = self.semantic_stats.get() {
+            if let Some(stats) = owner.counts.get() {
                 crate::syntax::validation::validate_program_with_stats(
                     &parsed.program,
                     "indexed-session",
@@ -308,7 +316,14 @@ mod tests {
                 Stats::count(&parsed.parsed.as_ref().unwrap().borrow_dependent().program);
             let initial_facts = parsed.syntax_facts().unwrap();
             assert_eq!(parsed.syntax_facts().unwrap(), initial_facts);
-            let actual = parsed.semantic_stats.get().unwrap();
+            let actual = parsed
+                .parsed
+                .as_ref()
+                .unwrap()
+                .borrow_owner()
+                .counts
+                .get()
+                .unwrap();
             assert_eq!(
                 (
                     actual.nodes,

@@ -1,3 +1,4 @@
+pub(crate) mod analysis;
 mod binding_visibility;
 pub(crate) mod constant_eval;
 pub(crate) mod declarator_editing;

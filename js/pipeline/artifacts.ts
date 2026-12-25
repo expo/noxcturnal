@@ -1,3 +1,4 @@
+import { routeFieldNeedsSemantics } from '../generated/event-schema';
 import type { PreparedPhase } from './types';
 import type { NativeSelector } from '../protocol/manifest';
 
@@ -58,19 +59,6 @@ export function planArtifacts(
   if (missing & SYNTAX) return retain ? 'retained-syntax' : 'stateless-syntax';
   if (missing & ArtifactDemand.RealizedMap) return 'render-and-map';
   return 'render-only';
-}
-
-const SEMANTIC_ROUTE_FIELDS = new Set([
-  'global',
-  'read',
-  'write',
-  'bindingScopeId',
-  'calleeGlobal',
-  'rootGlobal',
-]);
-
-function routeFieldNeedsSemantics(nodeType: string, field: string): boolean {
-  return SEMANTIC_ROUTE_FIELDS.has(field) && (field !== 'write' || nodeType === 'Identifier');
 }
 
 function selectorNeedsSemantics(selector: NativeSelector | undefined): boolean {

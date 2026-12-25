@@ -1,8 +1,9 @@
+use crate::semantic::analysis::{Build, Capacity};
 use napi::Result;
 use oxc_allocator::Allocator;
 use oxc_ast::ast::Program;
 use oxc_parser::Parser;
-use oxc_semantic::{Scoping, SemanticBuilder, Stats};
+use oxc_semantic::{Scoping, Stats};
 
 pub(crate) struct ValidatedProgram {
     pub(crate) scoping: Scoping,
@@ -24,7 +25,7 @@ pub(crate) fn validate_program(
     // grow, increasing first-call time and peak memory for large programs.
     let bytes = allocator.used_bytes();
     if bytes > 1024 * 1024 {
-        return validate_program_with_stats(program, operation, Stats::count(program));
+        return check_program(program, operation, Capacity::Count);
     }
     let stats = Stats::new(
         0,
@@ -32,7 +33,7 @@ pub(crate) fn validate_program(
         (bytes / 128) as u32,
         (bytes / 64) as u32,
     );
-    check_program(program, operation, stats, false)
+    check_program(program, operation, Capacity::Estimate(stats))
 }
 
 /// Collection can count allocations in its existing traversal, avoiding Oxc's
@@ -42,24 +43,15 @@ pub(crate) fn validate_program_with_stats(
     operation: &'static str,
     stats: Stats,
 ) -> Result<ValidatedProgram> {
-    check_program(program, operation, stats, true)
+    check_program(program, operation, Capacity::Counted(stats))
 }
 
 fn check_program(
     program: &Program<'_>,
     operation: &'static str,
-    stats: Stats,
-    exact: bool,
+    capacity: Capacity,
 ) -> Result<ValidatedProgram> {
-    let checked = SemanticBuilder::new_compiler()
-        .with_stats(stats)
-        .build(program);
-    #[cfg(debug_assertions)]
-    if exact {
-        stats.assert_accurate(checked.semantic.stats());
-    }
-    #[cfg(not(debug_assertions))]
-    let _ = exact;
+    let checked = Build::Validation.run(program, capacity);
     if checked.diagnostics.is_empty() {
         Ok(ValidatedProgram {
             stats: checked.semantic.stats(),

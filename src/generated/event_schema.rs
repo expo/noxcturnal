@@ -391,67 +391,6 @@ pub(crate) fn node_type_name(value: u32) -> Option<&'static str> {
     })
 }
 
-pub(crate) fn field_key_id(value: &str) -> Option<u32> {
-    Some(match value {
-        "name" => 1,
-        "declaredName" => 2,
-        "global" => 3,
-        "read" => 4,
-        "write" => 5,
-        "memberWrite" => 6,
-        "bindingScopeId" => 7,
-        "binding" => 8,
-        "value" => 9,
-        "constantKind" => 10,
-        "constantValue" => 11,
-        "optional" => 12,
-        "argumentCount" => 13,
-        "calleeName" => 14,
-        "calleePath" => 15,
-        "calleeGlobal" => 16,
-        "staticArgument" => 17,
-        "computed" => 18,
-        "property" => 19,
-        "rootName" => 20,
-        "rootGlobal" => 21,
-        "async" => 22,
-        "generator" => 23,
-        "bodyStart" => 24,
-        "bodyEnd" => 25,
-        "expression" => 26,
-        "source" => 27,
-        "importKind" => 28,
-        "specifierCount" => 29,
-        "imported" => 30,
-        "local" => 31,
-        "exportKind" => 32,
-        "exported" => 33,
-        "kind" => 34,
-        "declarationCount" => 35,
-        "hasInitializer" => 36,
-        "meta" => 37,
-        "key" => 38,
-        "method" => 39,
-        "shorthand" => 40,
-        "operator" => 41,
-        "prefix" => 42,
-        "parameterCount" => 43,
-        "delegate" => 44,
-        "nodeKind" => 45,
-        "memberPath" => 46,
-        "bindingName" => 47,
-        "targetName" => 48,
-        "declarationNameAnchor" => 49,
-        "declarationNamePrefix" => 50,
-        "pattern" => 51,
-        "flags" => 52,
-        "declare" => 53,
-        "localKind" => 54,
-        "exportedKind" => 55,
-        _ => return None,
-    })
-}
-
 pub(crate) fn field_key_name(value: u32) -> Option<&'static str> {
     Some(match value {
         1 => "name",
@@ -572,6 +511,19 @@ pub(crate) mod field_ids {
     pub(crate) const EXPORTED_KIND: u32 = 55;
 }
 
+pub(crate) fn semantic_fields(node_type: u32) -> crate::protocol::constants::FieldMask {
+    let fields = crate::protocol::constants::FieldMask::none()
+        .with(3)
+        .with(4)
+        .with(7)
+        .with(16)
+        .with(21);
+    if node_type == 2 {
+        fields.with(5)
+    } else {
+        fields
+    }
+}
 pub(crate) fn child_role_id(parent_type_id: u32, role: &str) -> Option<u32> {
     Some(match (parent_type_id, role) {
         (81, "key") => 1,

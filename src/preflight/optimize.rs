@@ -1,3 +1,4 @@
+use crate::semantic::analysis::{Analysis, Build};
 use oxc_allocator::GetAllocator;
 use oxc_allocator::{Address, Allocator, GetAddress, TakeIn};
 use oxc_ast::builder::GetAstBuilder;
@@ -11,7 +12,7 @@ use oxc_ast::{
     builder::AstBuilder,
 };
 use oxc_ast_visit::{Visit, VisitMut, walk, walk_mut};
-use oxc_semantic::{Scoping, SemanticBuilder, SymbolId};
+use oxc_semantic::{Scoping, SymbolId};
 use oxc_span::GetSpan;
 use oxc_syntax::scope::{ScopeFlags, ScopeId};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -29,11 +30,8 @@ pub(super) fn run<'a>(
     dead_code_elimination: bool,
     module_context: bool,
     checked_scoping: Option<Scoping>,
+    builds: &mut Analysis,
 ) -> Option<Scoping> {
-    debug_assert!(
-        !constant_folding || checked_scoping.is_none(),
-        "folding invalidates checked scoping"
-    );
     let mut checked_scoping = checked_scoping;
     if constant_folding {
         if dead_code_elimination {
@@ -52,6 +50,7 @@ pub(super) fn run<'a>(
             program,
             module_context,
             checked_scoping,
+            builds,
             !constant_folding,
         )
     } else {
@@ -242,6 +241,7 @@ impl<'a, const FOLDING: bool, const DEAD_CODE: bool> VisitMut<'a>
                     self.failed.insert(address);
                 } else if let Some(value) = evaluate_expression(expression) {
                     if let Some(literal) = self.literal(span, value) {
+                        self.changed = true;
                         *expression = literal;
                     }
                 } else {
@@ -269,6 +269,7 @@ impl<'a, const FOLDING: bool, const DEAD_CODE: bool> VisitMut<'a>
                 } else {
                     logical.left.take_in(&self.ast)
                 };
+                self.changed = true;
                 *expression = self.value(selected);
             }
             Expression::ConditionalExpression(conditional) => {
@@ -285,6 +286,7 @@ impl<'a, const FOLDING: bool, const DEAD_CODE: bool> VisitMut<'a>
                 } else {
                     conditional.alternate.take_in(&self.ast)
                 };
+                self.changed = true;
                 *expression = self.value(selected);
             }
             Expression::ParenthesizedExpression(_)
@@ -452,6 +454,7 @@ impl<'a, const FOLDING: bool, const DEAD_CODE: bool> VisitMut<'a>
         } else {
             oxc_ast::ast::Statement::new_empty_statement(if_statement.span, self.ast.builder())
         };
+        self.changed = true;
         *statement = if bindings.declarations.is_empty() {
             selected
         } else {
@@ -545,6 +548,7 @@ fn eliminate_dead_bindings<'a>(
     program: &mut Program<'a>,
     module_context: bool,
     checked_scoping: Option<Scoping>,
+    builds: &mut Analysis,
     control_flow: bool,
 ) -> Option<Scoping> {
     // Follow candidate dependencies from observable roots. Reference-count
@@ -553,7 +557,7 @@ fn eliminate_dead_bindings<'a>(
     let scoping = if let Some(scoping) = checked_scoping {
         scoping
     } else {
-        let semantic = SemanticBuilder::new().build(program);
+        let semantic = builds.build(Build::Dce, program);
         if !semantic.diagnostics.is_empty() {
             return None;
         }
@@ -581,7 +585,7 @@ fn eliminate_dead_bindings<'a>(
         let mut folder = ConstantFolder::<false, true>::new(allocator);
         folder.visit_program(program);
         let checked = if folder.changed { None } else { Some(scoping) };
-        return eliminate_dead_bindings(allocator, program, module_context, checked, false);
+        return eliminate_dead_bindings(allocator, program, module_context, checked, builds, false);
     }
     if collector.candidates.is_empty() {
         return Some(scoping);
@@ -976,7 +980,15 @@ mod tests {
         .parse();
         SharedAnchors.visit_program(&mut parsed.program);
         // This pass also accepts parser-only ASTs: semantic IDs are unassigned.
-        run(&allocator, &mut parsed.program, true, false, false, None);
+        run(
+            &allocator,
+            &mut parsed.program,
+            true,
+            false,
+            false,
+            None,
+            &mut Analysis::default(),
+        );
         let code = oxc_codegen::Codegen::new().build(&parsed.program).code;
         assert!(code.contains("a = unknown + 1"), "{code}");
         assert!(code.contains("b = 9"), "{code}");

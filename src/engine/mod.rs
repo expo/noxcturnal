@@ -40,22 +40,8 @@ const RETAIN_INSPECTION: u32 = 1 << 4;
 const RETAIN_MODULE_FACTS: u32 = 1 << 5;
 const RETAIN_DECLARATOR_EDITING: u32 = 1 << 9;
 
-/// Field keys whose values come from Oxc's semantic analysis rather than the AST.
-const SEMANTIC_FIELD_KEYS: [&str; 6] = [
-    "global",
-    "read",
-    "write",
-    "bindingScopeId",
-    "calleeGlobal",
-    "rootGlobal",
-];
-
 fn decode_route_manifest(data: &[u8]) -> Result<CompiledManifest> {
-    decode_protocol_manifest(
-        data,
-        routed::has_direct_predicate_scalar,
-        &SEMANTIC_FIELD_KEYS,
-    )
+    decode_protocol_manifest(data, routed::has_direct_predicate_scalar)
 }
 
 #[derive(Default)]

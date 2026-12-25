@@ -6,6 +6,7 @@ use self_cell::self_cell;
 
 pub(crate) struct ParseOwner {
     pub(crate) allocator: Allocator,
+    pub(crate) counts: std::cell::Cell<Option<oxc_semantic::Stats>>,
     pub(crate) source: String,
     source_type: SourceType,
     parse_regular_expression: bool,
@@ -40,6 +41,7 @@ pub(crate) fn parse_owned(
     OwnedProgram::new(
         ParseOwner {
             allocator: Allocator::default(),
+            counts: std::cell::Cell::new(None),
             source,
             source_type,
             parse_regular_expression,

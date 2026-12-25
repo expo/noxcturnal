@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use crate::semantic::analysis::{Analysis, Build};
 use crate::syntax::parsed::{OwnedProgram, parse_owned, take_compatible};
 use napi::{Error, Result, Status, bindgen_prelude::Buffer};
 use napi_derive::napi;
@@ -28,7 +29,9 @@ use oxc_parser::Parser;
 use oxc_react_compiler::{
     CompilationMode, CompilerTarget, PanicThreshold, PluginOptions as ReactCompilerOptions,
 };
-use oxc_semantic::{NodeId, Scoping, SemanticBuilder, SymbolFlags};
+#[cfg(test)]
+use oxc_semantic::SemanticBuilder;
+use oxc_semantic::{NodeId, Scoping, SymbolFlags};
 use oxc_span::{GetSpan, SourceType, Span};
 use oxc_syntax::scope::ScopeFlags;
 use oxc_transformer::{
@@ -248,18 +251,14 @@ fn force_semantic_rebuild() -> bool {
         && std::env::var_os("NOXCTURNAL_TEST_REBUILD_SEMANTICS").as_deref() == Some("1".as_ref())
 }
 
-fn rebuild_semantics<'a>() -> SemanticBuilder<'a> {
+fn rebuild<'a>(
+    analysis: &mut Analysis,
+    reason: Build,
+    program: &'a Program<'a>,
+) -> oxc_semantic::SemanticBuilderReturn<'a> {
     #[cfg(test)]
     SEMANTIC_REBUILDS.set(SEMANTIC_REBUILDS.get() + 1);
-    SemanticBuilder::new()
-}
-
-fn rebuild_for_planning<'a>(program: &'a Program<'a>) -> oxc_semantic::SemanticBuilderReturn<'a> {
-    rebuild_semantics()
-        .with_build_nodes(true)
-        .with_excess_capacity(2.0)
-        .with_enum_eval(true)
-        .build(program)
+    analysis.build(reason, program)
 }
 
 pub fn transform(
@@ -469,12 +468,7 @@ fn transform_with_function_map(
                 false
             };
             if active_source_type.is_typescript() || has_decorators {
-                let built = {
-                    SemanticBuilder::new_compiler()
-                        .with_excess_capacity(2.0)
-                        .with_enum_eval(true)
-                        .build(&program)
-                };
+                let built = Build::Language.run(&program, Default::default());
                 if built.diagnostics.is_empty() {
                     if expression_decorator {
                         return Ok(unsupported("decorated-class-expression", [] as [String; 0]));
@@ -664,6 +658,7 @@ fn transform_with_function_map(
         !detector.0
     };
     let generic_pipeline = requires_generic_pipeline(&options) && !conditional_jsx_without_work;
+    let counts = final_program.borrow_owner().counts.get();
     if !generic_pipeline {
         let inserted_strictness = final_program.with_dependent_mut(|owner, parsed| {
             crate::output::materialize_module_strictness(
@@ -672,12 +667,16 @@ fn transform_with_function_map(
                 input_is_module,
             )
         });
-        let checked_scoping = crate::syntax::validation::validate_program(
-            &final_program.borrow_dependent().program,
-            "native-phase",
-            &final_program.borrow_owner().allocator,
-        )?
-        .scoping;
+        let input = &final_program.borrow_dependent().program;
+        let validated = if let Some(counts) = counts.filter(|_| !inserted_strictness) {
+            crate::syntax::validation::validate_program_with_stats(input, "native-phase", counts)?
+        } else {
+            crate::syntax::validation::validate_program(
+                input,
+                "native-phase",
+                &final_program.borrow_owner().allocator,
+            )?
+        };
         let should_render = inserted_strictness
             || options.constant_folding == Some(true)
             || options.dead_code_elimination == Some(true)
@@ -698,7 +697,8 @@ fn transform_with_function_map(
                 options.constant_folding == Some(true),
                 options.dead_code_elimination == Some(true),
                 options.optimization_module_context == Some(true),
-                (options.constant_folding != Some(true)).then_some(checked_scoping),
+                Some(validated.scoping),
+                &mut Analysis::new(Some(validated.stats)),
             );
             let (code, layer) = render_program(
                 &program,
@@ -813,18 +813,12 @@ fn transform_with_function_map(
             || focused_object_rest
             || (options.explicit_resource_management == Some(true) && source.contains("using"))
             || (options.async_generator_functions == Some(true) && source.contains("for"));
-        let semantic = {
-            SemanticBuilder::new_compiler()
-                .with_build_nodes(
-                    check_loop_heads
-                        || options.parameters == Some(true)
-                        || class_rewrite_selected
-                        || (options.async_functions == Some(true) && arguments_capture_selected),
-                )
-                .with_excess_capacity(2.0)
-                .with_enum_eval(true)
-                .build(&program)
-        };
+        let mut analysis = Analysis::new(counts);
+        let indexed = check_loop_heads
+            || options.parameters == Some(true)
+            || class_rewrite_selected
+            || (options.async_functions == Some(true) && arguments_capture_selected);
+        let semantic = analysis.build(Build::Input { indexed }, &program);
         if !semantic.diagnostics.is_empty() {
             return Err(crate::parse_failure::error(source, &semantic.diagnostics, "native-phase"));
         }
@@ -835,7 +829,7 @@ fn transform_with_function_map(
         {
             drop(semantic);
             plan.apply(allocator, &mut program, &mut structural_custom_helper_requests);
-            rebuild_for_planning(&program)
+            rebuild(&mut analysis,Build::LoopHeads,&program)
         } else {semantic};
         let arguments_plan = if arguments_capture_selected {
             super::arguments::prepare(&semantic.semantic, &options)
@@ -843,7 +837,7 @@ fn transform_with_function_map(
         let mut semantic = if let Some(plan) = arguments_plan {
             drop(semantic);
             structural_custom_helper_requests.prepend(super::arguments::run(allocator, &mut program, plan));
-            SemanticBuilder::new_compiler().with_build_nodes(true).with_enum_eval(true).build(&program)
+            analysis.build(Build::Arguments,&program)
         } else { semantic };
         if !semantic.diagnostics.is_empty() {
             return Ok(fatal("arguments-capture-semantic-error", semantic.diagnostics));
@@ -866,7 +860,7 @@ fn transform_with_function_map(
                     }
                     Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
                 }
-                semantic = rebuild_for_planning(&program);
+                semantic = rebuild(&mut analysis,Build::Captures,&program);
                 if !semantic.diagnostics.is_empty() {
                     return Ok(fatal(
                         "captured-loop-post-rewrite-semantic-error",
@@ -923,7 +917,7 @@ fn transform_with_function_map(
                 if !changed {
                     return Ok(fatal("classes-ast-target-missing", [] as [String; 0]));
                 }
-                let rebuilt = rebuild_for_planning(&program);
+                let rebuilt = rebuild(&mut analysis,Build::Classes,&program);
                 if !rebuilt.diagnostics.is_empty() {
                     return Ok(fatal(
                         "classes-post-rewrite-semantic-error",
@@ -1051,7 +1045,7 @@ fn transform_with_function_map(
             // Parameters can introduce `_len`, `_key`, and capture aliases.
             // Rebuild before planning ForOf so its reservation set includes
             // every binding now present in the program.
-            let semantic = rebuild_for_planning(&program);
+            let semantic = rebuild(&mut analysis,Build::Iteration,&program);
             if !semantic.diagnostics.is_empty() {
                 return Ok(fatal("pre-for-of-semantic-error", semantic.diagnostics));
             }
@@ -1101,7 +1095,7 @@ fn transform_with_function_map(
         let mut destructuring_ast_plan = if early_destructuring_ast_plan.is_some() {
             early_destructuring_ast_plan
         } else if options.destructuring == Some(true) || focused_object_rest {
-            let mut semantic = rebuild_for_planning(&program);
+            let mut semantic = rebuild(&mut analysis,Build::Destructuring,&program);
             if !semantic.diagnostics.is_empty() {
                 return Ok(fatal(
                     "pre-destructuring-semantic-error",
@@ -1170,7 +1164,7 @@ fn transform_with_function_map(
                 // locals captured by callbacks inside a loop. Settle those new
                 // captures before the flat block-scoping plan checks its postcondition.
                 let semantic = loop {
-                    let semantic = rebuild_for_planning(&program);
+                    let semantic = rebuild(&mut analysis,Build::BlockScoping,&program);
                     if !semantic.diagnostics.is_empty() {
                         return Ok(fatal(
                             "pre-block-scoping-semantic-error",
@@ -1234,10 +1228,7 @@ fn transform_with_function_map(
             // Structural changes such as ForOf's new try/catch scope need
             // a complete graph before handing the program to Oxc.
             let rebuilt = {
-                rebuild_semantics()
-                    .with_excess_capacity(2.0)
-                    .with_enum_eval(true)
-                    .build(&program)
+                rebuild(&mut analysis,Build::Downstream,&program)
             };
             if !rebuilt.diagnostics.is_empty() {
                 return Ok(fatal("post-rewrite-semantic-error", rebuilt.diagnostics));
@@ -1407,10 +1398,7 @@ fn transform_with_function_map(
             // planning the first round used. Only files that would otherwise have
             // been rejected here pay for the extra semantic build.
             let semantic = {
-                rebuild_semantics()
-                    .with_build_nodes(true)
-                    .with_excess_capacity(2.0)
-                    .build(&program)
+                rebuild(&mut analysis,Build::PostBlock,&program)
             };
             if !semantic.diagnostics.is_empty() {
                 return Ok(fatal(
@@ -1449,6 +1437,7 @@ fn transform_with_function_map(
             options.dead_code_elimination == Some(true),
             options.optimization_module_context == Some(true),
             None,
+            &mut analysis,
         );
         let dce_analysis_failed = options.dead_code_elimination == Some(true) && dce_scoping.is_none();
         if let Some(scoping) = dce_scoping {
@@ -1548,7 +1537,7 @@ fn transform_with_function_map(
         // Also exercise this boundary in debug tests with no natural rebuild.
         let refreshed = force_semantic_rebuild() || (post_block_invalidated && needs_reservations);
         if refreshed {
-            let rebuilt = rebuild_semantics().build(&program);
+            let rebuilt = rebuild(&mut analysis, Build::HelperProtection, &program);
             if !rebuilt.diagnostics.is_empty() {
                 return Ok(fatal("helper-global-semantic-error", rebuilt.diagnostics));
             }
@@ -1592,7 +1581,7 @@ fn transform_with_function_map(
         if !refreshed && dce_analysis_failed
             && has_helper_global_collision(&transformed.scoping, &helper_globals)
         {
-            let rebuilt = rebuild_semantics().build(&program);
+            let rebuilt = rebuild(&mut analysis, Build::Recovery, &program);
             if !rebuilt.diagnostics.is_empty() {
                 return Ok(fatal("helper-global-semantic-error", rebuilt.diagnostics));
             }
@@ -3502,6 +3491,83 @@ thread_local! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn counted_input_and_rewrites_do_not_recount_the_ast() {
+        use crate::semantic::analysis::TRACE;
+        let source = "function f({x}) {return x}";
+        let parsed = parse_owned(source.into(), source_type("input.cjs",source).unwrap(), false);
+        parsed
+            .borrow_owner()
+            .counts
+            .set(Some(oxc_semantic::Stats::count(
+                &parsed.borrow_dependent().program,
+            )));
+        TRACE.with_borrow_mut(Vec::clear);
+        let result = transform_resident(
+            source.into(),
+            "input.cjs".into(),
+            NativePreflightOptions {
+                parameters: Some(true),
+                ..Default::default()
+            },
+            false,
+            None,
+            Some(parsed),
+        )
+        .unwrap();
+        assert_eq!(result.status, "complete");
+        let events = TRACE.take();
+        assert_eq!(events[0], (Build::Input { indexed: true }, true, false));
+        assert!(events.iter().all(|event| !event.2), "{events:?}");
+    }
+
+    #[test]
+    fn fold_reuses_validation_until_an_actual_edit() {
+        use crate::semantic::analysis::TRACE;
+        for (expr, expected) in [("value", false), ("1 + 2", true)] {
+            TRACE.with_borrow_mut(Vec::clear);
+            let result = transform(
+                format!("globalThis.out = {expr};"),
+                "input.js".into(),
+                NativePreflightOptions {
+                    constant_folding: Some(true),
+                    dead_code_elimination: Some(true),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            assert_eq!(result.status, "complete");
+            let events = TRACE.take();
+            assert_eq!(
+                events.iter().any(|event| event.0 == Build::Dce),
+                expected,
+                "{events:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn arguments_capture_is_visible_in_analysis_trace() {
+        use crate::semantic::analysis::TRACE;
+        TRACE.with_borrow_mut(Vec::clear);
+        let result = transform(
+            "function f(){ const g = (x = arguments[0]) => x; arguments = [7]; return g(); }"
+                .into(),
+            "input.cjs".into(),
+            NativePreflightOptions {
+                parameters: Some(true),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(result.status, "complete");
+        let events = TRACE.take();
+        assert!(
+            events.contains(&(Build::Arguments, true, false)),
+            "{events:?}"
+        );
+    }
 
     fn needs_scoping(source: &str, options: &NativePreflightOptions) -> bool {
         let allocator = Allocator::default();
