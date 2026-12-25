@@ -386,6 +386,7 @@ pub(super) fn run_ast<'a>(
         error: None,
     };
     pass.visit_program(program);
+    pass.forward_names.capture_field_keys(allocator, program);
     match pass.error {
         Some(error) => Err(error),
         None => Ok(pass.changed),

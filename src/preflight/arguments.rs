@@ -32,6 +32,11 @@ pub(super) struct Plan {
 pub(super) struct ArrowNames {
     names: FxHashMap<NodeId, InferredName>,
     keys: FxHashMap<NodeId, String>,
+    field_keys: FxHashMap<NodeId, String>,
+    loop_heads: LoopHeads,
+    needs_factory: FxHashMap<NodeId, bool>,
+    first_iteration: String,
+    iteration_value: String,
     key_helper: String,
 }
 
@@ -209,23 +214,68 @@ impl ArrowNames {
     ) -> Self {
         let nodes = semantic.nodes();
         let mut keys = FxHashMap::default();
+        let mut field_keys = FxHashMap::default();
+        let mut loop_heads = LoopHeads::default();
         let mut names = FxHashMap::default();
         // Computed names must use the same normalized key as the original property.
         // Save only the primitive key; coercing a raw object twice can run user code.
-        for id in ids {
+        let mut needs_factory = FxHashMap::default();
+        let mut pending = Vec::new();
+        let mut ids = ids.fuse();
+        while let Some(id) = ids.next().or_else(|| pending.pop()) {
             let Some(parent) = nodes
                 .ancestor_ids(id)
                 .find(|id| !matches!(nodes.kind(*id), AstKind::ParenthesizedExpression(_)))
             else {
                 continue;
             };
-            if let AstKind::ObjectProperty(property) = nodes.kind(parent)
-                && property.computed
-                && property.key.static_name().is_none()
-            {
+            // An arrow in the key is not the property's named value. In
+            // particular it must not consume the value's key temporary.
+            let dynamic = match nodes.kind(parent) {
+                AstKind::ObjectProperty(property) => {
+                    if property.value.get_inner_expression().node_id() != id {
+                        continue;
+                    }
+                    (property.computed && property.key.static_name().is_none()).then_some(&mut keys)
+                }
+                AstKind::PropertyDefinition(property) => {
+                    if !property
+                        .value
+                        .as_ref()
+                        .is_some_and(|value| value.get_inner_expression().node_id() == id)
+                    {
+                        continue;
+                    }
+                    if !property.computed || property.key.static_name().is_some() {
+                        None
+                    } else {
+                        // Each evaluation needs its own key storage. A factory
+                        // also replaces the class's own NamedEvaluation site.
+                        let owner = nodes.parent_id(nodes.parent_id(parent));
+                        // A suspended class can have many computed fields.
+                        // Inspect its keys and enclosing loop heads only once.
+                        needs_factory.entry(owner).or_insert_with(|| {
+                            if let AstKind::Class(class) = nodes.kind(owner)
+                                && class.r#type == ClassType::ClassExpression
+                                && !super::classes::class_has_suspension(class)
+                            {
+                                if class.id.is_none() {
+                                    pending.push(owner);
+                                }
+                                return true;
+                            }
+                            loop_heads.collect_enclosing(semantic, owner);
+                            false
+                        });
+                        Some(&mut field_keys)
+                    }
+                }
+                _ => None,
+            };
+            if let Some(map) = dynamic {
                 let key = super::reserve_generated_name("_argumentsKey", reserved);
                 names.insert(id, InferredName::Key(key.clone()));
-                keys.insert(parent, key);
+                map.insert(parent, key);
                 continue;
             }
             let name = match nodes.kind(parent) {
@@ -233,10 +283,16 @@ impl ArrowNames {
                     .id
                     .get_binding_identifier()
                     .map(|id| id.name.to_string()),
-                AstKind::AssignmentExpression(assign) => match &assign.left {
-                    AssignmentTarget::AssignmentTargetIdentifier(id) => Some(id.name.to_string()),
-                    _ => None,
-                },
+                AstKind::AssignmentExpression(assign)
+                    if assign.operator.is_assign() || assign.operator.is_logical() =>
+                {
+                    match &assign.left {
+                        AssignmentTarget::AssignmentTargetIdentifier(id) => {
+                            Some(id.name.to_string())
+                        }
+                        _ => None,
+                    }
+                }
                 AstKind::ObjectProperty(property) if !property.method => property
                     .key
                     .static_name()
@@ -269,14 +325,28 @@ impl ArrowNames {
                 names.insert(id, InferredName::Static(name));
             }
         }
-        let key_helper = if keys.is_empty() {
+        let key_helper = if keys.is_empty() && field_keys.is_empty() {
             String::new()
         } else {
             super::reserve_generated_name("_toPropertyKey", reserved)
         };
+        let (first_iteration, iteration_value) = if field_keys.is_empty() {
+            (String::new(), String::new())
+        } else {
+            (
+                super::reserve_generated_name("_firstIteration", reserved),
+                super::reserve_generated_name("_iterationValue", reserved),
+            )
+        };
+        loop_heads.reserve(reserved);
         Self {
+            loop_heads,
+            first_iteration,
+            iteration_value,
             names,
             keys,
+            field_keys,
+            needs_factory,
             key_helper,
         }
     }
@@ -288,22 +358,40 @@ impl ArrowNames {
         inline_helpers: bool,
     ) -> CustomHelperRequests {
         let mut requests = CustomHelperRequests::default();
-        if !self.keys.is_empty() {
+        self.loop_heads.apply(allocator, program, &mut requests);
+        if !self.key_helper.is_empty() {
             requests.materialize_generated(
                 &INLINE_TO_PROPERTY_KEY_HELPER_DESCRIPTOR,
                 inline_helpers,
                 &[("_toPropertyKey", &self.key_helper)],
             );
+        }
+        if !self.keys.is_empty() {
             let mut declarations: Vec<_> = self.keys.values().cloned().collect();
             declarations.sort();
-            let source = allocator.alloc_str(&format!("var {};", declarations.join(",")));
-            let mut parsed = Parser::new(allocator, source, SourceType::cjs()).parse();
-            assert!(parsed.diagnostics.is_empty());
-            let mut declaration = parsed.program.body.remove(0);
-            Anchors(Span::new(0, 0)).visit_statement(&mut declaration);
-            program.body.insert(0, declaration);
+            program.body.insert(
+                0,
+                key_declaration(allocator, &declarations, VariableDeclarationKind::Var),
+            );
         }
         requests
+    }
+
+    // Place declarations after parameter lowering has moved defaults into
+    // their own function bodies, so each invocation has independent storage.
+    pub(super) fn capture_field_keys<'a>(
+        &mut self,
+        allocator: &'a Allocator,
+        program: &mut Program<'a>,
+    ) {
+        if !self.field_keys.is_empty() {
+            FieldKeys {
+                allocator,
+                names: self,
+                pending: Vec::new(),
+            }
+            .visit_program(program);
+        }
     }
 
     pub(super) fn capture_key<'a>(
@@ -312,29 +400,38 @@ impl ArrowNames {
         property: &mut ObjectProperty<'a>,
     ) {
         if let Some(key) = self.keys.remove(&property.node_id.get()) {
-            let ast = AstBuilder::new(allocator);
-            let span = property.key.span();
-            let original = property.key.take_in(&ast).into_expression();
-            let normalized = Expression::new_call_expression(
-                span,
-                Expression::new_identifier(span, allocator.alloc_str(&self.key_helper), &ast),
-                None::<oxc_allocator::Box<'a, TSTypeParameterInstantiation<'a>>>,
-                [Argument::from(original)],
-                false,
-                &ast,
-            );
-            property.key = PropertyKey::from(Expression::new_assignment_expression(
-                span,
-                AssignmentOperator::Assign,
-                AssignmentTarget::new_assignment_target_identifier(
-                    span,
-                    allocator.alloc_str(&key),
-                    &ast,
-                ),
-                normalized,
-                &ast,
-            ));
+            self.normalize_key(allocator, &mut property.key, &key);
         }
+    }
+
+    fn normalize_key<'a>(
+        &self,
+        allocator: &'a Allocator,
+        property_key: &mut PropertyKey<'a>,
+        key: &str,
+    ) {
+        let ast = AstBuilder::new(allocator);
+        let span = property_key.span();
+        let original = property_key.take_in(&ast).into_expression();
+        let normalized = Expression::new_call_expression(
+            span,
+            Expression::new_identifier(span, allocator.alloc_str(&self.key_helper), &ast),
+            None::<oxc_allocator::Box<'a, TSTypeParameterInstantiation<'a>>>,
+            [Argument::from(original)],
+            false,
+            &ast,
+        );
+        *property_key = PropertyKey::from(Expression::new_assignment_expression(
+            span,
+            AssignmentOperator::Assign,
+            AssignmentTarget::new_assignment_target_identifier(
+                span,
+                allocator.alloc_str(key),
+                &ast,
+            ),
+            normalized,
+            &ast,
+        ));
     }
 
     pub(super) fn take<'a>(
@@ -357,6 +454,382 @@ impl ArrowNames {
     }
 }
 
+fn key_declaration<'a>(
+    allocator: &'a Allocator,
+    keys: &[String],
+    kind: VariableDeclarationKind,
+) -> Statement<'a> {
+    let ast = AstBuilder::new(allocator);
+    let span = Span::default();
+    let declarations = keys.iter().map(|key| {
+        VariableDeclarator::new(
+            span,
+            BindingPattern::new_binding_identifier(span, allocator.alloc_str(key), &ast),
+            None::<oxc_allocator::Box<'a, TSTypeAnnotation<'a>>>,
+            None,
+            false,
+            &ast,
+        )
+    });
+    Statement::VariableDeclaration(VariableDeclaration::boxed(
+        span,
+        kind,
+        oxc_allocator::Vec::from_iter_in(declarations, &ast),
+        false,
+        &ast,
+    ))
+}
+
+// A field initializer can run long after class evaluation. Declarations
+// have a block to own their keys. An expression can run repeatedly in the
+// same block, so give it a fresh lexical environment on each evaluation.
+// Suspension in heritage or keys must stay in the enclosing function.
+struct FieldKeys<'a, 'p> {
+    allocator: &'a Allocator,
+    names: &'p mut ArrowNames,
+    pending: Vec<String>,
+}
+
+impl<'a> FieldKeys<'a, '_> {
+    fn take_declaration(&mut self, start: usize) -> Option<Statement<'a>> {
+        if start == self.pending.len() {
+            return None;
+        }
+        let declaration = key_declaration(
+            self.allocator,
+            &self.pending[start..],
+            VariableDeclarationKind::Let,
+        );
+        self.pending.truncate(start);
+        Some(declaration)
+    }
+
+    fn visit_iteration_body(&mut self, body: &mut Statement<'a>) {
+        let start = self.pending.len();
+        self.visit_statement(body);
+        if let Some(declaration) = self.take_declaration(start) {
+            let ast = AstBuilder::new(self.allocator);
+            *body = Statement::new_block_statement(
+                body.span(),
+                [declaration, body.take_in(&ast)],
+                &ast,
+            );
+        }
+    }
+
+    fn visit_iteration(
+        &mut self,
+        left: &mut ForStatementLeft<'a>,
+        right: &mut Expression<'a>,
+        body: &mut Statement<'a>,
+    ) {
+        // Only the left and body execute once per item.
+        self.visit_expression(right);
+        let start = self.pending.len();
+        self.visit_for_statement_left(left);
+        let Some(declaration) = self.take_declaration(start) else {
+            self.visit_iteration_body(body);
+            return;
+        };
+        self.visit_iteration_body(body);
+        let ast = AstBuilder::new(self.allocator);
+        let span = left.span();
+        let name = self.allocator.alloc_str(&self.names.iteration_value);
+        let item = VariableDeclarator::new(
+            span,
+            BindingPattern::new_binding_identifier(span, name, &ast),
+            None::<oxc_allocator::Box<'a, TSTypeAnnotation<'a>>>,
+            None,
+            false,
+            &ast,
+        );
+        let head = ForStatementLeft::VariableDeclaration(VariableDeclaration::boxed(
+            span,
+            VariableDeclarationKind::Const,
+            [item],
+            false,
+            &ast,
+        ));
+        let value = Expression::new_identifier(span, name, &ast);
+        let binding = match std::mem::replace(left, head) {
+            ForStatementLeft::VariableDeclaration(mut decl) => {
+                decl.declarations[0].init = Some(value);
+                Statement::VariableDeclaration(decl)
+            }
+            target => {
+                let assignment = Expression::new_assignment_expression(
+                    span,
+                    AssignmentOperator::Assign,
+                    AssignmentTarget::try_from(target).expect("iteration assignment target"),
+                    value,
+                    &ast,
+                );
+                Statement::new_expression_statement(span, assignment, &ast)
+            }
+        };
+        *body = Statement::new_block_statement(
+            body.span(),
+            [declaration, binding, body.take_in(&ast)],
+            &ast,
+        );
+    }
+
+    // A suspended class cannot cross a function boundary. Keep its key in
+    // a fresh iteration block outside the original body's lexical bindings.
+    fn stop_unless(&self, test: Expression<'a>) -> Statement<'a> {
+        let ast = AstBuilder::new(self.allocator);
+        let span = test.span();
+        Statement::new_if_statement(
+            span,
+            Expression::new_unary_expression(span, UnaryOperator::LogicalNot, test, &ast),
+            Statement::new_break_statement(span, None, &ast),
+            None,
+            &ast,
+        )
+    }
+
+    fn visit_loop_test(&mut self, test: &mut Expression<'a>, body: &mut Statement<'a>) {
+        let start = self.pending.len();
+        self.visit_expression(test);
+        self.visit_statement(body);
+        if let Some(declaration) = self.take_declaration(start) {
+            let ast = AstBuilder::new(self.allocator);
+            let condition = std::mem::replace(
+                test,
+                Expression::new_boolean_literal(test.span(), true, &ast),
+            );
+            *body = Statement::new_block_statement(
+                body.span(),
+                [declaration, self.stop_unless(condition), body.take_in(&ast)],
+                &ast,
+            );
+        }
+    }
+
+    // Continue enters the next iteration through the original loop. Run
+    // updates and post-tests there, after a for-let loop has copied its
+    // bindings, and skip the step only on the first entry.
+    fn after_first(&self, step: Statement<'a>) -> Statement<'a> {
+        let ast = AstBuilder::new(self.allocator);
+        let span = step.span();
+        let first = self.allocator.alloc_str(&self.names.first_iteration);
+        let clear = Expression::new_assignment_expression(
+            span,
+            AssignmentOperator::Assign,
+            AssignmentTarget::new_assignment_target_identifier(span, first, &ast),
+            Expression::new_boolean_literal(span, false, &ast),
+            &ast,
+        );
+        Statement::new_if_statement(
+            span,
+            Expression::new_identifier(span, first, &ast),
+            Statement::new_expression_statement(span, clear, &ast),
+            Some(step),
+            &ast,
+        )
+    }
+}
+
+impl<'a> VisitMut<'a> for FieldKeys<'a, '_> {
+    fn visit_statement(&mut self, statement: &mut Statement<'a>) {
+        // Keep any labels directly attached to the loop for labelled continue.
+        let mut inner = &mut *statement;
+        while let Statement::LabeledStatement(label) = inner {
+            inner = &mut label.body;
+        }
+        let ast = AstBuilder::new(self.allocator);
+        match inner {
+            Statement::ForStatement(loop_) => {
+                let loop_ = &mut **loop_;
+                if let Some(init) = &mut loop_.init {
+                    self.visit_for_statement_init(init);
+                }
+                let start = self.pending.len();
+                if let Some(update) = &mut loop_.update {
+                    self.visit_expression(update);
+                }
+                if self.pending.len() == start {
+                    if let Some(test) = &mut loop_.test {
+                        self.visit_loop_test(test, &mut loop_.body);
+                    } else {
+                        self.visit_iteration_body(&mut loop_.body);
+                    }
+                    return;
+                }
+                let update = loop_.update.take().expect("field key in update");
+                let mut body = oxc_allocator::Vec::new_in(&ast);
+                body.push(self.after_first(Statement::new_expression_statement(
+                    update.span(),
+                    update,
+                    &ast,
+                )));
+                if let Some(mut test) = loop_.test.take() {
+                    self.visit_expression(&mut test);
+                    body.push(self.stop_unless(test));
+                }
+                self.visit_statement(&mut loop_.body);
+                body.insert(
+                    0,
+                    self.take_declaration(start).expect("field key in update"),
+                );
+                body.push(loop_.body.take_in(&ast));
+                loop_.body = Statement::new_block_statement(loop_.span, body, &ast);
+            }
+            Statement::DoWhileStatement(loop_) => {
+                let loop_ = &mut **loop_;
+                let start = self.pending.len();
+                self.visit_statement(&mut loop_.body);
+                self.visit_expression(&mut loop_.test);
+                let Some(declaration) = self.take_declaration(start) else {
+                    return;
+                };
+                let test = std::mem::replace(
+                    &mut loop_.test,
+                    Expression::new_boolean_literal(loop_.span, true, &ast),
+                );
+                let step = self.after_first(self.stop_unless(test));
+                loop_.body = Statement::new_block_statement(
+                    loop_.span,
+                    [declaration, step, loop_.body.take_in(&ast)],
+                    &ast,
+                );
+            }
+            _ => {
+                walk_mut::walk_statement(self, inner);
+                return;
+            }
+        }
+        let span = statement.span();
+        let first = VariableDeclarator::new(
+            span,
+            BindingPattern::new_binding_identifier(
+                span,
+                self.allocator.alloc_str(&self.names.first_iteration),
+                &ast,
+            ),
+            None::<oxc_allocator::Box<'a, TSTypeAnnotation<'a>>>,
+            Some(Expression::new_boolean_literal(span, true, &ast)),
+            false,
+            &ast,
+        );
+        let declaration = Statement::new_variable_declaration(
+            span,
+            VariableDeclarationKind::Let,
+            [first],
+            false,
+            &ast,
+        );
+        *statement =
+            Statement::new_block_statement(span, [declaration, statement.take_in(&ast)], &ast);
+    }
+
+    fn visit_for_of_statement(&mut self, statement: &mut ForOfStatement<'a>) {
+        self.visit_iteration(
+            &mut statement.left,
+            &mut statement.right,
+            &mut statement.body,
+        );
+    }
+
+    fn visit_for_in_statement(&mut self, statement: &mut ForInStatement<'a>) {
+        self.visit_iteration(
+            &mut statement.left,
+            &mut statement.right,
+            &mut statement.body,
+        );
+    }
+
+    fn visit_while_statement(&mut self, statement: &mut WhileStatement<'a>) {
+        self.visit_loop_test(&mut statement.test, &mut statement.body);
+    }
+
+    fn visit_property_definition(&mut self, property: &mut PropertyDefinition<'a>) {
+        if let Some(key) = self.names.field_keys.get(&property.node_id.get()) {
+            self.pending.push(key.clone());
+            self.names
+                .normalize_key(self.allocator, &mut property.key, key);
+        }
+        walk_mut::walk_property_definition(self, property);
+    }
+
+    fn visit_statements(&mut self, statements: &mut oxc_allocator::Vec<'a, Statement<'a>>) {
+        let start = self.pending.len();
+        walk_mut::walk_statements(self, statements);
+        if let Some(declaration) = self.take_declaration(start) {
+            statements.insert(0, declaration);
+        }
+    }
+
+    fn visit_expression(&mut self, expression: &mut Expression<'a>) {
+        let id = expression.node_id();
+        if !matches!(expression, Expression::ClassExpression(_))
+            || self.names.needs_factory.remove(&id) != Some(true)
+        {
+            walk_mut::walk_expression(self, expression);
+            return;
+        }
+        let start = self.pending.len();
+        walk_mut::walk_expression(self, expression);
+        let Some(declaration) = self.take_declaration(start) else {
+            return;
+        };
+        let ast = AstBuilder::new(self.allocator);
+        let span = expression.span();
+        if let Some(key) = self.names.take(self.allocator, id, span) {
+            name_value(&ast, expression, key);
+        }
+        let result = Statement::new_return_statement(span, Some(expression.take_in(&ast)), &ast);
+        let factory = Expression::new_arrow_function_expression(
+            span,
+            false,
+            None::<oxc_allocator::Box<'a, TSTypeParameterDeclaration<'a>>>,
+            FormalParameters::boxed(
+                span,
+                FormalParameterKind::ArrowFormalParameters,
+                [],
+                None::<oxc_allocator::Box<'a, FormalParameterRest<'a>>>,
+                &ast,
+            ),
+            None::<oxc_allocator::Box<'a, TSTypeAnnotation<'a>>>,
+            ArrowFunctionBody::FunctionBody(FunctionBody::boxed(
+                span,
+                [],
+                [declaration, result],
+                &ast,
+            )),
+            &ast,
+        );
+        *expression = Expression::new_call_expression(
+            span,
+            factory,
+            None::<oxc_allocator::Box<'a, TSTypeParameterInstantiation<'a>>>,
+            [],
+            false,
+            &ast,
+        );
+    }
+
+    fn visit_arrow_function_body(&mut self, body: &mut ArrowFunctionBody<'a>) {
+        let start = self.pending.len();
+        walk_mut::walk_arrow_function_body(self, body);
+        if let Some(declaration) = self.take_declaration(start) {
+            let ast = AstBuilder::new(self.allocator);
+            let span = body.span();
+            let result = Statement::new_return_statement(
+                span,
+                Some(body.take_in(&ast).into_expression()),
+                &ast,
+            );
+            *body = ArrowFunctionBody::FunctionBody(FunctionBody::boxed(
+                span,
+                [],
+                [declaration, result],
+                &ast,
+            ));
+        }
+    }
+}
+
 pub(super) fn run<'a>(
     allocator: &'a Allocator,
     program: &mut Program<'a>,
@@ -365,15 +838,15 @@ pub(super) fn run<'a>(
     let requests = plan
         .names
         .materialize(allocator, program, plan.inline_helpers);
-    Capture {
+    let mut capture = Capture {
         allocator,
         groups: plan.groups,
         reserved: plan.reserved,
         names: plan.names,
-
         templates: FxHashMap::default(),
-    }
-    .visit_program(program);
+    };
+    capture.visit_program(program);
+    capture.names.capture_field_keys(allocator, program);
     requests
 }
 
@@ -637,6 +1110,24 @@ impl LoopHeads {
         reserved.extend(helpers.map(str::to_owned));
         plan.reserve(&mut reserved);
         Some(plan)
+    }
+
+    fn collect_enclosing(&mut self, semantic: &Semantic<'_>, owner: NodeId) {
+        let nodes = semantic.nodes();
+        for ancestor in nodes.ancestor_ids(owner) {
+            let AstKind::VariableDeclaration(decl) = nodes.kind(ancestor) else {
+                continue;
+            };
+            match nodes.parent_kind(ancestor) {
+                AstKind::ForOfStatement(stmt) if stmt.left.node_id() == ancestor => {
+                    self.collect(semantic, decl, &stmt.right)
+                }
+                AstKind::ForInStatement(stmt) if stmt.left.node_id() == ancestor => {
+                    self.collect(semantic, decl, &stmt.right)
+                }
+                _ => {}
+            }
+        }
     }
 
     fn collect(

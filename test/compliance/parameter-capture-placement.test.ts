@@ -434,6 +434,40 @@ test('private field arrows preserve their names and use shared rest copying for 
   expect(runInNewContext(code)).toEqual(['#read0', 1, [2, 3, [4, 5]], [2, 6, []]]);
 });
 
+test('only the value arrow receives the computed property name', () => {
+  const source = `
+    class Child extends Object {
+      make() { return { [(x = super.x) => x]: (y = super.x) => y }; }
+    }
+    const [[key, fn]] = Object.entries(new Child().make());
+    globalThis.result = [fn.name === key, fn(3)];
+  `;
+  expect(runInNewContext(compile(source, { transforms: { parameters: true } }))).toEqual([true, 3]);
+});
+
+test('forwarding field arrows retain per-class computed names and coerce keys once', () => {
+  const source = `
+    let calls = 0;
+    function make(key) {
+      const obj = { [Symbol.toPrimitive]() { calls++; return key; } };
+      return class extends Object {
+        [obj] = (x = super.x) => x;
+        static [key] = (y = super.y) => y;
+      };
+    }
+    const symbol = Symbol('read');
+    const A = make('first'), B = make(symbol);
+    globalThis.result = [A.first.name, B[symbol].name, new A().first.name, new B()[symbol].name, calls];
+  `;
+  expect(runInNewContext(compile(source, { transforms: { parameters: true } }))).toEqual([
+    'first',
+    '[read]',
+    'first',
+    '[read]',
+    2,
+  ]);
+});
+
 test('forwarded async arrows keep their prototype and promise timing', async () => {
   const source = `
     class Child extends Object { make() { return async (x = super.x) => x; } }
@@ -448,6 +482,49 @@ test('forwarded async arrows keep their prototype and promise timing', async () 
   ).resolves.toEqual([true, '[object AsyncFunction]', ['result', 'tick']]);
 });
 
+test('computed field name storage is fresh for each loop iteration and parameter default', () => {
+  const source = `
+    const classes = [];
+    for (const key of ['a', 'b']) classes.push(class extends Object { [key] = (x = super.x) => x; });
+    function make(key, C = class extends Object { [key] = (x = super.x) => x; }) { return C; }
+    const A = make('a'), B = make('b');
+    globalThis.result = [new classes[0]().a.name, new classes[1]().b.name, new A().a.name, new B().b.name];
+  `;
+  expect(runInNewContext(compile(source, { transforms: { parameters: true } }))).toEqual([
+    'a',
+    'b',
+    'a',
+    'b',
+  ]);
+});
+
+test.each(['parameters', 'combined', 'split'])(
+  'computed arrow names belong to each class evaluation (%s)',
+  mode => {
+    const source = `
+    let i = 0;
+    class Outer {
+      C = class extends Object {
+        static initialName = this.name;
+        [++i] = (x = super.x) => x;
+      };
+    }
+    const a = new Outer(), b = new Outer();
+    const classes = [];
+    for (let n = 0; n < 2 && classes.push(class extends Object {
+      [n] = (x = super.x) => x;
+    }); n++) {}
+    globalThis.result = [a.C.initialName, new a.C()[1].name, new b.C()[2].name,
+      ...classes.map((C, n) => new C()[n].name)];
+  `;
+    const input = mode === 'split' ? compile(source, { transforms: { parameters: true } }) : source;
+    const code = compile(input, {
+      transforms: { parameters: mode !== 'split', blockScoping: mode !== 'parameters' },
+    });
+    expect(runInNewContext(code)).toEqual(['C', '1', '2', '0', '1']);
+  },
+);
+
 test('async forwarding works without Object.setPrototypeOf', async () => {
   const source = `
     class Child extends Object { make() { return async (x = super.x) => x; } }
@@ -459,3 +536,142 @@ test('async forwarding works without Object.setPrototypeOf', async () => {
     runInNewContext(compile(source, { transforms: { parameters: true } })),
   ).resolves.toEqual(['AsyncFunction', 4]);
 });
+
+test.each([false, true])(
+  'suspended field keys in loop tests retain each evaluation (split: %s)',
+  async split => {
+    const source = `
+    async function read() {
+      const classes = [];
+      for (let i = 0; i < 2 && classes.push(class extends Object {
+        [await i] = (x = super.x) => x;
+      }); i++) {}
+      return classes.map((C, i) => new C()[i].name);
+    }
+    globalThis.result = read();
+  `;
+    const code = compile(source, { transforms: { parameters: true } });
+    const output = split ? compile(code, { transforms: { blockScoping: true } }) : code;
+    await expect(runInNewContext(output)).resolves.toEqual(['0', '1']);
+  },
+);
+
+test.each(['parameters', 'combined', 'split'])(
+  'suspended class keys survive do-while tests and for updates (%s)',
+  async mode => {
+    const source = `
+    async function read() {
+      const after = [], updates = [], log = [], captures = [];
+      let n = 0;
+      again: do {
+        n++;
+        if (n === 1) continue again;
+        log.push(n);
+      } while (after.push(class extends Object {
+        [await (n - 1)] = (x = super.x) => x;
+      }) && n < 2);
+      outer: for (let i = 0; i < 2; updates.push(class extends Object {
+        [await i] = (x = super.x) => x;
+      }), i++) {
+        captures.push(() => i);
+        for (;;) {
+          if (i === 0) continue outer;
+          break;
+        }
+        log.push(i);
+      }
+      const names = classes => classes.map((C, i) => new C()[i].name);
+      return [names(after), names(updates), log, captures.map(f => f())];
+    }
+    globalThis.result = read();
+  `;
+    const input = mode === 'split' ? compile(source, { transforms: { parameters: true } }) : source;
+    const code = compile(input, {
+      transforms: { parameters: mode !== 'split', blockScoping: mode !== 'parameters' },
+    });
+    await expect(runInNewContext(code)).resolves.toEqual([
+      ['0', '1'],
+      ['0', '1'],
+      [2, 1],
+      [0, 1],
+    ]);
+  },
+);
+
+test.each(['parameters', 'combined', 'split'])(
+  'suspended field names in unbraced iteration bodies have fresh storage (%s)',
+  async mode => {
+    const source = `
+      async function run() {
+        const of = [], keys = [], open = [];
+        for (const i of [0, 1]) of.push(class extends Object { [await i] = (x = super.x) => x; });
+        for (const i in [0, 1]) keys.push(class extends Object { [await i] = (x = super.x) => x; });
+        let i = 0;
+        again: for (;;) if (i === 2) break again;
+          else open.push(class extends Object { [await i++] = (x = super.x) => x; });
+        return [of, keys, open].map(list => list.map((C, i) => new C()[i].name));
+      }
+      globalThis.result = run();
+    `;
+    const input = mode === 'split' ? compile(source, { transforms: { parameters: true } }) : source;
+    const code = compile(input, {
+      transforms: { parameters: mode !== 'split', blockScoping: mode !== 'parameters' },
+    });
+    await expect(runInNewContext(code)).resolves.toEqual([
+      ['0', '1'],
+      ['0', '1'],
+      ['0', '1'],
+    ]);
+  },
+);
+
+test.each(['parameters', 'combined', 'split'])(
+  'suspended field names in loop binding and assignment defaults belong to each iteration (%s)',
+  async mode => {
+    const source = `
+      async function run() {
+        const bound = [], assigned = [];
+        let index = 0, C;
+        outer: for (const [K = class extends Object { [await index++] = (x = super.x) => x; }] of [[], []]) {
+          let index = 99;
+          bound.push(K);
+          continue outer;
+        }
+        index = 0;
+        for ([C = class extends Object { [await index++] = (x = super.x) => x; }] of [[], []])
+          assigned.push(C);
+        return [bound,assigned].map(list => list.map((Ctor, i) => new Ctor()[i].name));
+      }
+      globalThis.result = run();
+    `;
+    const input = mode === 'split' ? compile(source, { transforms: { parameters: true } }) : source;
+    const code = compile(input, {
+      transforms: { parameters: mode !== 'split', blockScoping: mode !== 'parameters' },
+    });
+    await expect(runInNewContext(code)).resolves.toEqual([
+      ['0', '1'],
+      ['0', '1'],
+    ]);
+  },
+);
+
+test.each(['C', '(read = () => C, [[]])'])(
+  'moving a suspended loop binding preserves the iterable TDZ for %s',
+  async iterable => {
+    const code = compile(
+      `
+      async function run() {
+        const C = [[]];
+        let read;
+        for (const [C = class extends Object { [await 0] = (x = super.x) => x; }] of ${iterable}) {}
+        return read?.();
+      }
+      globalThis.result = run();
+    `,
+      { transforms: { parameters: true } },
+    );
+    const split = compile(code, { transforms: { blockScoping: true } });
+    await expect(runInNewContext(split)).rejects.toMatchObject({ name: 'ReferenceError' });
+    await expect(runInNewContext(code)).rejects.toMatchObject({ name: 'ReferenceError' });
+  },
+);
