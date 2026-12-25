@@ -1369,6 +1369,8 @@ impl<'a> VisitMut<'a> for OrdinaryParameterLowerer<'a, '_> {
             match replacement {
                 Ok(replacement) => {
                     *expression = replacement;
+                    #[cfg(feature = "semantic_trace")]
+                    eprintln!("rewrite parameters");
                     self.changed = true;
                     walk_mut::walk_expression(self, expression);
                 }
@@ -1468,6 +1470,8 @@ impl<'a> VisitMut<'a> for OrdinaryParameterLowerer<'a, '_> {
             } else {
                 body.statements.splice(0..0, prologue);
             }
+            #[cfg(feature = "semantic_trace")]
+            eprintln!("rewrite parameters");
             self.changed = true;
         }
         walk_mut::walk_function(self, function, flags);

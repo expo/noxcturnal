@@ -279,6 +279,8 @@ impl<'a> CapturedLoopAstLowerer<'a, '_> {
                 }
             }
         }
+        #[cfg(feature = "semantic_trace")]
+        eprintln!("rewrite block_scoping");
         self.changed = true;
         Some(helpers)
     }
@@ -1323,6 +1325,24 @@ fn captured_loop_mutations(
         .filter_map(|fact| fact.parent.map(|p| (fact.node_id, p)))
         .collect();
     let depths = capture_batch_depths(semantic, &loops, &parents);
+    #[cfg(feature = "semantic_trace")]
+    {
+        let roots = loops.len() - parents.len();
+        let planned = roots + depths.as_ref().map_or(0, FxHashMap::len);
+        let mode = if parents.is_empty() {
+            "siblings"
+        } else if depths.is_none() {
+            "serial"
+        } else if planned == loops.len() {
+            "batch"
+        } else {
+            "dependency"
+        };
+        eprintln!(
+            "capture mode={mode} roots={roots} planned={planned} deferred={}",
+            loops.len() - planned
+        );
+    }
     let mut pending = loops
         .into_values()
         .filter(|candidate| {

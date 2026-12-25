@@ -3,13 +3,27 @@
 use oxc_ast::{AstKind, ast::Program};
 use oxc_semantic::{SemanticBuilder, SemanticBuilderReturn, Stats};
 
-/// Opt-in timings for work outside Oxc's builder. Operation spans include
-/// nested stages. Stage spans end before the next analysis or projection.
+// Track nested instrumented spans separately on each transform thread.
+#[cfg(feature = "semantic_trace")]
+thread_local! {
+    static CHILD_NS: std::cell::RefCell<Vec<u128>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+#[cfg(feature = "semantic_trace")]
+fn charge_parent(ns: u128) {
+    CHILD_NS.with_borrow_mut(|stack| {
+        if let Some(parent) = stack.last_mut() {
+            *parent += ns;
+        }
+    });
+}
+
 #[cfg(feature = "semantic_trace")]
 pub(crate) struct Timing(&'static str, std::time::Instant);
 #[cfg(feature = "semantic_trace")]
 impl Timing {
     pub(crate) fn start(name: &'static str) -> Self {
+        CHILD_NS.with_borrow_mut(|stack| stack.push(0));
         Self(name, std::time::Instant::now())
     }
 }
@@ -18,7 +32,14 @@ impl Drop for Timing {
     fn drop(&mut self) {
         use std::io::Write;
         let elapsed = self.1.elapsed().as_nanos();
-        let _ = writeln!(std::io::stderr().lock(), "timing {} ns={elapsed}", self.0);
+        let children = CHILD_NS.with_borrow_mut(|stack| stack.pop().unwrap());
+        charge_parent(elapsed);
+        let _ = writeln!(
+            std::io::stderr().lock(),
+            "timing {} ns={elapsed} exclusive_ns={}",
+            self.0,
+            elapsed.saturating_sub(children)
+        );
     }
 }
 
@@ -134,6 +155,7 @@ impl Build {
         {
             use std::io::Write;
             let elapsed = start.elapsed();
+            charge_parent(elapsed.as_nanos());
             let actual = result.semantic.stats();
             let _ = writeln!(
                 std::io::stderr().lock(),

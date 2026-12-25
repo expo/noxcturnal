@@ -1417,6 +1417,8 @@ impl<'a> DestructuringDeclaratorLowerer<'a, '_> {
                     ast.builder(),
                 );
             }
+            #[cfg(feature = "semantic_trace")]
+            eprintln!("rewrite destructuring");
             self.changed = true;
             return;
         }
@@ -1518,6 +1520,8 @@ impl<'a> DestructuringDeclaratorLowerer<'a, '_> {
                 Some(root),
             );
         }
+        #[cfg(feature = "semantic_trace")]
+        eprintln!("rewrite destructuring");
         self.changed = true;
     }
 }
@@ -1630,6 +1634,8 @@ impl<'a> VisitMut<'a> for DestructuringDeclaratorLowerer<'a, '_> {
             let count = replacements.len();
             declaration.declarations.splice(index..=index, replacements);
             index += count;
+            #[cfg(feature = "semantic_trace")]
+            eprintln!("rewrite destructuring");
             self.changed = true;
         }
         walk_mut::walk_variable_declaration(self, declaration);
@@ -1698,6 +1704,8 @@ impl<'a> VisitMut<'a> for DestructuringDeclaratorLowerer<'a, '_> {
                 ));
             clause.param = Some(param);
             clause.body.body.insert(0, declaration);
+            #[cfg(feature = "semantic_trace")]
+            eprintln!("rewrite destructuring");
             self.changed = true;
         }
         walk_mut::walk_catch_clause(self, clause);
@@ -1791,6 +1799,8 @@ impl<'a> VisitMut<'a> for DestructuringDeclaratorLowerer<'a, '_> {
                 ast.builder(),
             );
         }
+        #[cfg(feature = "semantic_trace")]
+        eprintln!("rewrite destructuring");
         self.changed = true;
     }
 }
