@@ -3698,6 +3698,52 @@ mod tests {
     }
 
     #[test]
+    fn nested_capture_batches_preserve_header_and_body_dependencies() {
+        use crate::semantic::analysis::TRACE;
+        for (source, rounds) in [
+            (
+                "for(let i=0;i<3;i++){log(i);for(let k in xs)save(()=>[i,k]);for(const v of xs)save(()=>[i,v])}",
+                1,
+            ),
+            ("for(let k in xs)for(let i=0;i<3;i++)save(()=>[k,i])", 1),
+            (
+                "for(let i=0;test(()=>i);i++)for(let k in xs)save(()=>[i,k])",
+                2,
+            ),
+            (
+                "for(let i=0;i<3;i++){for(let k in xs){save(()=>[i,k]);break}}",
+                2,
+            ),
+            (
+                "for(let i=0;i<3;i++)if(test)for(let k in xs)save(()=>[i,k])",
+                2,
+            ),
+        ] {
+            TRACE.with_borrow_mut(Vec::clear);
+            let result = transform(
+                source.into(),
+                "input.cjs".into(),
+                NativePreflightOptions {
+                    block_scoping: Some(true),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            assert_eq!(result.status, "complete");
+            let builds = TRACE
+                .take()
+                .into_iter()
+                .filter(|e| e.0 == Build::Captures)
+                .count();
+            assert_eq!(
+                builds,
+                if force_semantic_rebuild() { 2 } else { rounds },
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
     fn straight_nested_captures_share_one_round() {
         use crate::semantic::analysis::TRACE;
         for depth in [1, 2, 4, 8] {

@@ -2620,3 +2620,22 @@ test.each([
   );
   await expect(result).rejects.toMatchObject({ name: 'ReferenceError' });
 });
+
+test('classic and enumerating loops preserve captures across sibling statements', () => {
+  const result = execute<{ result: string[] }>(
+    `
+      const reads = [];
+      const _loop = 'value';
+      for (let i = 0; i < 2; i++) {
+        const prefix = _loop + i;
+        for (let key in { a: 1, b: 2 }) reads.push(() => i + key);
+        reads.push(() => i);
+        for (const value of [3, 4]) reads.push(() => i + ':' + value);
+        if (!prefix) throw Error();
+      }
+      globalThis.result = reads.map(read => String(read()));
+    `,
+    { transforms: { blockScoping: true, forOf: true } },
+  );
+  expect(result.result).toEqual(['0a', '0b', '0', '0:3', '0:4', '1a', '1b', '1', '1:3', '1:4']);
+});

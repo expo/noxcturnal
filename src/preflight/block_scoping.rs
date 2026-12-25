@@ -1079,11 +1079,11 @@ fn captured_loop_dispatch<'a>(
     oxc_ast::ast::Statement::new_block_statement(anchor, body, ast.builder())
 }
 
-/// Batch only direct chains of synchronous for-of loops. Each outer helper
+/// Batch direct children of synchronous loops. Each outer helper
 /// shadows its original header with the same name and moves the child intact.
 /// No intervening statement may change ownership, introduce a new binding name
 /// or turn an exit into a return before the child plan is applied.
-fn capture_chain_depths(
+fn capture_batch_depths(
     semantic: &Semantic<'_>,
     loops: &FxHashMap<NodeId, CapturedLoop>,
     parents: &FxHashMap<NodeId, NodeId>,
@@ -1097,23 +1097,52 @@ fn capture_chain_depths(
         return None;
     }
     for captured in loops.values() {
-        let AstKind::ForOfStatement(statement) = nodes.kind(captured.node_id) else {
-            return None;
+        use oxc_ast::ast::{BindingPattern, ForStatementInit, ForStatementLeft};
+        let declaration = match nodes.kind(captured.node_id) {
+            AstKind::ForStatement(statement) => {
+                let Some(ForStatementInit::VariableDeclaration(decl)) = &statement.init else {
+                    return None;
+                };
+                decl
+            }
+            AstKind::ForInStatement(statement) => {
+                let ForStatementLeft::VariableDeclaration(decl) = &statement.left else {
+                    return None;
+                };
+                decl
+            }
+            AstKind::ForOfStatement(statement) if !statement.r#await => {
+                let ForStatementLeft::VariableDeclaration(decl) = &statement.left else {
+                    return None;
+                };
+                decl
+            }
+            _ => return None,
         };
-        if statement.r#await
+        if captured.init_capture
+            || captured.header_capture
             || captured.captures_body_local
-            || !matches!(&statement.left, oxc_ast::ast::ForStatementLeft::VariableDeclaration(decl)
-                if decl.declarations.len() == 1 && matches!(decl.declarations[0].id, oxc_ast::ast::BindingPattern::BindingIdentifier(_)))
+            || !matches!(
+                declaration.kind,
+                VariableDeclarationKind::Let | VariableDeclarationKind::Const
+            )
+            || declaration.declarations.len() != 1
+            || !matches!(
+                declaration.declarations[0].id,
+                BindingPattern::BindingIdentifier(_)
+            )
             || captured.header_bindings.len() != 1
             || captured.header_bindings[0].protect_writes
         {
             return None;
         }
         if let Some(parent) = parents.get(&captured.node_id) {
+            // All direct statements move together in their original order.
+            // Reject intervening branches, labels and other scope boundaries.
             let body = loops[parent].body_node_id;
             if body != captured.node_id
-                && !matches!(nodes.kind(body),
-                AstKind::BlockStatement(block) if block.body.len() == 1 && block.body[0].node_id() == captured.node_id)
+                && (nodes.parent_id(captured.node_id) != body
+                    || !matches!(nodes.kind(body), AstKind::BlockStatement(_)))
             {
                 return None;
             }
@@ -1133,7 +1162,7 @@ fn capture_chain_depths(
                     return None;
                 }
             }
-            AstKind::ForOfStatement(_) => {
+            kind if kind.is_iteration_statement() => {
                 if let Some(parent) = parents.get(&id) {
                     // Semantic preorder visits the directly enclosing loop first.
                     let depth = depths.get(parent).copied().unwrap_or(0) + 1;
@@ -1170,7 +1199,7 @@ fn captured_loop_mutations(
                 .map(|parent| (id, parent))
         })
         .collect::<FxHashMap<_, _>>();
-    let depths = capture_chain_depths(semantic, &loops, &parents);
+    let depths = capture_batch_depths(semantic, &loops, &parents);
     let mut pending = loops
         .into_values()
         .filter(|candidate| depths.is_some() || !parents.contains_key(&candidate.node_id))

@@ -34,6 +34,23 @@ const cases = [
     functions('(_iterator,_step,{x},...args){for(let v of args)for(let w of v)sink(w,x)}'),
     mixed,
   ],
+  [
+    'classic nested captures',
+    functions('(){for(let i=0;i<3;i++)for(let j=0;j<4;j++)save(()=>[i,j])}'),
+    block,
+  ],
+  [
+    'mixed sibling captures',
+    functions(
+      '(xs){for(let i=0;i<3;i++){log(i);for(let k in xs)save(()=>[i,k]);for(const v of xs)save(()=>[i,v])}}',
+    ),
+    block,
+  ],
+  [
+    'dependent capture fallback',
+    functions('(xs){for(let i=0;i<3;i++){for(let k in xs){save(()=>[i,k]);break}}}'),
+    block,
+  ],
   ['nested captures', functions('(xs){for(let x of xs)for(let y of x)save(()=>[x,y])}'), mixed],
   [
     'renamed bindings',
