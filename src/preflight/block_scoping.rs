@@ -1149,7 +1149,20 @@ fn capture_batch_depths(
         }
     }
     let mut depths = FxHashMap::default();
+    let mut outer = None;
     for (id, node) in nodes.iter_enumerated() {
+        // In semantic preorder the first node outside the outermost capture
+        // has a parent preceding that loop. Nested captures stay inside the
+        // same region, so no per-statement ancestor search is needed.
+        if outer.is_some_and(|root| nodes.parent_id(id).index() < root) {
+            outer = None;
+        }
+        if outer.is_none() {
+            if node.kind().is_iteration_statement() && loops.contains_key(&id) {
+                outer = Some(id.index());
+            }
+            continue;
+        }
         match node.kind() {
             AstKind::VariableDeclaration(decl) if decl.kind != VariableDeclarationKind::Var => {}
             AstKind::VariableDeclaration(_)
@@ -1157,11 +1170,7 @@ fn capture_batch_depths(
             | AstKind::BreakStatement(_)
             | AstKind::ContinueStatement(_)
             | AstKind::AwaitExpression(_)
-            | AstKind::YieldExpression(_) => {
-                if nodes.ancestor_ids(id).any(|a| loops.contains_key(&a)) {
-                    return None;
-                }
-            }
+            | AstKind::YieldExpression(_) => return None,
             kind if kind.is_iteration_statement() => {
                 if let Some(parent) = parents.get(&id) {
                     // Semantic preorder visits the directly enclosing loop first.

@@ -51,6 +51,18 @@ const cases = [
     functions('(xs){for(let i=0;i<3;i++){for(let k in xs){save(()=>[i,k]);break}}}'),
     block,
   ],
+  ...[40, 240].map(
+    depth =>
+      [
+        `capture batch with unrelated returns at depth ${depth}`,
+        'function unrelated(){' +
+          'if(flag){'.repeat(depth) +
+          'return;'.repeat(3000) +
+          '}'.repeat(depth) +
+          '} for(let i of xs)for(let j of ys)save(()=>[i,j]);',
+        block,
+      ] as const,
+  ),
   ['nested captures', functions('(xs){for(let x of xs)for(let y of x)save(()=>[x,y])}'), mixed],
   [
     'renamed bindings',

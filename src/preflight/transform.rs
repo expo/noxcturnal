@@ -3744,6 +3744,36 @@ mod tests {
     }
 
     #[test]
+    fn capture_batch_excludes_unrelated_returns_before_between_and_after_loops() {
+        use crate::semantic::analysis::TRACE;
+        let unrelated = format!(
+            "function(){{{}{}{}}}",
+            "if(flag){".repeat(40),
+            "return;".repeat(300),
+            "}".repeat(40)
+        );
+        let loops = "for(let x of xs)for(let y of x)save(()=>[x,y]);";
+        let source = format!("use({unrelated});{loops}use({unrelated});{loops}use({unrelated})");
+        TRACE.with_borrow_mut(Vec::clear);
+        let result = transform(
+            source,
+            "input.cjs".into(),
+            NativePreflightOptions {
+                block_scoping: Some(true),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(result.status, "complete");
+        let rounds = TRACE
+            .take()
+            .iter()
+            .filter(|event| event.0 == Build::Captures)
+            .count();
+        assert_eq!(rounds, if force_semantic_rebuild() { 2 } else { 1 });
+    }
+
+    #[test]
     fn straight_nested_captures_share_one_round() {
         use crate::semantic::analysis::TRACE;
         for depth in [1, 2, 4, 8] {
