@@ -1,0 +1,50 @@
+import { expect, test } from 'vitest';
+import { defineNativePipeline, defineNativePlugin, defineVisitor, transform } from '../../index';
+import { compileNestedVisitor } from '../../pipeline/routes';
+
+const references = (names: string[], seen: string[]) =>
+  defineVisitor(
+    { route: 'ReferencedIdentifier', where: { name: { oneOf: names } } },
+    { fields: ['name'], scope: true, ancestry: { mode: 'parent' } },
+    path => seen.push(String(path.node.name)),
+  );
+
+test('nested names reuse the plan but bind each list and handler independently', () => {
+  const owner = defineNativePlugin({ name: 'owner', visitors: [] });
+  const compile = (names: string[]) => compileNestedVisitor([references(names, [])], owner);
+  const first = compile(['a']);
+  for (const names of [['b', '𐐀'], [], ['a', 'a']]) {
+    const next = compile(names);
+    expect(next.capabilities).toBe(first.capabilities);
+    expect(next.callbacks[0][0]).not.toBe(first.callbacks[0][0]);
+    expect(next.manifest).toEqual(compileNestedVisitor([references(names, [])]).manifest);
+  }
+  expect(() => compile(Array(1025).fill('x'))).toThrow();
+});
+
+test('nested traversal preserves fresh state on the same source', () => {
+  const seen: string[][] = [];
+  const plugin = defineNativePlugin({
+    name: 'dynamic',
+    visitors: [
+      defineVisitor(
+        'Program',
+        {
+          controlFlow: ['nested-traverse'],
+          nested: [references(['a'], [])],
+        },
+        path => {
+          for (const names of [['a'], ['b', 'b'], [], ['𐐀']]) {
+            const values: string[] = [];
+            seen.push(values);
+            path.traverse([references(names, values)]);
+          }
+        },
+      ),
+    ],
+  });
+  const pipeline = defineNativePipeline({ phases: [{ name: 'scan', plugins: [plugin] }] });
+  for (let i = 0; i < 2; i++)
+    expect(transform('a;b;a;𐐀;', 'x.js', pipeline).status).toBe('complete');
+  expect(seen).toEqual([['a', 'a'], ['b'], [], ['𐐀'], ['a', 'a'], ['b'], [], ['𐐀']]);
+});

@@ -48,13 +48,40 @@ export function packRouteManifest(
   ancestryDepth = includeParent ? Number.POSITIVE_INFINITY : 0,
   includeTraversal = false,
 ): Buffer {
+  return prepareManifest(
+    includeParent,
+    includeScope,
+    retentionCapabilities,
+    childRetention,
+    retainedFields,
+    ancestorFields,
+    ancestorTypes,
+    ancestorChildParentTypes,
+    ancestryDepth,
+    includeTraversal,
+  )(routes);
+}
+
+// Retention sections depend exclusively on the static visitor contract.
+// Dynamic selectors can bind new operands without expanding these aliases again.
+export function prepareManifest(
+  includeParent: boolean,
+  includeScope: boolean,
+  retentionCapabilities = 0,
+  childRetention: ChildRetentionPlan = {},
+  retainedFields: Readonly<Record<string, readonly string[]>> = {},
+  ancestorFields: Readonly<Record<string, readonly string[]>> = {},
+  ancestorTypes: readonly string[] = [],
+  ancestorChildParentTypes: readonly string[] = [],
+  ancestryDepth = includeParent ? Number.POSITIVE_INFINITY : 0,
+  includeTraversal = false,
+): (routes: readonly NativeRouteManifestEntry[]) => Buffer {
   if (
     !Number.isInteger(retentionCapabilities) ||
     retentionCapabilities < 0 ||
     retentionCapabilities > 0xffff
   )
     throw new Error('invalid retention capabilities');
-  if (routes.length > MAX_COMPILED_ROUTES) throw new Error('compiled route limit exceeded');
   const concreteChildRetention = new Map<string, { wildcard: boolean; roleIds: number[] }>();
   for (const [type, requestedRoles] of Object.entries(childRetention)) {
     const concreteTypes = NODE_TYPE_IDS.has(type)
@@ -120,6 +147,57 @@ export function packRouteManifest(
   ];
   const concreteAncestorTypes = expandTypes(ancestorTypes);
   const concreteAncestorChildParentTypes = expandTypes(ancestorChildParentTypes);
+  const suffix: number[] = [];
+  for (const entry of concreteChildEntries) {
+    suffix.push(
+      requiredId(NODE_TYPE_IDS, entry.parentType, 'child parent type'),
+      Number(entry.wildcard),
+      entry.roleIds.length,
+      ...entry.roleIds,
+    );
+  }
+  const retainedFieldEntries = Object.entries(concreteRetainedFields);
+  suffix.push(retainedFieldEntries.length);
+  for (const [nodeType, fields] of retainedFieldEntries) {
+    suffix.push(requiredId(NODE_TYPE_IDS, nodeType, 'retained field node type'), fields.length);
+    for (const field of fields) suffix.push(requiredId(FIELD_KEY_IDS, field, 'retained field'));
+  }
+  const ancestorFieldEntries = Object.entries(concreteAncestorFields);
+  const hasAncestorPlan =
+    ancestorFieldEntries.length > 0 ||
+    concreteAncestorTypes.length > 0 ||
+    concreteAncestorChildParentTypes.length > 0 ||
+    (includeParent && ancestryDepth !== Number.POSITIVE_INFINITY);
+  if (hasAncestorPlan) {
+    suffix.push(ancestorFieldEntries.length);
+    for (const [nodeType, fields] of ancestorFieldEntries) {
+      suffix.push(requiredId(NODE_TYPE_IDS, nodeType, 'ancestor field node type'), fields.length);
+      for (const field of fields) suffix.push(requiredId(FIELD_KEY_IDS, field, 'ancestor field'));
+    }
+    suffix.push(concreteAncestorTypes.length);
+    for (const type of concreteAncestorTypes)
+      suffix.push(requiredId(NODE_TYPE_IDS, type, 'ancestor node type'));
+    suffix.push(concreteAncestorChildParentTypes.length);
+    for (const type of concreteAncestorChildParentTypes)
+      suffix.push(requiredId(NODE_TYPE_IDS, type, 'ancestor child parent type'));
+    suffix.push(ancestryDepth === Number.POSITIVE_INFINITY ? 0xffffffff : ancestryDepth);
+  }
+  const flags =
+    Number(includeParent) |
+    (Number(includeScope) << 1) |
+    (retentionCapabilities << 2) |
+    (Number(includeTraversal) << 18);
+  const childCount = concreteChildEntries.length;
+  return routes => packRoutes(routes, flags, childCount, suffix);
+}
+
+function packRoutes(
+  routes: readonly NativeRouteManifestEntry[],
+  flags: number,
+  childCount: number,
+  suffix: number[],
+): Buffer {
+  if (routes.length > MAX_COMPILED_ROUTES) throw new Error('compiled route limit exceeded');
   const strings: string[] = [];
   const stringIds = new Map<string, number>();
   const intern = (value: string) => {
@@ -130,18 +208,7 @@ export function packRouteManifest(
     stringIds.set(value, id);
     return id;
   };
-  const words: number[] = [
-    ROUTE_MANIFEST_MAGIC,
-    Number(includeParent) |
-      (Number(includeScope) << 1) |
-      (retentionCapabilities << 2) |
-      (Number(includeTraversal) << 18),
-    routes.length,
-    0,
-    0,
-    0,
-    concreteChildEntries.length,
-  ];
+  const words: number[] = [ROUTE_MANIFEST_MAGIC, flags, routes.length, 0, 0, 0, childCount];
   const packPredicates = (predicates: Readonly<Record<string, ScalarPredicate>>) => {
     for (const [field, predicate] of Object.entries(predicates)) {
       const values: readonly ScalarValue[] =
@@ -214,40 +281,7 @@ export function packRouteManifest(
     packPredicates(route.predicates);
     for (const field of route.payloadFields) words.push(requiredId(FIELD_KEY_IDS, field, 'field'));
   }
-  for (const entry of concreteChildEntries) {
-    words.push(
-      requiredId(NODE_TYPE_IDS, entry.parentType, 'child parent type'),
-      Number(entry.wildcard),
-      entry.roleIds.length,
-      ...entry.roleIds,
-    );
-  }
-  const retainedFieldEntries = Object.entries(concreteRetainedFields);
-  words.push(retainedFieldEntries.length);
-  for (const [nodeType, fields] of retainedFieldEntries) {
-    words.push(requiredId(NODE_TYPE_IDS, nodeType, 'retained field node type'), fields.length);
-    for (const field of fields) words.push(requiredId(FIELD_KEY_IDS, field, 'retained field'));
-  }
-  const ancestorFieldEntries = Object.entries(concreteAncestorFields);
-  const hasAncestorPlan =
-    ancestorFieldEntries.length > 0 ||
-    concreteAncestorTypes.length > 0 ||
-    concreteAncestorChildParentTypes.length > 0 ||
-    (includeParent && ancestryDepth !== Number.POSITIVE_INFINITY);
-  if (hasAncestorPlan) {
-    words.push(ancestorFieldEntries.length);
-    for (const [nodeType, fields] of ancestorFieldEntries) {
-      words.push(requiredId(NODE_TYPE_IDS, nodeType, 'ancestor field node type'), fields.length);
-      for (const field of fields) words.push(requiredId(FIELD_KEY_IDS, field, 'ancestor field'));
-    }
-    words.push(concreteAncestorTypes.length);
-    for (const type of concreteAncestorTypes)
-      words.push(requiredId(NODE_TYPE_IDS, type, 'ancestor node type'));
-    words.push(concreteAncestorChildParentTypes.length);
-    for (const type of concreteAncestorChildParentTypes)
-      words.push(requiredId(NODE_TYPE_IDS, type, 'ancestor child parent type'));
-    words.push(ancestryDepth === Number.POSITIVE_INFINITY ? 0xffffffff : ancestryDepth);
-  }
+  for (const word of suffix) words.push(word);
   words[3] = strings.length;
   words[4] = words.length * 4;
   words[5] = routes.reduce((count, route) => Math.max(count, route.pluginId + 1), 0);

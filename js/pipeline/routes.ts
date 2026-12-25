@@ -30,6 +30,7 @@ import type {
 } from './types';
 import {
   packRouteManifest,
+  prepareManifest,
   type NativeRouteManifestEntry,
   type NativeSelector,
 } from '../protocol/manifest';
@@ -1147,9 +1148,77 @@ type NestedVisitor = readonly DefinedVisitor<any>[];
 
 const nestedRouteCaches = new WeakMap<object, CompiledNestedRoutes>();
 
-export function compileNestedVisitor(visitor: NestedVisitor): CompiledNestedRoutes {
+// One reusable structural plan per declaring plugin. Keep neither handlers
+// nor per-file selectors alive through this cache. The identity cache still
+// owns complete, bound visitors for repeat calls within a traversal.
+interface NestedPlan {
+  key: string;
+  capabilities: CompiledNestedRoutes['capabilities'];
+  childPrefetch: CompiledNestedRoutes['childPrefetch'];
+  pack: ReturnType<typeof prepareManifest>;
+  payloadFields: readonly string[];
+}
+const nestedPlans = new WeakMap<object, NestedPlan>();
+
+function nestedShape(visitor: NestedVisitor): string | undefined {
+  if (visitor.length !== 1) return;
+  const d = visitor[0],
+    sel = d.selector,
+    c = d.contract;
+  if (
+    (d.route !== 'ReferencedIdentifier' && d.route !== 'Identifier') ||
+    !d.enter ||
+    d.exit ||
+    c.nested.length ||
+    sel?.parent ||
+    sel?.children ||
+    (sel && sel.route !== d.route)
+  )
+    return;
+  const where = sel?.where ?? c.where;
+  if (
+    !where ||
+    (sel && c.where) ||
+    Object.keys(where).length !== 1 ||
+    !where.name ||
+    !('oneOf' in where.name)
+  )
+    return;
+  validateDefinedVisitor('nested', d);
+  return stableJson([d.route, !!sel, { ...c, where: undefined }]);
+}
+
+export function compileNestedVisitor(visitor: NestedVisitor, owner?: object): CompiledNestedRoutes {
   const cached = nestedRouteCaches.get(visitor);
   if (cached) return cached;
+  const key = owner && nestedShape(visitor);
+  if (owner && key) {
+    const plan = nestedPlans.get(owner);
+    if (plan?.key === key) {
+      const d = visitor[0];
+      const routes: NativeRouteManifestEntry[] = [
+        {
+          id: 0,
+          pluginId: 0,
+          order: 0,
+          side: 'enter',
+          ...typedRouteExpansion(d, d.contract.where)[0],
+          selector: d.selector ? compileSelector(d.selector, 'nested') : undefined,
+          comments: d.contract.comments,
+          payloadFields: plan.payloadFields,
+        },
+      ];
+      const compiled: CompiledNestedRoutes = {
+        routes,
+        callbacks: [[d.enter as Handler<any>]],
+        capabilities: plan.capabilities,
+        childPrefetch: plan.childPrefetch,
+        manifest: shareManifest(plan.pack(routes)),
+      };
+      nestedRouteCaches.set(visitor, compiled);
+      return compiled;
+    }
+  }
   const variants: {
     nodeType: string;
     side: 'enter' | 'exit';
@@ -1229,25 +1298,32 @@ export function compileNestedVisitor(visitor: NestedVisitor): CompiledNestedRout
   mergeChildRoleRequests(childRetention, requirements.children);
   mergeChildRoleRequests(childRetention, requirements.selectorChildren);
   mergeChildRoleRequests(childRetention, requirements.ancestryChildren);
+  const pack = prepareManifest(
+    requirements.ancestry != null,
+    requirements.scope === true ||
+      requirements.controlFlow?.includes('dynamic-subscriptions') === true,
+    0,
+    childRetention,
+    retainedFields,
+    ancestorFields,
+    [...ancestorTypes],
+    [...ancestorChildParentTypes],
+    ancestryDepth,
+  );
+  const childPrefetch = compileChildPrefetch(
+    capabilities.map(capabilities => [{ pluginId: 0, capabilities }]),
+  );
+  if (owner && key && routes.length === 1)
+    nestedPlans.set(owner, {
+      key,
+      capabilities,
+      childPrefetch,
+      pack,
+      payloadFields: routes[0].payloadFields,
+    });
   const compiled: CompiledNestedRoutes = {
-    childPrefetch: compileChildPrefetch(
-      capabilities.map(capabilities => [{ pluginId: 0, capabilities }]),
-    ),
-    manifest: shareManifest(
-      packRouteManifest(
-        routes,
-        requirements.ancestry != null,
-        requirements.scope === true ||
-          requirements.controlFlow?.includes('dynamic-subscriptions') === true,
-        0,
-        childRetention,
-        retainedFields,
-        ancestorFields,
-        [...ancestorTypes],
-        [...ancestorChildParentTypes],
-        ancestryDepth,
-      ),
-    ),
+    childPrefetch,
+    manifest: shareManifest(pack(routes)),
     callbacks: variants.map(variant => variant.callbacks),
     routes,
     capabilities,
