@@ -573,7 +573,7 @@ fn eliminate_dead_bindings<'a>(
     // Follow candidate dependencies from observable roots. Reference-count
     // peeling alone cannot reclaim an unreachable recursive group.
     // Validation's graph is reusable only when no AST pass has run since it.
-    let scoping = if let Some(scoping) = checked_scoping {
+    let mut scoping = if let Some(scoping) = checked_scoping {
         scoping
     } else {
         let semantic = builds.build(Build::Dce, program);
@@ -619,6 +619,7 @@ fn eliminate_dead_bindings<'a>(
     analysis.visit_program(program);
     let unused = analysis.unreachable();
     DeadBindingRemover {
+        graph: &mut scoping,
         unused,
         ast: AstBuilder::new(allocator),
     }
@@ -920,12 +921,13 @@ impl<'a> Visit<'a> for DeadBindingDependencyAnalysis<'_> {
     }
 }
 
-struct DeadBindingRemover<'a> {
+struct DeadBindingRemover<'a, 's> {
+    graph: &'s mut Scoping,
     unused: FxHashSet<SymbolId>,
     ast: AstBuilder<'a>,
 }
 
-impl DeadBindingRemover<'_> {
+impl DeadBindingRemover<'_, '_> {
     fn unused_binding<'a>(
         &self,
         declaration: &oxc_ast::ast::VariableDeclarator<'a>,
@@ -950,13 +952,22 @@ impl DeadBindingRemover<'_> {
                 | VariableDeclarationKind::Let
                 | VariableDeclarationKind::Const
         );
-        declaration
-            .declarations
-            .retain(|declarator| !self.unused_binding(declarator, ordinary));
+        declaration.declarations.retain(|declarator| {
+            if !self.unused_binding(declarator, ordinary) {
+                return true;
+            }
+            if ordinary && declarator.init.as_ref().is_none_or(primitive_initializer) {
+                crate::semantic::edit::detach_dead_root(
+                    self.graph,
+                    declarator.id.get_binding_identifier().unwrap(),
+                );
+            }
+            false
+        });
     }
 }
 
-impl<'a> VisitMut<'a> for DeadBindingRemover<'a> {
+impl<'a> VisitMut<'a> for DeadBindingRemover<'a, '_> {
     fn visit_statements(&mut self, statements: &mut oxc_allocator::Vec<'a, Statement<'a>>) {
         walk_mut::walk_statements(self, statements);
         for statement in &mut *statements {
@@ -1017,5 +1028,42 @@ mod tests {
         assert!(code.contains("a = unknown + 1"), "{code}");
         assert!(code.contains("b = 9"), "{code}");
         assert!(code.contains("c = 4"), "{code}");
+    }
+
+    #[test]
+    fn dead_root_lookup_matches_live_declarations_without_detaching_merged_symbols() {
+        use oxc_parser::Parser;
+        let allocator = Allocator::default();
+        let mut parsed = Parser::new(
+            &allocator,
+            "const TypeError=1; var merged; var merged; const live=2; use(live); function removed(){return old} var old=3;",
+            SourceType::mjs()).parse();
+        let SurvivingBindings(graph) = run(
+            &allocator,
+            &mut parsed.program,
+            false,
+            true,
+            true,
+            None,
+            &mut Analysis::new(None),
+        )
+        .unwrap();
+        let fresh = oxc_semantic::SemanticBuilder::new().build(&parsed.program);
+        for name in ["TypeError", "live"] {
+            assert_eq!(
+                graph.get_root_binding(name.into()).is_some(),
+                fresh
+                    .semantic
+                    .scoping()
+                    .get_root_binding(name.into())
+                    .is_some()
+            );
+        }
+        assert!(graph.get_root_binding("TypeError".into()).is_none());
+        // A second declaration or an edge from a removed function requires
+        // the conservative live-declaration check during helper protection.
+        for name in ["merged", "old"] {
+            assert!(graph.get_root_binding(name.into()).is_some(), "{name}");
+        }
     }
 }

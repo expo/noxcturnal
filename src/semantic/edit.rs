@@ -127,6 +127,21 @@ pub(crate) fn replace_reads(
     graph.retain_resolved_references_excluding(&excluded);
 }
 
+/// Drop a dead root name from helper collision lookup. Scoping uses stable,
+/// append-only IDs, so the detached symbol remains a name reservation. Do
+/// this only on the surviving-ID path, never for a full-graph consumer.
+pub(crate) fn detach_dead_root(graph: &mut Scoping, binding: &oxc_ast::ast::BindingIdentifier<'_>) {
+    let id = binding.symbol_id.get().unwrap();
+    let root = graph.root_scope_id();
+    if graph.symbol_scope_id(id) == root
+        && graph.get_resolved_reference_ids(id).is_empty()
+        && graph.symbol_redeclarations(id).is_empty()
+        && graph.get_root_binding(binding.name) == Some(id)
+    {
+        graph.remove_binding(root, binding.name);
+    }
+}
+
 /// Only for names reserved against all bindings and free uses. No indexed
 /// consumer may inspect the synthetic declaration before the next build.
 pub(crate) fn declare_temp(
