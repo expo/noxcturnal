@@ -31,3 +31,7 @@ statement, even without the full node store. Preflight skips scope ancestry
 checks when this flag is false. A positive result still requires checking
 the individual scope, since siblings and the object expression are outside
 the dynamic environment.
+
+The `Scoping::has_symbol_redeclarations` query reads the existing redeclaration
+table in constant time. Before erasure, preflight uses it to retain JavaScript
+validation for declarations that TypeScript can merge.
