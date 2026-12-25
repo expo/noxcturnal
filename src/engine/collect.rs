@@ -453,10 +453,9 @@ pub(crate) fn materialize_program<'a>(
                 .validation_stats
                 .finish(collector.retained_index.len() as u32),
         )?;
-        collector.retained_index.finalize_child_edges();
         collector
             .retained_index
-            .set_scalar_strings(std::mem::take(&mut collector.retained_string_ids));
+            .finish_collection(collector.retained_string_ids);
         if needs_comments {
             retain_comments(
                 &mut collector.retained_index,
@@ -534,10 +533,9 @@ pub(crate) fn materialize_program<'a>(
             .retained_index
             .record_scopes(collector.scoping, collector.nodes, collector.utf16);
     }
-    collector.retained_index.finalize_child_edges();
     collector
         .retained_index
-        .set_scalar_strings(std::mem::take(&mut collector.retained_string_ids));
+        .finish_collection(collector.retained_string_ids);
     if needs_comments {
         retain_comments(
             &mut collector.retained_index,

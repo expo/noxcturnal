@@ -170,3 +170,33 @@ for (const selected of [false, true]) {
     }
   });
 }
+
+for (const [label, input] of [
+  ['sparse', 'use(a,b,c);'.repeat(500)],
+  ['mixed', 'use(a+1,b-2,"s",true,0);'.repeat(250)],
+  ['numeric', '[' + Array.from({ length: 3000 }, (_, i) => i / 7).join(',') + ']'],
+] as const) {
+  describe(`semantic reuse / retained constants / ${label}`, () => {
+    const manifest = packRouteManifest([], false, false, 1 << 1);
+    const ids = Array.from({ length: 10000 }, (_, i) => i);
+    let expected: string | undefined;
+    for (const [version, binding] of bindings) {
+      const open = () => new binding.NativeIndexedSession(input, 'input.js', manifest);
+      const session = open();
+      try {
+        const facts = JSON.stringify(session.queryConstants(ids));
+        if (
+          (expected !== undefined && expected !== facts) ||
+          facts !== JSON.stringify(session.queryConstants(ids))
+        )
+          throw new Error('Retained constant queries differ');
+        expected = facts;
+      } finally {
+        session.close();
+      }
+      bench(version, () => {
+        open().close();
+      });
+    }
+  });
+}

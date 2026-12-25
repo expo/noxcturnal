@@ -34,3 +34,9 @@ materialization consumes it. Visitor commits share the edit layer's output
 assembler for strict directives, helpers, program preambles and epilogues, and
 wrapper sections. Placement follows the edited body's syntax. Its map layers
 become resident together only after every stage succeeds.
+
+Retained constant queries use a node-to-value offset table only when requested.
+A missing offset means the evaluator produced no value. Numeric values retain
+their JavaScript number until the first text query, then reuse the formatted
+spelling. The cache preserves negative zero and nonfinite values. Both the
+syntax and semantic collectors share the same transport encoding.

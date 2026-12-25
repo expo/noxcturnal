@@ -14,15 +14,6 @@ pub(crate) enum EvaluatedConstant {
 }
 
 impl EvaluatedConstant {
-    pub(crate) fn kind(&self) -> &'static str {
-        match self {
-            Self::Null => "null",
-            Self::Boolean(_) => "boolean",
-            Self::Number(_) => "number",
-            Self::String(_) => "string",
-        }
-    }
-
     pub(crate) fn truthy(&self) -> bool {
         match self {
             Self::Null => false,

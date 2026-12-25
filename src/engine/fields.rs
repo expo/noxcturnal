@@ -749,11 +749,11 @@ pub(crate) fn packed_fields_direct(
         && let Some(value) = constant(kind)
     {
         if wants(field_ids::CONSTANT_KIND) {
-            let kind = intern_packed(strings, value.kind);
+            let kind = intern_packed(strings, value.kind());
             push(field_ids::CONSTANT_KIND, kind);
         }
         if wants(field_ids::CONSTANT_VALUE) {
-            let encoded = value.encoded;
+            let encoded = value.into_encoded();
             let value = intern_packed(strings, &encoded);
             push(field_ids::CONSTANT_VALUE, value);
         }
@@ -1400,8 +1400,16 @@ pub(crate) fn fields(
     if (requested.wants(field_ids::CONSTANT_KIND) || requested.wants(field_ids::CONSTANT_VALUE))
         && let Some(value) = constant(kind)
     {
-        push!(field_ids::CONSTANT_KIND, "constantKind", value.kind.into());
-        push!(field_ids::CONSTANT_VALUE, "constantValue", value.encoded);
+        push!(
+            field_ids::CONSTANT_KIND,
+            "constantKind",
+            value.kind().into()
+        );
+        push!(
+            field_ids::CONSTANT_VALUE,
+            "constantValue",
+            value.into_encoded()
+        );
     }
     result
 }
