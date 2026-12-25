@@ -41,6 +41,8 @@ const RETAIN_MODULE_FACTS: u32 = 1 << 5;
 const RETAIN_DECLARATOR_EDITING: u32 = 1 << 9;
 
 fn decode_route_manifest(data: &[u8]) -> Result<CompiledManifest> {
+    #[cfg(feature = "semantic_trace")]
+    let _timing = crate::semantic::analysis::Timing::start("manifest-compile");
     decode_protocol_manifest(data, routed::has_direct_predicate_scalar)
 }
 

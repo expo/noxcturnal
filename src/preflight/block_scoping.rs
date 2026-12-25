@@ -107,6 +107,8 @@ pub(super) fn prepare_captured_loop_ast(
     source: &str,
     semantic: &Semantic<'_>,
 ) -> Result<CapturedLoopAstPlan, &'static str> {
+    #[cfg(feature = "semantic_trace")]
+    let _timing = crate::semantic::analysis::Timing::start("capture-plan");
     Ok(CapturedLoopAstPlan {
         roots: captured_loop_mutations(source, semantic).unwrap_or_default(),
     })
@@ -117,6 +119,8 @@ pub(super) fn run_captured_loop_ast<'a>(
     program: &mut Program<'a>,
     plan: CapturedLoopAstPlan,
 ) -> Result<bool, &'static str> {
+    #[cfg(feature = "semantic_trace")]
+    let _timing = crate::semantic::analysis::Timing::start("capture-apply");
     if plan.roots.is_empty() {
         return Ok(false);
     }

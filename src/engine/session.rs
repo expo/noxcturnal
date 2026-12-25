@@ -227,6 +227,8 @@ impl NativeIndexedSession {
         plan: Uint32Array,
         stopped: Uint8Array,
     ) -> Result<Option<NativeChildBatch>> {
+        #[cfg(feature = "semantic_trace")]
+        let _timing = crate::semantic::analysis::Timing::start("prefetch-children");
         self.ensure_open()?;
         let roots = super::child_roots::routed_child_roots(
             &self.retained_index,
@@ -413,6 +415,8 @@ impl NativeIndexedSession {
         reads: Option<bool>,
         writes: Option<bool>,
     ) -> Result<Vec<NativeBindingFact>> {
+        #[cfg(feature = "semantic_trace")]
+        let _timing = crate::semantic::analysis::Timing::start("bindings");
         self.ensure_open()?;
         Ok(self.retained_index.binding_facts(
             name.as_deref(),
@@ -697,6 +701,8 @@ impl NativeIndexedSession {
         &self,
         requests: Vec<NativeBindingQuery>,
     ) -> Result<Vec<NativeBindingFact>> {
+        #[cfg(feature = "semantic_trace")]
+        let _timing = crate::semantic::analysis::Timing::start("bindings-batch");
         self.ensure_open()?;
         Ok(requests
             .iter()
@@ -818,6 +824,8 @@ impl NativeIndexedSession {
         data: Buffer,
         source_map_mode: Option<String>,
     ) -> Result<NativeDecodedCommit> {
+        #[cfg(feature = "semantic_trace")]
+        let _timing = crate::semantic::analysis::Timing::start("session-commit");
         self.ensure_open()?;
         commit_decoded_buffer(
             &self.source,

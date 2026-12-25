@@ -154,6 +154,8 @@ impl NativePipelineSession {
         source_map_mode: Option<String>,
         needs_strict_output: Option<bool>,
     ) -> Result<NativePipelineCommit> {
+        #[cfg(feature = "semantic_trace")]
+        let _timing = crate::semantic::analysis::Timing::start("pipeline-commit");
         // Borrow the held source rather than take it: a commit can fail on an
         // edit conflict, and `commitWithDedupe` retries against the same source,
         // so it must survive a failed attempt intact.

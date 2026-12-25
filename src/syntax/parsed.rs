@@ -61,6 +61,8 @@ pub(crate) fn parse_owned(
     source_type: SourceType,
     parse_regular_expression: bool,
 ) -> OwnedProgram {
+    #[cfg(feature = "semantic_trace")]
+    let _timing = crate::semantic::analysis::Timing::start("parse-owned");
     #[cfg(test)]
     PARSE_COUNT.with(|count| count.set(count.get() + 1));
     OwnedProgram::new(
