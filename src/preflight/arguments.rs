@@ -938,6 +938,7 @@ impl<'a> VisitMut<'a> for Capture<'a> {
         let mut rewriter = References {
             ast: AstBuilder::new(self.allocator),
             loop_helper: None,
+            replacements: None,
             jsx_cells: None,
             lookup: |id: NodeId| references.contains(&id).then_some(cell),
             writes: false,
@@ -1182,19 +1183,71 @@ impl LoopHeads {
         }
     }
 
+    /// A bare iterable read cannot be a write, a JSX tag or a nested
+    /// capture. Delay these reads only while the indexed tree stays intact.
+    pub(super) fn direct_reads(
+        &self,
+        semantic: &Semantic<'_>,
+    ) -> Option<FxHashMap<NodeId, ReferenceId>> {
+        self.references
+            .keys()
+            .map(|&node| {
+                let rhs = match semantic.nodes().parent_kind(node) {
+                    AstKind::ForOfStatement(stmt) => &stmt.right,
+                    AstKind::ForInStatement(stmt) => &stmt.right,
+                    _ => return None,
+                };
+                let Expression::Identifier(id) = rhs else {
+                    return None;
+                };
+                let rid = id.reference_id.get()?;
+                let reference = semantic.scoping().get_reference(rid);
+                (id.node_id.get() == node
+                    && reference.symbol_id().is_some()
+                    && reference.is_read()
+                    && !reference.is_write())
+                .then_some((node, rid))
+            })
+            .collect()
+    }
+
+    pub(super) fn reserve_helper(&self, requests: &mut CustomHelperRequests) {
+        requests.materialize_custom(super::helpers::CustomHelper::LoopHead, &self.helper);
+    }
+
+    pub(super) fn apply_direct<'a>(
+        &self,
+        allocator: &'a Allocator,
+        program: &mut Program<'a>,
+        graph: &mut oxc_semantic::Scoping,
+        mut reads: FxHashMap<NodeId, ReferenceId>,
+    ) {
+        crate::semantic::edit::replace_reads(allocator, graph, &self.helper, &mut reads);
+        self.rewrite(allocator, program, Some(&reads));
+    }
+
     pub(super) fn apply<'a>(
         &self,
         allocator: &'a Allocator,
         program: &mut Program<'a>,
         requests: &mut CustomHelperRequests,
     ) {
-        if self.references.is_empty() {
-            return;
+        if !self.references.is_empty() {
+            self.reserve_helper(requests);
+            self.rewrite(allocator, program, None);
         }
-        requests.materialize_custom(super::helpers::CustomHelper::LoopHead, &self.helper);
+    }
+
+    fn rewrite<'a>(
+        &self,
+        allocator: &'a Allocator,
+        program: &mut Program<'a>,
+        replacements: Option<&FxHashMap<NodeId, ReferenceId>>,
+    ) {
         let mut rewriter = References {
             ast: AstBuilder::new(allocator),
             loop_helper: Some(allocator.alloc_str(&self.helper)),
+            replacements,
             jsx_cells: Some(&self.jsx_cells),
             lookup: |id: NodeId| {
                 self.references
@@ -1245,6 +1298,7 @@ pub(super) fn redirect_parameter_references<'a>(
     References {
         ast: AstBuilder::new(allocator),
         loop_helper: None,
+        replacements: None,
         jsx_cells: None,
         lookup: |id: NodeId| cells.get(&id).copied(),
         writes: false,
@@ -1259,6 +1313,7 @@ struct References<'a, 'p, F> {
     ast: AstBuilder<'a>,
     lookup: F,
     loop_helper: Option<&'a str>,
+    replacements: Option<&'p FxHashMap<NodeId, ReferenceId>>,
     writes: bool,
     deletes: bool,
     types: bool,
@@ -1365,7 +1420,20 @@ impl<'a, F: Fn(NodeId) -> Option<&'a str>> VisitMut<'a> for References<'a, '_, F
 
     fn visit_expression(&mut self, expression: &mut Expression<'a>) {
         if let Some(cell) = self.selected(expression) {
-            *expression = self.value(expression.span(), cell);
+            let value = self.value(expression.span(), cell);
+            if let Some(ids) = self.replacements {
+                let Expression::StaticMemberExpression(member) = &value else {
+                    unreachable!()
+                };
+                let Expression::CallExpression(call) = &member.object else {
+                    unreachable!()
+                };
+                let Expression::Identifier(helper) = &call.callee else {
+                    unreachable!()
+                };
+                helper.reference_id.set(Some(ids[&expression.node_id()]));
+            }
+            *expression = value;
             return;
         }
         if let Expression::UnaryExpression(unary) = expression

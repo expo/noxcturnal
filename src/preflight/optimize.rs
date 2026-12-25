@@ -20,6 +20,10 @@ use std::cell::Cell;
 
 use crate::semantic::constant_eval::{EvaluatedConstant, evaluate_expression};
 
+/// DCE may remove declarations after analysis. Only the remaining live
+/// identifiers can be consulted for helper protection.
+pub(super) struct SurvivingBindings(pub(super) Scoping);
+
 /// Run the deliberately small optimization surface used by Metro after its
 /// source transforms. This is not a general compressor: retaining Metro's
 /// conservative behavior is more important than finding additional folds.
@@ -31,7 +35,7 @@ pub(super) fn run<'a>(
     module_context: bool,
     checked_scoping: Option<Scoping>,
     builds: &mut Analysis,
-) -> Option<Scoping> {
+) -> Option<SurvivingBindings> {
     let mut checked_scoping = checked_scoping;
     if constant_folding {
         if dead_code_elimination {
@@ -53,6 +57,7 @@ pub(super) fn run<'a>(
             builds,
             !constant_folding,
         )
+        .map(SurvivingBindings)
     } else {
         None
     }

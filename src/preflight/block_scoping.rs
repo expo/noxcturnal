@@ -1,3 +1,5 @@
+use super::reserve_generated_name as reserve_name;
+
 use oxc_allocator::{Address, GetAddress, GetAllocator};
 use oxc_allocator::{Allocator, Box as ArenaBox, CloneIn, TakeIn, Vec as ArenaVec};
 use oxc_ast::builder::GetAstBuilder;
@@ -1559,19 +1561,38 @@ fn loop_body(kind: AstKind<'_>) -> Option<&Statement<'_>> {
     }
 }
 
-fn reserve_name(base: &str, used: &mut FxHashSet<String>) -> String {
-    super::reserve_generated_name(base, used)
-}
-
 /// Lower lexical declarations whose bindings do not require per-iteration loop
 /// environments. Captured loops are handled by the structural half of this pass;
 /// keeping name planning here symbol-based ensures block collisions never depend
 /// on source-text heuristics.
-pub(super) fn prepare(semantic: &Semantic<'_>) -> Result<BlockScopingPlan, &'static str> {
+#[cfg(test)]
+fn prepare(semantic: &Semantic<'_>) -> Result<BlockScopingPlan, &'static str> {
     prepare_with_reserved(semantic, std::iter::empty::<&str>())
 }
 
-pub(super) fn prepare_with_reserved<'a>(
+/// Keep generated IDs local to the analysis that issued them. No caller
+/// can apply an old plan to a newer graph with coincident symbol indices.
+pub(super) fn prepare_live<'a>(
+    semantic: &mut Semantic<'_>,
+    reserved: impl IntoIterator<Item = &'a str>,
+    downstream: impl FnOnce(&Semantic<'_>) -> bool,
+) -> Result<(BlockScopingPlan, crate::semantic::edit::Effect), &'static str> {
+    use crate::semantic::edit::Effect;
+    let plan = prepare_with_reserved(semantic, reserved)?;
+    let effect = if super::transform::force_semantic_rebuild()
+        || plan.has_read_only_writes()
+        || (!plan.binding_renames.is_empty() && semantic.has_with_statement())
+    {
+        Effect::Invalidated
+    } else if !plan.invalidates_scoping() || downstream(semantic) {
+        plan.update_scoping(semantic.scoping_mut())
+    } else {
+        Effect::Unused
+    };
+    Ok((plan, effect))
+}
+
+fn prepare_with_reserved<'a>(
     semantic: &Semantic<'_>,
     reserved_names: impl IntoIterator<Item = &'a str>,
 ) -> Result<BlockScopingPlan, &'static str> {
@@ -2287,37 +2308,20 @@ impl BlockScopingPlan {
         true
     }
 
-    pub(super) fn has_read_only_writes(&self) -> bool {
+    fn has_read_only_writes(&self) -> bool {
         !self.const_write_expressions.is_empty()
     }
 
-    // The collision plan renames bindings that would shadow another
-    // declaration or capture an unresolved reference. Without such renames
-    // the same references still resolve to the same symbols after hoisting.
-    // Only use this on the snapshot that produced the plan.
-    pub(super) fn try_apply_hoists(&self, scoping: &mut Scoping) -> bool {
-        if !self.binding_renames.is_empty() || self.has_read_only_writes() {
-            return false;
+    fn update_scoping(&self, graph: &mut Scoping) -> crate::semantic::edit::Effect {
+        use crate::semantic::edit::{Effect, lower_lexicals};
+        if self.lexical_bindings.is_empty() && self.binding_renames.is_empty() {
+            return Effect::Preserved;
         }
-        for &(symbol, target) in &self.lexical_bindings {
-            let from = scoping.symbol_scope_id(symbol);
-            if from != target {
-                debug_assert!(
-                    !scoping
-                        .get_bindings(target)
-                        .contains_key(scoping.symbol_name(symbol))
-                );
-                scoping.move_binding_by_symbol_id(from, target, symbol);
-            }
-            let flags = scoping.symbol_flags_mut(symbol);
-            flags.remove(SymbolFlags::BlockScopedVariable | SymbolFlags::ConstVariable);
-            flags.insert(SymbolFlags::FunctionScopedVariable);
-        }
-        true
+        lower_lexicals(graph, &self.lexical_bindings, &self.binding_renames)
     }
 
-    pub(super) fn invalidates_scoping(&self) -> bool {
-        self.hoists_bindings || !self.binding_renames.is_empty() || self.has_read_only_writes()
+    fn invalidates_scoping(&self) -> bool {
+        self.hoists_bindings || !self.binding_renames.is_empty()
     }
 }
 
@@ -2642,36 +2646,89 @@ mod tests {
                 };
             }
         }
-        // Names in this fixture are unique. Compare each graph by name,
-        // never by an ID carried across the rebuild.
-        fn snapshot(scoping: &Scoping) -> Vec<(String, ScopeFlags, SymbolFlags, usize)> {
-            let mut rows = Vec::new();
-            for symbol in scoping.symbol_ids() {
-                let name = scoping.symbol_name(symbol);
-                let scope = scoping.symbol_scope_id(symbol);
-                assert_eq!(scoping.get_binding(scope, name.into()), Some(symbol));
-                let refs = scoping.get_resolved_reference_ids(symbol);
-                for &id in refs {
-                    let reference = scoping.get_reference(id);
-                    assert_eq!(reference.symbol_id(), Some(symbol));
-                    assert_eq!(
-                        scoping.find_binding(reference.scope_id(), name.into()),
-                        Some(symbol)
+        // Compare independent lexical traversal positions, including the
+        // source scope and access mode of each reference. A symbol ID or a
+        // reference ID is meaningful only inside its own snapshot.
+        fn snapshot(program: &Program<'_>, scoping: &Scoping) -> Vec<String> {
+            #[derive(Default)]
+            struct Occurrences {
+                refs: FxHashMap<ReferenceId, (usize, String)>,
+                declarations: FxHashMap<SymbolId, (usize, String)>,
+            }
+            impl<'a> Visit<'a> for Occurrences {
+                fn visit_identifier_reference(&mut self, id: &IdentifierReference<'a>) {
+                    let occurrence = self.refs.len();
+                    assert!(
+                        self.refs
+                            .insert(
+                                id.reference_id.get().unwrap(),
+                                (occurrence, id.name.to_string())
+                            )
+                            .is_none()
                     );
                 }
-                rows.push((
-                    name.to_owned(),
-                    scoping.scope_flags(scope),
-                    scoping.symbol_flags(symbol),
-                    refs.len(),
+                fn visit_binding_identifier(&mut self, id: &BindingIdentifier<'a>) {
+                    let occurrence = self.declarations.len();
+                    self.declarations.insert(
+                        id.symbol_id.get().unwrap(),
+                        (occurrence, id.name.to_string()),
+                    );
+                }
+            }
+            let mut occurrences = Occurrences::default();
+            occurrences.visit_program(program);
+            let scopes = scoping
+                .scope_descendants_from_root()
+                .enumerate()
+                .map(|(i, s)| (s, i))
+                .collect::<FxHashMap<_, _>>();
+            let mut rows = Vec::new();
+            for (&scope, &i) in &scopes {
+                let parent = scoping.scope_parent_id(scope).map(|s| scopes[&s]);
+                rows.push(format!(
+                    "scope {i} {parent:?} {:?}",
+                    scoping.scope_flags(scope)
                 ));
             }
-            rows.sort_by(|a, b| a.0.cmp(&b.0));
+            let mut record = |id: ReferenceId, name: &str, symbol: Option<SymbolId>| {
+                let r = scoping.get_reference(id);
+                let (position, spelling) = occurrences.refs.remove(&id).unwrap();
+                assert_eq!(spelling, name);
+                assert_eq!(r.symbol_id(), symbol);
+                assert_eq!(scoping.find_binding(r.scope_id(), name.into()), symbol);
+                (position, scopes[&r.scope_id()], r.flags())
+            };
+            for symbol in scoping.symbol_ids() {
+                let name = scoping.symbol_name(symbol);
+                let owner = scoping.symbol_scope_id(symbol);
+                assert_eq!(scoping.get_binding(owner, name.into()), Some(symbol));
+                let (pos, spelling) = occurrences.declarations.remove(&symbol).unwrap();
+                assert_eq!(spelling, name);
+                let refs = scoping
+                    .get_resolved_reference_ids(symbol)
+                    .iter()
+                    .map(|&id| record(id, name, Some(symbol)))
+                    .collect::<Vec<_>>();
+                rows.push(format!(
+                    "binding {pos} {name} {} {:?} {refs:?}",
+                    scopes[&owner],
+                    scoping.symbol_flags(symbol)
+                ));
+            }
+            for (name, ids) in scoping.root_unresolved_references() {
+                let refs = ids
+                    .iter()
+                    .map(|&id| record(id, name.as_str(), None))
+                    .collect::<Vec<_>>();
+                rows.push(format!("global {name} {refs:?}"));
+            }
+            assert!(occurrences.refs.is_empty() && occurrences.declarations.is_empty());
+            rows.sort();
             rows
         }
         for shared in [false, true] {
             let allocator = Allocator::default();
-            let source = "{ const x = value; sink(x); } function f() { { let {y} = obj; sink(() => y); } } class C { static { { let z = value; sink(z); } } } try {} catch ({err}) { sink(err); } { using resource = value; sink(resource); }";
+            let source = "{ const x = value; sink(x); } { let x = value; sink(()=>x); } { let outside = source; sink(outside); } sink(outside); function f() { { let {y} = obj; sink(() => y); } } class C { static { { let z = value; sink(z); } } } try {} catch ({err}) { sink(err); } { using resource = value; sink(resource); } for (let item of item) use(item,item,item); for (let item in item) use(item);";
             let mut parsed = Parser::new(&allocator, source, SourceType::mjs()).parse();
             assert!(parsed.diagnostics.is_empty());
             Anchors(shared).visit_program(&mut parsed.program);
@@ -2679,21 +2736,37 @@ mod tests {
                 .with_build_nodes(true)
                 .build(&parsed.program);
             assert!(built.diagnostics.is_empty());
-            let plan = prepare(&built.semantic).unwrap();
+            let options = crate::preflight::NativePreflightOptions {
+                block_scoping: Some(true),
+                ..Default::default()
+            };
+            let guards = crate::preflight::arguments::LoopHeads::prepare(
+                &built.semantic,
+                &options,
+                std::iter::empty(),
+            )
+            .unwrap();
+            let reads = guards.direct_reads(&built.semantic).unwrap();
+            let mut helpers = CustomHelperRequests::default();
+            guards.reserve_helper(&mut helpers);
+            let plan = prepare_with_reserved(&built.semantic, helpers.scope_names()).unwrap();
             let mut scoping = built.semantic.into_scoping();
             let old_scope = scoping
                 .symbol_ids()
                 .find(|&id| scoping.symbol_name(id) == "x")
                 .map(|id| scoping.symbol_scope_id(id))
                 .unwrap();
-            assert!(plan.try_apply_hoists(&mut scoping));
+            assert!(!plan.update_scoping(&mut scoping).needs_build());
             assert!(scoping.get_binding(old_scope, "x".into()).is_none());
             assert!(scoping.get_root_binding("x".into()).is_some());
-            let actual = snapshot(&scoping);
+            guards.apply_direct(&allocator, &mut parsed.program, &mut scoping, reads);
             run(&allocator, &mut parsed.program, plan, true);
-            let rebuilt = SemanticBuilder::new().build(&parsed.program);
+            let actual = snapshot(&parsed.program, &scoping);
+            let printed = oxc_codegen::Codegen::new().build(&parsed.program).code;
+            let fresh = Parser::new(&allocator, &printed, SourceType::mjs()).parse();
+            let rebuilt = SemanticBuilder::new().build(&fresh.program);
             assert!(rebuilt.diagnostics.is_empty());
-            assert_eq!(actual, snapshot(rebuilt.semantic.scoping()));
+            assert_eq!(actual, snapshot(&fresh.program, rebuilt.semantic.scoping()));
         }
     }
 

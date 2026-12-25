@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use crate::semantic::analysis::{Analysis, Build};
+use crate::semantic::edit::reserve_custom_helper_scope_names;
 use crate::syntax::parsed::{OwnedProgram, parse_owned, take_compatible};
 use napi::{Error, Result, Status, bindgen_prelude::Buffer};
 use napi_derive::napi;
@@ -29,11 +30,12 @@ use oxc_parser::Parser;
 use oxc_react_compiler::{
     CompilationMode, CompilerTarget, PanicThreshold, PluginOptions as ReactCompilerOptions,
 };
+use oxc_semantic::Scoping;
 #[cfg(test)]
 use oxc_semantic::SemanticBuilder;
-use oxc_semantic::{NodeId, Scoping, SymbolFlags};
+#[cfg(test)]
+use oxc_semantic::SymbolFlags;
 use oxc_span::{GetSpan, SourceType, Span};
-use oxc_syntax::scope::ScopeFlags;
 use oxc_transformer::{
     CompilerAssumptions, HelperLoaderMode, JsxDirectives, JsxOptions, JsxRuntime,
     ReactRefreshOptions, TransformOptions, Transformer,
@@ -246,7 +248,7 @@ thread_local! {
     static SEMANTIC_REBUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-fn force_semantic_rebuild() -> bool {
+pub(super) fn force_semantic_rebuild() -> bool {
     cfg!(debug_assertions)
         && std::env::var_os("NOXCTURNAL_TEST_REBUILD_SEMANTICS").as_deref() == Some("1".as_ref())
 }
@@ -818,27 +820,45 @@ fn transform_with_function_map(
         if !semantic.diagnostics.is_empty() {
             return Err(crate::parse_failure::error(source, &semantic.diagnostics, "native-phase"));
         }
+        let mut delayed_heads = None;
         let semantic = if check_loop_heads
             && let Some(plan) = super::arguments::LoopHeads::prepare(
                 &semantic.semantic, &options,
                 structural_custom_helper_requests.scope_names())
         {
-            drop(semantic);
-            plan.apply(allocator, &mut program, &mut structural_custom_helper_requests);
-            rebuild(&mut analysis,Build::LoopHeads,&program)
-        } else {semantic};
+            if !requires_pipeline_beyond_block_scoping(&options)
+                && !force_semantic_rebuild()
+                && let Some(reads) = plan.direct_reads(&semantic.semantic)
+                && block_scoping::prepare_captured_loop_ast(source, &semantic.semantic)
+                    .is_ok_and(|plan| plan.is_empty())
+            {
+                plan.reserve_helper(&mut structural_custom_helper_requests);
+                delayed_heads = Some((plan, reads));
+                semantic
+            } else {
+                drop(semantic);
+                plan.apply(allocator, &mut program, &mut structural_custom_helper_requests);
+                rebuild(&mut analysis, Build::LoopHeads, &program)
+            }
+        } else {
+            semantic
+        };
         let arguments_plan = if arguments_capture_selected {
             super::arguments::prepare(&semantic.semantic, &options)
-        } else { None };
+        } else {
+            None
+        };
         let mut semantic = if let Some(plan) = arguments_plan {
             drop(semantic);
             structural_custom_helper_requests.prepend(super::arguments::run(allocator, &mut program, plan));
-            analysis.build(Build::Arguments,&program)
-        } else { semantic };
+            analysis.build(Build::Arguments, &program)
+        } else {
+            semantic
+        };
         if !semantic.diagnostics.is_empty() {
             return Ok(fatal("arguments-capture-semantic-error", semantic.diagnostics));
         }
-        if options.block_scoping == Some(true) {
+        if options.block_scoping == Some(true) && delayed_heads.is_none() {
             loop {
                 let plan =
                     match block_scoping::prepare_captured_loop_ast(source, &semantic.semantic) {
@@ -856,7 +876,7 @@ fn transform_with_function_map(
                     }
                     Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
                 }
-                semantic = rebuild(&mut analysis,Build::Captures,&program);
+                semantic = rebuild(&mut analysis, Build::Captures, &program);
                 if !semantic.diagnostics.is_empty() {
                     return Ok(fatal(
                         "captured-loop-post-rewrite-semantic-error",
@@ -913,7 +933,7 @@ fn transform_with_function_map(
                 if !changed {
                     return Ok(fatal("classes-ast-target-missing", [] as [String; 0]));
                 }
-                let rebuilt = rebuild(&mut analysis,Build::Classes,&program);
+                let rebuilt = rebuild(&mut analysis, Build::Classes, &program);
                 if !rebuilt.diagnostics.is_empty() {
                     return Ok(fatal(
                         "classes-post-rewrite-semantic-error",
@@ -989,17 +1009,18 @@ fn transform_with_function_map(
         } else {
             None
         };
-        let early_block_scoping_plan = if had_block_scoping_syntax
+        let mut block_plan = if had_block_scoping_syntax
             && !had_classes_ast_syntax
             && !parameters_pending
             && !loops_pending
             && early_destructuring_ast_plan.as_ref().is_none_or(super::destructuring::AstPlan::preserves_bindings)
         {
-            match block_scoping::prepare_with_reserved(
-                &semantic.semantic,
+            match block_scoping::prepare_live(
+                &mut semantic.semantic,
                 structural_custom_helper_requests
                     .scope_names()
                     .chain(classes_custom_helper_requests.scope_names()),
+                |graph| !structural_custom_helper_requests.is_empty() || needs_downstream_scoping(&options, graph),
             ) {
                 Ok(plan) => Some(plan),
                 Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
@@ -1007,16 +1028,10 @@ fn transform_with_function_map(
         } else {
             None
         };
-        // Apply moves only to the graph that produced the plan. Late plans
-        // observe new bindings and cannot update this earlier snapshot.
-        let rebuild_for_downstream = match &early_block_scoping_plan {
-            None => true,
-            Some(plan) if !plan.invalidates_scoping() || plan.has_read_only_writes() => false,
-            Some(_) if structural_custom_helper_requests.is_empty()
-                && !needs_downstream_scoping(&options, &semantic.semantic) => false,
-            Some(plan) => !plan.try_apply_hoists(semantic.semantic.scoping_mut()),
-        };
         let mut scoping = semantic.semantic.into_scoping();
+        if let Some((plan, reads)) = delayed_heads {
+            plan.apply_direct(allocator, &mut program, &mut scoping, reads);
+        }
         let had_parameters_ast_syntax =
             if let Some(plan) = parameters_ast_plan.filter(|plan| !plan.is_empty()) {
                 structural_custom_helper_requests.prepend(plan.forward_names.materialize(
@@ -1078,10 +1093,11 @@ fn transform_with_function_map(
             };
             analysis = Analysis::new(Some(counts));
         }
+        let mut refresh = had_parameters_ast_syntax || had_for_of_syntax;
         let mut destructuring_ast_plan = if early_destructuring_ast_plan.is_some() {
             early_destructuring_ast_plan
         } else if options.destructuring == Some(true) || focused_object_rest {
-            let mut semantic = rebuild(&mut analysis,Build::Destructuring,&program);
+            let mut semantic = rebuild(&mut analysis, Build::Destructuring, &program);
             if !semantic.diagnostics.is_empty() {
                 return Ok(fatal(
                     "pre-destructuring-semantic-error",
@@ -1101,6 +1117,26 @@ fn transform_with_function_map(
                 Ok(plan) => plan,
                 Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
             };
+            if plan.preserves_bindings() {
+                // A delegated initializer wrapper preserves every binding and
+                // reference. Use this index before the wrapper is inserted.
+                if had_block_scoping_syntax
+                    && block_scoping::prepare_captured_loop_ast(source, &semantic.semantic)
+                        .is_ok_and(|plan| plan.is_empty())
+                {
+                    block_plan = match block_scoping::prepare_live(
+                        &mut semantic.semantic,
+                        structural_custom_helper_requests.scope_names()
+                            .chain(classes_custom_helper_requests.scope_names()),
+                        |_| true,
+                    ) {
+                        Ok(plan) => Some(plan),
+                        Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
+                    };
+                }
+                scoping = semantic.semantic.into_scoping();
+                refresh = false;
+            }
             Some(plan)
         } else {
             None
@@ -1112,6 +1148,7 @@ fn transform_with_function_map(
             .take()
             .filter(|plan| !plan.is_empty())
         {
+            refresh |= !plan.preserves_bindings();
             let (changed, requests) = {
                 match super::destructuring::run_ast(allocator, &mut program, plan) {
                     Ok(result) => result,
@@ -1138,19 +1175,18 @@ fn transform_with_function_map(
             script: !input_is_module && options.optimization_module_context != Some(true),
             ..BindingOrigins::default()
         };
-        let mut block_scoping_invalidated = false;
         if had_block_scoping_syntax {
             // Plan block scoping from the AST after Parameters, ForOf, and
             // Destructuring have introduced bindings. The earlier semantic
             // snapshot cannot safely determine collisions or loop ownership.
-            let mut plan = if let Some(plan) = early_block_scoping_plan {
-                plan
+            let (mut plan, effect) = if let Some(planned) = block_plan {
+                planned
             } else {
                 // Parameter and destructuring lowering can introduce lexical
                 // locals captured by callbacks inside a loop. Settle those new
                 // captures before the flat block-scoping plan checks its postcondition.
-                let semantic = loop {
-                    let semantic = rebuild(&mut analysis,Build::BlockScoping,&program);
+                let mut semantic = loop {
+                    let semantic = rebuild(&mut analysis, Build::BlockScoping, &program);
                     if !semantic.diagnostics.is_empty() {
                         return Ok(fatal(
                             "pre-block-scoping-semantic-error",
@@ -1176,22 +1212,24 @@ fn transform_with_function_map(
                         Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
                     }
                 };
-                match block_scoping::prepare_with_reserved(
-                    &semantic.semantic,
+                match block_scoping::prepare_live(
+                    &mut semantic.semantic,
                     structural_custom_helper_requests
                         .scope_names()
                         .chain(destructuring_custom_helper_requests.scope_names())
                         .chain(classes_custom_helper_requests.scope_names()),
+                    |_| true,
                 ) {
-                    Ok(plan) => plan,
+                    Ok(plan) => {
+                        // This build already accounts for every preceding rewrite.
+                        scoping = semantic.semantic.into_scoping();
+                        plan
+                    }
                     Err(reason) => return Ok(fatal(reason, [] as [String; 0])),
                 }
             };
-            let added_scopes = plan.prepare_dynamic_bindings(allocator, &mut program, &mut origins.dynamic);
-            // Fresh scopes and read-only writes always need new IDs. Plain
-            // hoists and renames only matter to a live downstream consumer.
-            block_scoping_invalidated = added_scopes || plan.has_read_only_writes()
-                || (plan.invalidates_scoping() && rebuild_for_downstream);
+            refresh = plan.prepare_dynamic_bindings(allocator, &mut program, &mut origins.dynamic)
+                || effect.needs_build();
             let (requests, bare_lets) = block_scoping::run(
                 allocator,
                 &mut program,
@@ -1201,21 +1239,12 @@ fn transform_with_function_map(
             origins.lowered_lets = bare_lets;
             structural_custom_helper_requests.prepend(requests);
         }
-        // Class rewriting already refreshed semantics. Keep the later refresh
-        // when block scoping has since flattened bindings from that snapshot.
-        if (had_classes_ast_syntax && had_block_scoping_syntax)
-            || block_scoping_invalidated
-            || had_for_of_syntax
-            || had_parameters_ast_syntax
-            || had_destructuring_ast_syntax
-        {
+        if refresh {
             #[cfg(test)]
             FUSED_REFRESHES.with(|count| count.set(count.get() + 1));
             // Structural changes such as ForOf's new try/catch scope need
             // a complete graph before handing the program to Oxc.
-            let rebuilt = {
-                rebuild(&mut analysis,Build::Downstream,&program)
-            };
+            let rebuilt = rebuild(&mut analysis, Build::Downstream, &program);
             if !rebuilt.diagnostics.is_empty() {
                 return Ok(fatal("post-rewrite-semantic-error", rebuilt.diagnostics));
             }
@@ -1374,6 +1403,7 @@ fn transform_with_function_map(
         let runtime_declarations =
             runtime_helper_declarations(&program, &transformed.runtime_helper_bindings);
         let mut post_block_invalidated = false;
+        let mut post_block_built = false;
         if options.block_scoping == Some(true) && block_scoping::has_remaining_syntax(&program) {
             // The pass above runs before the Oxc transformer, and the transformer
             // lowers TypeScript enums and namespaces into `let` bindings of its own
@@ -1383,20 +1413,19 @@ fn transform_with_function_map(
             // lowers what the transformer introduced, with the same collision
             // planning the first round used. Only files that would otherwise have
             // been rejected here pay for the extra semantic build.
-            let semantic = {
-                rebuild(&mut analysis,Build::PostBlock,&program)
-            };
+            let mut semantic = rebuild(&mut analysis, Build::PostBlock, &program);
             if !semantic.diagnostics.is_empty() {
                 return Ok(fatal(
                     "block-scoping-postcondition-semantic-error",
                     semantic.diagnostics,
                 ));
             }
-            match block_scoping::prepare(&semantic.semantic) {
-                Ok(mut plan) => {
+            match block_scoping::prepare_live(&mut semantic.semantic, std::iter::empty(), |_| true) {
+                Ok((mut plan, effect)) => {
                     transformed.scoping = semantic.semantic.into_scoping();
+                    post_block_built = true;
                     post_block_invalidated = plan.prepare_dynamic_bindings(allocator, &mut program, &mut origins.dynamic)
-                        || plan.invalidates_scoping();
+                        || effect.needs_build();
                     let (requests, bare_lets) = block_scoping::run(
                         allocator,
                         &mut program,
@@ -1422,11 +1451,16 @@ fn transform_with_function_map(
             options.constant_folding == Some(true),
             options.dead_code_elimination == Some(true),
             options.optimization_module_context == Some(true),
-            None,
+            (post_block_built && !post_block_invalidated && !inserted_strictness
+                && options.dead_code_elimination == Some(true))
+                .then(|| std::mem::take(&mut transformed.scoping)),
             &mut analysis,
         );
         let dce_analysis_failed = options.dead_code_elimination == Some(true) && dce_scoping.is_none();
-        if let Some(scoping) = dce_scoping {
+        if dce_analysis_failed && post_block_built {
+            post_block_invalidated = true;
+        }
+        if let Some(optimize::SurvivingBindings(scoping)) = dce_scoping {
             // DCE analyzed the tree after the second block-scoping pass.
             transformed.scoping = scoping;
             post_block_invalidated = false;
@@ -1926,47 +1960,6 @@ fn requires_pipeline_beyond_block_scoping(options: &NativePreflightOptions) -> b
             options.regexp_unicode_sets,
         ]
         .contains(&Some(true))
-}
-
-fn reserve_custom_helper_scope_names<'a>(
-    scoping: &mut Scoping,
-    names: impl IntoIterator<Item = &'a str>,
-) {
-    let helper_names = names
-        .into_iter()
-        .map(str::to_owned)
-        .collect::<rustc_hash::FxHashSet<_>>();
-    if helper_names.is_empty() {
-        return;
-    }
-    let existing_names = scoping
-        .symbol_names()
-        .map(str::to_owned)
-        .collect::<rustc_hash::FxHashSet<_>>();
-    let missing_names = helper_names
-        .difference(&existing_names)
-        .map(String::as_str)
-        .collect::<Vec<_>>();
-    if missing_names.is_empty() {
-        return;
-    }
-    // Helper fragments are inserted after codegen and therefore are absent from
-    // Oxc's collision planning. Reserve their program-scope names in an orphan
-    // scope without resolving user references to synthetic AST.
-    let helper_scope = scoping.add_scope(
-        Some(scoping.root_scope_id()),
-        NodeId::DUMMY,
-        ScopeFlags::Function,
-    );
-    for name in missing_names {
-        scoping.create_symbol(
-            Span::default(),
-            name.into(),
-            SymbolFlags::FunctionScopedVariable,
-            helper_scope,
-            NodeId::DUMMY,
-        );
-    }
 }
 
 /// Append one codegen segment, replacing the previous one when both describe the
@@ -3463,10 +3456,92 @@ mod tests {
     use super::*;
 
     #[test]
+    fn loop_guard_delays_only_direct_reads_without_captures() {
+        use crate::semantic::analysis::TRACE;
+        for (source, fallback) in [
+            ("for(const x of xs) use(x)", false),
+            ("let x; for(const x of x) use(x,x,x)", false),
+            ("for(let x in x) use(x)", false),
+            ("for(let x of (save(()=>x),xs)) use(x)", true),
+            ("for(let x of (x=xs)) use(x)", true),
+            ("for(let x of x) save(()=>x)", true),
+        ] {
+            TRACE.with_borrow_mut(Vec::clear);
+            let result = transform(
+                source.into(),
+                "input.js".into(),
+                NativePreflightOptions {
+                    block_scoping: Some(true),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            assert_eq!(result.status, "complete", "{source}");
+            let events = TRACE.take();
+            assert_eq!(
+                events.iter().any(|e| e.0 == Build::LoopHeads),
+                fallback,
+                "{source} {events:?}"
+            );
+            if !fallback {
+                assert!(
+                    !events.iter().any(|e| e.0 == Build::Downstream),
+                    "{events:?}"
+                );
+            }
+            if source.contains("of x)") || source.contains("in x)") {
+                assert!(result.code.unwrap().contains("_loopHead("));
+            }
+        }
+    }
+
+    #[test]
+    fn mixed_plans_refresh_once_per_structural_edit() {
+        use crate::semantic::analysis::TRACE;
+        for (body, expected) in [
+            ("for(let item of xs) sink(item)", vec![Build::Destructuring]),
+            (
+                "for(let {item} of xs) sink(item)",
+                vec![Build::Destructuring, Build::BlockScoping],
+            ),
+            (
+                "const fixed=value; fixed=other",
+                vec![Build::Destructuring, Build::Downstream],
+            ),
+        ] {
+            TRACE.with_borrow_mut(Vec::clear);
+            let result = transform(
+                format!("function f(xs=[]){{ {body} }}"),
+                "input.js".into(),
+                NativePreflightOptions {
+                    parameters: Some(true),
+                    for_of: Some(true),
+                    destructuring: Some(true),
+                    block_scoping: Some(true),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            assert_eq!(result.status, "complete", "{body}");
+            let refreshes = TRACE
+                .take()
+                .into_iter()
+                .skip(1)
+                .map(|e| e.0)
+                .collect::<Vec<_>>();
+            assert_eq!(refreshes, expected, "{body}");
+        }
+    }
+
+    #[test]
     fn counted_input_and_rewrites_do_not_recount_the_ast() {
         use crate::semantic::analysis::TRACE;
         let source = "function f({x}) {return x}";
-        let parsed = parse_owned(source.into(), source_type("input.cjs",source).unwrap(), false);
+        let parsed = parse_owned(
+            source.into(),
+            source_type("input.cjs", source).unwrap(),
+            false,
+        );
         parsed
             .borrow_owner()
             .counts
@@ -3550,15 +3625,15 @@ mod tests {
     }
 
     #[test]
-    fn async_lowering_reuses_plain_hoists_and_rebuilds_after_renames() {
+    fn async_lowering_reuses_hoists_and_renames_but_refreshes_for_new_references() {
         for (blocks, expected) in [
             (
                 "{ const x = value; sink(x); } { let y = value; sink(y); }",
                 0,
             ),
             ("{ const Promise = value; sink(Promise); }", 0),
-            ("{ let x = value; sink(x); } { let x = value; sink(x); }", 1),
-            ("{ let x = value; sink(x); } sink(x);", 1),
+            ("{ let x = value; sink(x); } { let x = value; sink(x); }", 0),
+            ("{ let x = value; sink(x); } sink(x);", 0),
             ("{ const x = value; x = other; }", 1),
         ] {
             for dce in [false, true] {
@@ -3598,31 +3673,29 @@ mod tests {
             // Only a conflicting outer binding forces a rename.
             for prefix in ["", "let local; "] {
                 SEMANTIC_REBUILDS.set(0);
-                let result = transform(
-                    format!("{prefix}{{ let local = value; sink(local); }} {source}"),
-                    "input.js".into(),
-                    NativePreflightOptions {
-                        block_scoping: Some(true),
-                        parameters: Some(true),
-                        for_of: Some(true),
-                        destructuring: Some(true),
-                        object_rest_spread: Some(true),
-                        class_properties: Some(true),
-                        class_static_block: Some(true),
-                        export_namespace_from: Some(true),
-                        optional_chaining: Some(true),
-                        async_functions: Some(true),
-                        ..Default::default()
-                    },
-                )
-                .unwrap();
+                let options = NativePreflightOptions {
+                    block_scoping: Some(true),
+                    parameters: Some(true),
+                    for_of: Some(true),
+                    destructuring: Some(true),
+                    object_rest_spread: Some(true),
+                    class_properties: Some(true),
+                    class_static_block: Some(true),
+                    export_namespace_from: Some(true),
+                    optional_chaining: Some(true),
+                    async_functions: Some(true),
+                    ..Default::default()
+                };
+                let input = format!("{prefix}{{ let local = value; sink(local); }} {source}");
+                assert_eq!(
+                    usize::from(needs_scoping(&input, &options)),
+                    expected,
+                    "{input}"
+                );
+                let result = transform(input, "input.js".into(), options).unwrap();
                 assert_eq!(result.status, "complete", "{source}");
                 let forced = usize::from(force_semantic_rebuild());
-                assert_eq!(
-                    SEMANTIC_REBUILDS.get(),
-                    (expected * usize::from(!prefix.is_empty())) + forced,
-                    "{source}"
-                );
+                assert_eq!(SEMANTIC_REBUILDS.get(), forced, "{source}");
             }
         }
     }
@@ -3633,21 +3706,23 @@ mod tests {
             // Only a conflicting outer binding forces a rename.
             for prefix in ["", "let x; "] {
                 SEMANTIC_REBUILDS.set(0);
-                let result = transform(
-                    format!("const {pattern} = source; {prefix}{{ let x = value; sink(x); }}"),
-                    "input.js".into(),
-                    NativePreflightOptions {
-                        block_scoping: Some(true),
-                        object_rest_spread: Some(true),
-                        ..Default::default()
-                    },
-                )
-                .unwrap();
+                let options = NativePreflightOptions {
+                    block_scoping: Some(true),
+                    object_rest_spread: Some(true),
+                    ..Default::default()
+                };
+                let input =
+                    format!("const {pattern} = source; {prefix}{{ let x = value; sink(x); }}");
+                assert_eq!(
+                    usize::from(needs_scoping(&input, &options)),
+                    expected,
+                    "{input}"
+                );
+                let result = transform(input, "input.js".into(), options).unwrap();
                 assert_eq!(result.status, "complete");
                 assert_eq!(
                     SEMANTIC_REBUILDS.get(),
-                    (expected * usize::from(!prefix.is_empty()))
-                        + usize::from(force_semantic_rebuild()),
+                    usize::from(force_semantic_rebuild()),
                     "{pattern}"
                 );
             }
@@ -3655,7 +3730,7 @@ mod tests {
     }
 
     #[test]
-    fn dce_supplies_the_graph_after_post_transform_block_scoping() {
+    fn post_transform_block_scoping_retains_its_graph_with_or_without_dce() {
         for dce in [false, true] {
             SEMANTIC_REBUILDS.set(0);
             let result = transform(
@@ -3675,7 +3750,7 @@ mod tests {
             // DCE's own analysis is outside this preflight refresh counter.
             assert_eq!(
                 SEMANTIC_REBUILDS.get(),
-                1 + usize::from(!dce || force_semantic_rebuild()),
+                1 + usize::from(force_semantic_rebuild()),
                 "DCE enabled = {dce}"
             );
         }
