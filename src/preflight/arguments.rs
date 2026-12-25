@@ -379,7 +379,7 @@ pub(super) fn run<'a>(
 
 #[derive(Default)]
 pub(super) struct CallForwarders<'a> {
-    templates: FxHashMap<usize, Expression<'a>>,
+    templates: FxHashMap<(usize, bool), Expression<'a>>,
 }
 
 impl<'a> CallForwarders<'a> {
@@ -395,15 +395,24 @@ impl<'a> CallForwarders<'a> {
         key: Expression<'a>,
         arity: usize,
     ) -> Expression<'a> {
-        let template = self.templates.entry(arity).or_insert_with(|| {
+        let is_async =
+            matches!(&invoke, Expression::ArrowFunctionExpression(arrow) if arrow.r#async);
+        let template = self.templates.entry((arity, is_async)).or_insert_with(|| {
             let params = (0..arity)
                 .map(|index| format!("a{index}"))
                 .collect::<Vec<_>>()
                 .join(",");
             let comma = if arity == 0 { "" } else { "," };
-            let source = allocator.alloc_str(&format!(
-                "((invoke,key)=>({{[key]({params}){{return invoke(arguments{comma}{params})}}}})[key])"
-            ));
+            let method = format!("({{[key]({params}){{return invoke(arguments{comma}{params})}}}})[key]");
+            // An async method would adopt the promise and delay fulfillment.
+            // Keep the direct return and give the method the invoke arrow's
+            // prototype. Use a literal so a local Object cannot shadow us.
+            let factory = if is_async {
+                format!("((invoke,key)=>{{const O=({{}}).constructor,fn={method},proto=O.getPrototypeOf(invoke);if(typeof O.setPrototypeOf==='function')O.setPrototypeOf(fn,proto);else if('__proto__' in fn)fn.__proto__=proto;return fn}})")
+            } else {
+                format!("((invoke,key)=>{method})")
+            };
+            let source = allocator.alloc_str(&factory);
             Parser::new(allocator, source, SourceType::cjs())
                 .parse_expression()
                 .expect("generated parameter forwarder must parse")

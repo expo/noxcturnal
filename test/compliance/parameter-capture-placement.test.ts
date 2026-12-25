@@ -433,3 +433,29 @@ test('private field arrows preserve their names and use shared rest copying for 
   expect(code).toContain('_restArgs');
   expect(runInNewContext(code)).toEqual(['#read0', 1, [2, 3, [4, 5]], [2, 6, []]]);
 });
+
+test('forwarded async arrows keep their prototype and promise timing', async () => {
+  const source = `
+    class Child extends Object { make() { return async (x = super.x) => x; } }
+    const fn = new Child().make();
+    const order = [];
+    const result = fn(1).then(() => order.push('result'));
+    Promise.resolve().then(() => order.push('tick'));
+    globalThis.result = result.then(() => [Object.getPrototypeOf(fn) === Object.getPrototypeOf(async () => {}), Object.prototype.toString.call(fn), order]);
+  `;
+  await expect(
+    runInNewContext(compile(source, { transforms: { parameters: true } })),
+  ).resolves.toEqual([true, '[object AsyncFunction]', ['result', 'tick']]);
+});
+
+test('async forwarding works without Object.setPrototypeOf', async () => {
+  const source = `
+    class Child extends Object { make() { return async (x = super.x) => x; } }
+    Object.setPrototypeOf = undefined;
+    const fn = new Child().make();
+    globalThis.result = fn(4).then(value => [fn.constructor.name, value]);
+  `;
+  await expect(
+    runInNewContext(compile(source, { transforms: { parameters: true } })),
+  ).resolves.toEqual(['AsyncFunction', 4]);
+});
