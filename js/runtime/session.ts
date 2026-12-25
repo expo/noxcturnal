@@ -426,6 +426,10 @@ export class NativeTransformSession {
   rememberDeliveredEvent(event: NativeEvent): void {
     this.#deliveredEvent = event;
   }
+  // Only for successive projections with the same fields and no hydration.
+  replaceProjectedEvent(event: NativeEvent): void {
+    if (event.side === 'enter') this.#eventCache.set(event.id, event);
+  }
   cacheEvent(event: NativeEvent): void {
     if (event.side === 'enter') {
       const existing = this.#eventCache.get(event.id) as

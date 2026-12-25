@@ -625,6 +625,7 @@ export function transform(
       const retainedSession = reusableSession;
       let futureSubscriptions: ReadonlySet<string>;
       let retentionManifest: Buffer;
+      let repeatProjection = false;
       if (retainedSession == null) {
         const lookahead: PreparedPhase[] = [];
         let chain = retainedChains(prepared);
@@ -643,6 +644,7 @@ export function transform(
           if (retainedRouteCount + futurePrepared.compiledRoutes.length > MAX_COMPILED_ROUTES)
             break;
           retainedRouteCount += futurePrepared.compiledRoutes.length;
+          if (!lookahead.length) repeatProjection = manifest.equals(futurePrepared.manifest);
           lookahead.push(futurePrepared);
           chain = retainedChains(futurePrepared, chain);
           retainedThroughPhase = futureIndex;
@@ -732,6 +734,24 @@ export function transform(
           }
         }
         reusableRoutedBatch = null;
+      }
+      // Only identical, static routes may reuse a decoded projection. Each
+      // delivery gets a fresh node view. Never retain paths or callbacks.
+      if (
+        (repeatProjection || batch.replay) &&
+        batch.nodeRecordCount <= 8192 &&
+        batch.recordBytes <= 512 * 1024 &&
+        !batch.includeParent &&
+        !batch.includeComments &&
+        !batch.includeTraversal &&
+        !prepared.childPrefetch &&
+        dispatchRoutes.every(r => r.fast) &&
+        activePlugins.every(p => !p.pre && !p.post && !p.analyze)
+      ) {
+        batch.recordReplay = true;
+      } else if (batch.replay) {
+        batch.replay = undefined;
+        batch.recordReplay = false;
       }
       if (batch.includeParent) session.seedSummaries(batch.parentSummaries);
       const dispatch = createDispatcher(
@@ -843,6 +863,8 @@ export function transform(
       // The rendered source stays resident; a following native phase reads it
       // without a crossing, and a following visitor phase materializes it lazily.
       if (!codeChanged) {
+        batch.replay = undefined;
+        batch.recordReplay = false;
         if (canReuseForNextPhase) {
           reusableSession = session;
           reusableRoutedBatch = { manifest, batch };

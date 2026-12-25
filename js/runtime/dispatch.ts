@@ -780,7 +780,11 @@ export function createDispatcher(
     entries,
     run() {
       for (const entry of entries) resetSkippedTraversal(entry.skipped);
-      const onEvent = cacheEvents ? (event: NativeEvent) => session.cacheEvent(event) : undefined;
+      const onEvent = !cacheEvents
+        ? undefined
+        : batch.replay
+          ? (event: NativeEvent) => session.replaceProjectedEvent(event)
+          : (event: NativeEvent) => session.cacheEvent(event);
       if (batch.routeDeliveryCount === 0) {
         dispatchRoutedEvents(batch, [], onEvent);
       } else if (dispatchRoutes.length === 1) {

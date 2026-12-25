@@ -33,6 +33,9 @@ export type TraversalEvent = NativeEvent & { traversalStart?: number; traversalE
 const EMPTY_FIELDS = Object.freeze([]) as unknown as NativeEvent['fields'];
 
 export interface RoutedEventBatch {
+  // Owned by one retained projection. Store templates before plugins see them.
+  recordReplay?: boolean;
+  replay?: { events: NativeEvent[]; offsets: Uint32Array };
   data: Buffer;
   stringAt(id: number): string;
   recordBytes: number;
@@ -119,6 +122,24 @@ export function dispatchRoutedEvents(
   // Signed reads keep every tape word SMI-representable: exit tags surface as negative
   // values and absent-id sentinels as -1, so no heap numbers are allocated per record.
   const words = new Int32Array(batch.data.buffer, batch.data.byteOffset, batch.data.byteLength / 4);
+  if (batch.replay) {
+    const { events, offsets } = batch.replay;
+    for (let i = 0; i < events.length; i++) {
+      const event = { ...events[i] };
+      onEvent?.(event);
+      const start = offsets[i],
+        end = start + words[start];
+      if (event.side === 'exit') {
+        for (let j = end; j > start; j--) handlers[words[j]](event);
+      } else {
+        for (let j = start + 1; j <= end; j++) handlers[words[j]](event);
+      }
+    }
+    return;
+  }
+  const replay = batch.recordReplay
+    ? { events: [] as NativeEvent[], offsets: new Uint32Array(batch.nodeRecordCount) }
+    : undefined;
   // Only enters with matching exit deliveries are retained, in structural order.
   // A stack stays bounded by nesting depth instead of the parse's node count.
   const enterEvents: NativeEvent[] | null = batch.includeExit ? [] : null;
@@ -141,6 +162,10 @@ export function dispatchRoutedEvents(
         side: 'exit',
       };
       if (batch.includeTraversal) event.traversalStart = enter.sequence;
+      if (replay) {
+        replay.events.push({ ...event });
+        replay.offsets[record] = routeStart - 1;
+      }
       onEvent?.(event);
       for (let index = routeStart + routeCount - 1; index >= routeStart; index--)
         handlers[words[index]](event);
@@ -216,12 +241,17 @@ export function dispatchRoutedEvents(
     const routeStart = offset;
     offset += routeCount;
     if (typeTag < 0) enterEvents?.push(event);
+    if (replay) {
+      replay.events.push({ ...event });
+      replay.offsets[record] = routeStart - 1;
+    }
     onEvent?.(event);
     for (let index = routeStart; index < routeStart + routeCount; index++)
       handlers[words[index]](event);
   }
   if (offset !== words.length) throw new Error('trailing routed tape words');
   if (enterEvents?.length) throw new Error('unclosed routed exit carriers');
+  if (replay) batch.replay = replay;
 }
 
 export function decodePackedEnvelope(buffer: Buffer): PackedEventBatch {

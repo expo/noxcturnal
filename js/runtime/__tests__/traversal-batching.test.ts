@@ -48,3 +48,61 @@ test('nested traversal preserves fresh state on the same source', () => {
     expect(transform('a;b;a;𐐀;', 'x.js', pipeline).status).toBe('complete');
   expect(seen).toEqual([['a', 'a'], ['b'], [], ['𐐀'], ['a', 'a'], ['b'], [], ['𐐀']]);
 });
+
+test('same projection keeps fresh phase views and reverse exit delivery', () => {
+  const visits: string[] = [];
+  const views = new Set<unknown>();
+  const phases = [0, 1, 2].map(i => ({
+    name: 'read' + i,
+    plugins: [0, 1].map(j =>
+      defineNativePlugin({
+        name: 'p' + i + j,
+        visitors: [
+          defineVisitor(
+            'Identifier',
+            { fields: ['name'] },
+            {
+              enter(p) {
+                if (j === 0) {
+                  expect(views.has(p.node)).toBe(false);
+                  views.add(p.node);
+                }
+                visits.push(i + ':' + j + '+' + p.node.name);
+              },
+              exit(p) {
+                visits.push(i + ':' + j + '-' + p.node.name);
+              },
+            },
+          ),
+        ],
+      }),
+    ),
+  }));
+  const result = transform('a;b;', 'x.js', defineNativePipeline({ phases }));
+  expect(result.status).toBe('complete');
+  expect(visits).toEqual(
+    [0, 1, 2].flatMap(i =>
+      ['a', 'b'].flatMap(n => ['0+', '1+', '1-', '0-'].map(k => i + ':' + k + n)),
+    ),
+  );
+});
+
+test('an intervening edit invalidates replay', () => {
+  const names: string[] = [];
+  const phases = [0, 1, 2].map(i => ({
+    name: 'read' + i,
+    plugins: [
+      defineNativePlugin({
+        name: 'p' + i,
+        visitors: [
+          defineVisitor('Identifier', { fields: ['name'] }, p => {
+            names.push(String(p.node.name));
+            if (i === 1) p.replaceWith('changed');
+          }),
+        ],
+      }),
+    ],
+  }));
+  expect(transform('initial;', 'x.js', defineNativePipeline({ phases })).status).toBe('complete');
+  expect(names).toEqual(['initial', 'initial', 'changed']);
+});

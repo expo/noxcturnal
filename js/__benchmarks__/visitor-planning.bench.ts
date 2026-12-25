@@ -150,3 +150,49 @@ for (const [label, api] of implementations) {
       );
   });
 }
+
+describe('repeated traversal', () => {
+  const input = Array.from({ length: 400 }, (_, i) => 'consume(v' + i + ');').join('\n');
+  let serial = 0;
+  const refs = (names: string[]) =>
+    current.defineVisitor(
+      { route: 'ReferencedIdentifier', where: { name: { oneOf: names } } },
+      { fields: ['name'], scope: true, ancestry: { mode: 'parent' } },
+      p => void p.node.name,
+    );
+  const plugin = current.defineNativePlugin({
+    name: 'varying-list',
+    visitors: [
+      current.defineVisitor(
+        'Program',
+        { controlFlow: ['nested-traverse'], nested: [refs([])] },
+        p => p.traverse([refs(['v' + (serial++ % 400), 'unique' + serial])]),
+      ),
+    ],
+  });
+  const nested = current.defineNativePipeline({ phases: [{ name: 'read', plugins: [plugin] }] });
+  bench('fresh nested name lists', () => {
+    current.transform(input, 'input.cjs', nested);
+  });
+  for (const count of [1, 2, 4]) {
+    const phases = Array.from({ length: count }, (_, i) => ({
+      name: 'phase' + i,
+      plugins: [
+        current.defineNativePlugin({
+          name: 'read' + i,
+          visitors: [
+            current.defineVisitor(
+              'Identifier',
+              { fields: ['name', 'read', 'global'] },
+              p => void p.node.name,
+            ),
+          ],
+        }),
+      ],
+    }));
+    const plan = current.defineNativePipeline({ phases });
+    bench('identical scalar projections x' + count, () => {
+      current.transform(input, 'input.cjs', plan);
+    });
+  }
+});
