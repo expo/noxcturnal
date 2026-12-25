@@ -32,8 +32,8 @@ use oxc_semantic::{NodeId, Scoping, SemanticBuilder, SymbolFlags};
 use oxc_span::{GetSpan, SourceType, Span};
 use oxc_syntax::scope::ScopeFlags;
 use oxc_transformer::{
-    CompilerAssumptions, HelperLoaderMode, JsxOptions, JsxRuntime, ReactRefreshOptions,
-    TransformOptions, Transformer,
+    CompilerAssumptions, HelperLoaderMode, JsxDirectives, JsxOptions, JsxRuntime,
+    ReactRefreshOptions, TransformOptions, Transformer,
 };
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -348,6 +348,7 @@ fn transform_with_function_map(
             .and_then(|policy| policy.as_ref().ok()),
     )?;
     let mut rewrite_layers = Vec::new();
+    let mut jsx_directives = None;
     let mut decorator_helper_requests = CustomHelperRequests::default();
     let focused_object_rest = options.object_rest_spread == Some(true);
     let object_rest_loose = options.object_rest_spread_loose == Some(true);
@@ -515,13 +516,21 @@ fn transform_with_function_map(
                         language_options.decorator.legacy = true;
                         language_options.helper_loader.mode = HelperLoaderMode::External;
                     }
+                    // Reprinting can drop even enabled comments attached to erased types.
+                    // Both passes must see the same directives in original source order.
+                    let directives = Some(JsxDirectives::from_program(
+                        &program,
+                        &transform_options.jsx,
+                    ));
                     let transformed = Transformer::new(
                         &language_allocator,
                         Path::new(&filename),
                         &language_options,
                     )
+                    .with_jsx_directives(directives.clone())
                     .build_with_scoping(built.semantic.into_scoping(), &mut program);
                     if transformed.diagnostics.is_empty() {
+                        jsx_directives = directives;
                         if has_decorators {
                             #[expect(deprecated)]
                             let decorate = transformed
@@ -1272,6 +1281,7 @@ fn transform_with_function_map(
             Path::new(options.source_filename.as_deref().unwrap_or(&filename)),
             &transform_options,
         )
+        .with_jsx_directives(jsx_directives)
         .build_with_scoping(scoping, &mut program);
         restore_export_namespace_attributes(&mut program, &mut export_namespace_attributes);
         if let Some(deferred) = deferred_async

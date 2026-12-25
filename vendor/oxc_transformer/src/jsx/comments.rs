@@ -1,49 +1,79 @@
 use crate::{JsxOptions, JsxRuntime, TransformCtx, TypeScriptOptions};
-use oxc_ast::Comment;
+use oxc_ast::ast::Program;
 use oxc_diagnostics::OxcDiagnostic;
-use std::borrow::Cow;
 
-/// Babel recognizes the first complete directive of each kind in each comment,
-/// regardless of where the parsed comment appears in the program.
-pub fn update_options_with_comments(
-    comments: &[Comment],
-    typescript: &mut TypeScriptOptions,
-    jsx: &mut JsxOptions,
-    ctx: &mut TransformCtx,
-) {
-    let mut invalid_runtime = false;
-    for comment in comments {
-        let text = comment.content_span().source_text(ctx.source_text);
-        for keyword in ["@jsxImportSource", "@jsxRuntime", "@jsx", "@jsxFrag"] {
-            let Some(value) = directive(text, keyword) else { continue };
-            match keyword {
-                "@jsx" => {
-                    if jsx.jsx_plugin || jsx.development {
-                        jsx.pragma = Some(value.into());
-                    }
-                    typescript.jsx_pragma = Cow::Owned(value.into());
+/// File directives owned independently of the parsed source and its comment attachments.
+#[derive(Clone, Debug, Default)]
+pub struct JsxDirectives {
+    pragma: Option<String>,
+    pragma_frag: Option<String>,
+    import_source: Option<String>,
+    runtime: Option<String>,
+    pub(crate) refresh_force_reset: bool,
+}
+
+impl JsxDirectives {
+    /// Babel recognizes the first complete directive of each kind in each comment.
+    /// Later comments override earlier ones, wherever they appear in the program.
+    pub fn from_program(program: &Program<'_>, options: &JsxOptions) -> Self {
+        let mut directives = Self::default();
+        let jsx = program.source_type.is_jsx();
+        if !jsx && options.refresh.is_none() {
+            return directives;
+        }
+        for comment in &program.comments {
+            if options.refresh.is_some()
+                && comment.span.source_text(program.source_text).contains("@refresh reset")
+            {
+                directives.refresh_force_reset = true;
+            }
+            if !jsx {
+                continue;
+            }
+            let text = comment.content_span().source_text(program.source_text);
+            for (keyword, slot) in [
+                ("@jsxImportSource", &mut directives.import_source),
+                ("@jsxRuntime", &mut directives.runtime),
+                ("@jsx", &mut directives.pragma),
+                ("@jsxFrag", &mut directives.pragma_frag),
+            ] {
+                if let Some(value) = directive(text, keyword) {
+                    *slot = Some(value.into());
                 }
-                "@jsxFrag" => {
-                    if jsx.jsx_plugin || jsx.development {
-                        jsx.pragma_frag = Some(value.into());
-                    }
-                    typescript.jsx_pragma_frag = Cow::Owned(value.into());
-                }
-                "@jsxImportSource" => jsx.import_source = Some(value.into()),
-                "@jsxRuntime" => {
-                    invalid_runtime = false;
-                    match value {
-                        "classic" => jsx.runtime = JsxRuntime::Classic,
-                        "automatic" => jsx.runtime = JsxRuntime::Automatic,
-                        _ => invalid_runtime = true,
-                    }
-                }
-                _ => unreachable!(),
             }
         }
+        directives
     }
-    if invalid_runtime && (jsx.jsx_plugin || jsx.development) {
-        ctx.error(OxcDiagnostic::error("Invalid JSX runtime: expected classic or automatic"));
+
+    pub(crate) fn apply(
+        self,
+        typescript: &mut TypeScriptOptions,
+        jsx: &mut JsxOptions,
+        ctx: &mut TransformCtx,
+    ) {
+        let enabled = jsx.jsx_plugin || jsx.development;
+        if let Some(pragma) = self.pragma {
+            if enabled {
+                jsx.pragma = Some(pragma.clone());
+            }
+            typescript.jsx_pragma = pragma.into();
+        }
+        if let Some(pragma_frag) = self.pragma_frag {
+            if enabled {
+                jsx.pragma_frag = Some(pragma_frag.clone());
+            }
+            typescript.jsx_pragma_frag = pragma_frag.into();
+        }
+        if self.import_source.is_some() {
+            jsx.import_source = self.import_source;
+        }
+        match self.runtime.as_deref() {
+            Some("classic") => jsx.runtime = JsxRuntime::Classic,
+            Some("automatic") => jsx.runtime = JsxRuntime::Automatic,
+            Some(_) if enabled => ctx
+                .error(OxcDiagnostic::error("Invalid JSX runtime: expected classic or automatic")),
+            _ => {}
+        }
     }
 }
 

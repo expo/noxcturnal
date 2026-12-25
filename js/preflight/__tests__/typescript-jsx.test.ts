@@ -215,6 +215,87 @@ test('honors JSX import-source and classic pragma comments', () => {
   assert.match(classic.code, /h\(F, null/);
 });
 
+test('uses the original JSX import source when stripping comments before block scoping', () => {
+  const result = transform(
+    '/** @jsxImportSource other */ module.exports=<a/>',
+    'index.js',
+    nativePipeline('index.js', {
+      jsx: 'automatic',
+      typescript: 'strip',
+      comments: false,
+      transforms: { blockScoping: true },
+    }).pipeline,
+    { parser: 'jsx' },
+  );
+  assert.equal(result.status, 'complete');
+  assert.match(result.code, /require\(["']other\/jsx-runtime["']\)/);
+  assert.doesNotMatch(result.code, /\/[*\/]/);
+});
+
+test('uses the last JSX directive even when only the earlier comment survives type erasure', () => {
+  const { filename, pipeline } = nativePipeline('fixture.tsx', {
+    jsx: 'automatic',
+    comments: true,
+    transforms: { parameters: true },
+  });
+  const result = transform(
+    '/** @jsxImportSource first */ export const view = <a/>; /** @jsxImportSource last */ type T = string;',
+    filename,
+    pipeline,
+  );
+  assert.equal(result.status, 'complete');
+  assert.match(result.code, /from ["']last\/jsx-runtime["']/);
+});
+
+test('later runtime and factory directives on an erased type override surviving comments', () => {
+  const { filename, pipeline } = nativePipeline('fixture.tsx', {
+    jsx: 'automatic',
+    comments: true,
+    transforms: { parameters: true },
+  });
+  const result = transform(
+    `/** @jsxRuntime automatic */ /** @jsx first */ /** @jsxFrag First */
+     const view = <><a /></>;
+     /** @jsxRuntime classic */ /** @jsx last */ /** @jsxFrag Last */
+     type T = string;`,
+    filename,
+    pipeline,
+  );
+  assert.equal(result.status, 'complete');
+  assert.match(result.code, /last\(Last, null/);
+});
+
+test.each(['ts', 'tsx'])(
+  'preserves Refresh reset across %s erasure without emitting comments',
+  extension => {
+    const { filename, pipeline } = nativePipeline(`fixture.${extension}`, {
+      reactRefresh: { emitFullSignatures: true },
+      comments: false,
+      transforms: { blockScoping: true },
+    });
+    const result = transform(
+      '/** @refresh reset */ type T = string; function App() { useState(0); }',
+      filename,
+      pipeline,
+    );
+    assert.equal(result.status, 'complete');
+    assert.doesNotMatch(result.code, /@refresh reset/);
+    assert.match(result.code, /\(App, "[^"]+", true\)/);
+  },
+);
+
+test('reports invalid JSX runtime directives even when stripping comments', () => {
+  const { filename, pipeline } = nativePipeline('fixture.tsx', {
+    jsx: 'automatic',
+    comments: false,
+    transforms: { destructuring: true },
+  });
+  assert.throws(
+    () => transform('/** @jsxRuntime typo */ const view = <a/>;', filename, pipeline),
+    /Invalid JSX runtime/,
+  );
+});
+
 test('allows pure JSX annotations to be overridden independently of development output', () => {
   const result = transform(
     'const view = <Widget />;',

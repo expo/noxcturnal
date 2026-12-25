@@ -76,7 +76,7 @@ pub use crate::{
     es2021::ES2021Options,
     es2022::{ClassPropertiesOptions, ES2022Options},
     es2026::ES2026Options,
-    jsx::{JsxOptions, JsxRuntime, ReactRefreshOptions},
+    jsx::{JsxDirectives, JsxOptions, JsxRuntime, ReactRefreshOptions},
     options::{
         ESFeature, ESTarget, Engine, EngineTargets, EnvOptions, Module, TransformOptions,
         babel::{BabelEnvOptions, BabelOptions},
@@ -124,6 +124,7 @@ pub struct Transformer<'a> {
     decorator: DecoratorOptions,
     plugins: PluginsOptions,
     jsx: JsxOptions,
+    jsx_directives: Option<JsxDirectives>,
     env: EnvOptions,
     #[expect(dead_code)]
     proposals: ProposalOptions,
@@ -142,9 +143,17 @@ impl<'a> Transformer<'a> {
             decorator: options.decorator,
             plugins: options.plugins.clone(),
             jsx: options.jsx.clone(),
+            jsx_directives: None,
             env: options.env,
             proposals: options.proposals,
         }
+    }
+
+    /// Use the original file's directives when transforming a reprinted program.
+    #[must_use]
+    pub fn with_jsx_directives(mut self, directives: Option<JsxDirectives>) -> Self {
+        self.jsx_directives = directives;
+        self
     }
 
     /// Run all configured transforms on `program` and return diagnostics and updated scoping.
@@ -154,27 +163,20 @@ impl<'a> Transformer<'a> {
         program: &mut Program<'a>,
     ) -> TransformerReturn {
         let allocator = self.allocator;
-        // Compiler output prunes source comments inside rebuilt functions. Capture
-        // Refresh's file directive while the parsed comments still describe input.
-        self.state.refresh_force_reset = self.jsx.refresh.is_some()
-            && program.comments.iter().any(|comment| {
-                comment.span.source_text(program.source_text).contains("@refresh reset")
-            });
-
-        // Capture file-level JSX directives before compiler reconstruction can
-        // discard comments inside rewritten component bodies.
+        // Read file directives before compiler reconstruction can prune comments.
+        let directives = self
+            .jsx_directives
+            .take()
+            .unwrap_or_else(|| JsxDirectives::from_program(program, &self.jsx));
+        self.state.refresh_force_reset =
+            self.jsx.refresh.is_some() && directives.refresh_force_reset;
         let ast_builder = AstBuilder::new(allocator);
 
         self.state.source_type = program.source_type;
         self.state.source_text = program.source_text;
 
         if program.source_type.is_jsx() {
-            jsx::update_options_with_comments(
-                &program.comments,
-                &mut self.typescript,
-                &mut self.jsx,
-                &mut self.state,
-            );
+            directives.apply(&mut self.typescript, &mut self.jsx, &mut self.state);
         }
         if self.jsx.jsx_plugin || self.jsx.development {
             jsx::validate_options(&self.jsx, &ast_builder, &mut self.state);
