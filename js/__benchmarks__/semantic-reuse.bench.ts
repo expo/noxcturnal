@@ -1,0 +1,64 @@
+import { createRequire } from 'node:module';
+import { bench, describe } from 'vitest';
+import { native } from '../native/binding';
+
+const require = createRequire(import.meta.url);
+const bindings: [string, typeof native][] = [['current', native]];
+if (process.env.NOXCTURNAL_BENCH_BASELINE) {
+  bindings.unshift(['baseline', require(process.env.NOXCTURNAL_BENCH_BASELINE)]);
+}
+
+function functions(body: string, n = 100) {
+  return Array.from({ length: n }, (_, i) => `function f${i}${body}`).join('\n');
+}
+
+const plain = functions('(a,b){let x=a+b;return x+1}', 400);
+const block = { blockScoping: true };
+const mixed = {
+  ...block,
+  parameters: true,
+  forOf: true,
+  destructuring: true,
+  asyncFunctions: true,
+};
+const optimize = { constantFolding: true, deadCodeElimination: true };
+const cases = [
+  ['no guard', plain, block],
+  ['one direct guard', plain + ';for(const x of x){}', block],
+  ['dense direct guards', functions('(){let x=[1];for(const x of x)return x}'), block],
+  ['deferred guards', functions('(){for(const x of (save(()=>x),xs))use(x)}'), block],
+  ['moved labelled loops', functions('({x},...args){outer:for(let v of args) sink(v,x)}'), mixed],
+  [
+    'name collisions',
+    functions('(_iterator,_step,{x},...args){for(let v of args)for(let w of v)sink(w,x)}'),
+    mixed,
+  ],
+  ['nested captures', functions('(xs){for(let x of xs)for(let y of x)save(()=>[x,y])}'), mixed],
+  [
+    'renamed bindings',
+    functions('(){{let x=a;sink(x)}{let x=b;sink(x)}}') + ';globalThis.f=async()=>42',
+    mixed,
+  ],
+  ['no fold', functions('(a){return a+2}'), optimize],
+  ['active fold', functions('(){return 1+2}'), optimize],
+] as const;
+
+for (const [name, input, options] of cases) {
+  describe(`semantic reuse / ${name}`, () => {
+    let expected: string | undefined;
+    for (const [label, binding] of bindings) {
+      const compile = () => binding.nativePreflightTransform(input, 'input.js', options);
+      const result = compile();
+      if (
+        result.status !== 'complete' ||
+        !result.code ||
+        (expected !== undefined && result.code !== expected)
+      )
+        throw new Error(`Unexpected output for ${label} / ${name}`);
+      expected = result.code;
+      bench(label, () => {
+        compile();
+      });
+    }
+  });
+}

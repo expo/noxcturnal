@@ -1,5 +1,7 @@
 # Engine
 
+See [analysis consumers](../semantic/README.md#analysis-consumers) for count reuse, resolution and node-index requirements across routing and retained sessions.
+
 The engine manages native state while the [TypeScript runtime](../../js/runtime/README.md) schedules phases. It keeps source, parsed data, and map layers in Rust to avoid copying them across the boundary after every operation.
 
 Native phases run through [preflight](../preflight/README.md); visitor changes go through the [edit commit](../edit/README.md). Both paths contribute to the same final source and composed map. An all-native pipeline can execute in one call.

@@ -95,6 +95,12 @@ impl Build {
             events.push((self, nodes, matches!(capacity, Capacity::Count)))
         });
         #[cfg(feature = "semantic_trace")]
+        let requested = match capacity {
+            Capacity::Count => None,
+            Capacity::Counted(stats) => Some(stats.increase_by(excess)),
+            Capacity::Estimate(stats) => Some(stats),
+        };
+        #[cfg(feature = "semantic_trace")]
         let start = std::time::Instant::now();
         let result = builder.build(program);
         #[cfg(feature = "semantic_trace")]
@@ -104,7 +110,7 @@ impl Build {
             let actual = result.semantic.stats();
             let _ = writeln!(
                 std::io::stderr().lock(),
-                "semantic {self:?} nodes={nodes} count={} actual={actual:?} ns={}",
+                "semantic {self:?} nodes={nodes} checked={checked} enums={enums} requested={requested:?} count={} actual={actual:?} ns={}",
                 matches!(capacity, Capacity::Count),
                 elapsed.as_nanos()
             );
@@ -178,6 +184,59 @@ mod tests {
     use oxc_parser::Parser;
     use oxc_span::SourceType;
 
+    #[test]
+    fn builders_stay_in_the_analysis_module() {
+        fn audit(dir: &std::path::Path) {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    if !path.ends_with("src/bin") {
+                        audit(&path);
+                    }
+                    continue;
+                }
+                if path.extension().is_none_or(|ext| ext != "rs")
+                    || path.ends_with("semantic/analysis.rs")
+                {
+                    continue;
+                }
+                let source = std::fs::read_to_string(&path).unwrap();
+                // Test modules contain independent, deliberately unoptimized
+                // oracles. Check imports too, including renamed imports.
+                let mut in_test = false;
+                let mut test_attribute = false;
+                for (i, line) in source.lines().enumerate() {
+                    if in_test {
+                        if line == "}" {
+                            in_test = false;
+                        }
+                        continue;
+                    }
+                    if test_attribute {
+                        test_attribute = false;
+                        if line.starts_with("mod ") {
+                            in_test = true;
+                            continue;
+                        }
+                        if line.starts_with("use ") {
+                            continue;
+                        }
+                    }
+                    test_attribute = line == "#[cfg(test)]";
+                    let code = line.split("//").next().unwrap();
+                    assert!(
+                        !code
+                            .split(|c: char| !c.is_alphanumeric() && c != '_')
+                            .any(|word| word == "SemanticBuilder"),
+                        "Construct production semantics via analysis::Build at {}:{}",
+                        path.display(),
+                        i + 1
+                    );
+                }
+            }
+        }
+        audit(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"));
+    }
     #[test]
     fn capacity_is_never_a_bound_or_a_validation_result() {
         for src in [

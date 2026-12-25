@@ -1023,6 +1023,42 @@ mod tests {
         }
     }
     #[test]
+    fn scalar_resolution_skips_the_node_store_but_scope_and_parent_lookups_keep_it() {
+        use crate::semantic::analysis::{Build, TRACE};
+        let bytes = [ROUTE_MANIFEST_MAGIC, 0, 0, 0, 32, 0, 0, 0]
+            .into_iter()
+            .flat_map(u32::to_le_bytes)
+            .collect::<Vec<_>>();
+        let source = "let item=outer; sink(item)";
+        for (parent, scope) in [(false, false), (true, false), (false, true)] {
+            let allocator = Allocator::default();
+            let parsed =
+                Parser::new(&allocator, source, source_type("input.js", source).unwrap()).parse();
+            let mut manifest = decode_route_manifest(&bytes).unwrap();
+            manifest.program_only = false;
+            manifest.include_parent = parent;
+            manifest.include_scope = scope;
+            manifest.needs_semantics = true;
+            TRACE.with_borrow_mut(Vec::clear);
+            let stats = Stats::count(&parsed.program);
+            materialize_routed_program(
+                source,
+                &allocator,
+                &parsed.program,
+                &manifest,
+                None,
+                Some(stats),
+            )
+            .unwrap();
+            let indexed = parent || scope;
+            assert_eq!(
+                TRACE.take(),
+                vec![(Build::Routed { indexed }, indexed, false)]
+            );
+        }
+    }
+
+    #[test]
     fn parent_matching_uses_ast_structure_with_shared_and_reordered_anchors() {
         use crate::generated::event_schema::field_ids;
         use crate::protocol::constants::NodeTypeSet;
